@@ -148,6 +148,10 @@ public final class RecordShowDialog {
             chip.setTextColor(AppCompatResources.getColorStateList(context, R.color.wildink_day_chip_text));
             chip.setText(ScheduleText.shortDay(day));
             chip.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
+            chip.setChipStartPadding(0);
+            chip.setChipEndPadding(0);
+            chip.setTextStartPadding(0);
+            chip.setTextEndPadding(0);
             int bit = ShowTimes.dayBit(day);
             chip.setChecked((show.weekdays & bit) != 0);
             chip.setOnCheckedChangeListener((button, checked) -> {
