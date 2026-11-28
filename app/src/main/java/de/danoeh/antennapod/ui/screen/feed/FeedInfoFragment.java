@@ -186,6 +186,10 @@ public class FeedInfoFragment extends Fragment implements MaterialToolbar.OnMenu
 
         viewBinding.urlLabel.setText(feed.getDownloadUrl());
         viewBinding.urlLabel.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.ic_paperclip, 0);
+        if (feed.isLocalFeed()) {
+            viewBinding.urlHeadingLabel.setVisibility(View.GONE);
+            viewBinding.urlLabel.setVisibility(View.GONE);
+        }
 
         if (feed.getPaymentLinks() == null || feed.getPaymentLinks().size() == 0) {
             viewBinding.supportHeadingLabel.setVisibility(View.GONE);

@@ -1999,10 +1999,10 @@ public class Media3PlaybackService extends MediaLibraryService {
         if (event.isOver()) {
             Log.d(TAG, "Sleep timer expired, pausing playback");
             if (player != null) {
-                applyVolumeAdaption(1.0f);
                 pausingForSleep = true;
                 player.pause();
                 pausingForSleep = false;
+                applyVolumeAdaption(1.0f);
             }
             sleepTimer = null;
             sessionCallback.refreshNotification(mediaSession);
@@ -2013,7 +2013,7 @@ public class Media3PlaybackService extends MediaLibraryService {
             long millisLeft = event.getMillisTimeLeft();
             if (millisLeft < SleepTimer.FADE_MILLIS && millisLeft > 0) {
                 float volume = (float) millisLeft / SleepTimer.FADE_MILLIS;
-                applyVolumeAdaption(Math.max(0.1f, volume));
+                applyVolumeAdaption(volume);
             } else {
                 applyVolumeAdaption(1.0f);
             }

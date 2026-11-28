@@ -47,6 +47,7 @@ public class SleepTimerGridDialog extends BottomSheetDialogFragment {
 
     private View root;
     private Disposable liveCheck;
+    private boolean episodeUnavailable = false;
 
     @Nullable
     @Override
@@ -114,6 +115,7 @@ public class SleepTimerGridDialog extends BottomSheetDialogFragment {
                     MaterialButton button = root.findViewById(R.id.sleep_episode);
                     if (showEnd < 0) {
                         // 1.0.5: live radio never ends, so "end of episode" is greyed out.
+                        episodeUnavailable = true;
                         button.setEnabled(false);
                         return;
                     }
@@ -167,11 +169,16 @@ public class SleepTimerGridDialog extends BottomSheetDialogFragment {
             status.setText(getString(R.string.sleep_status_minutes,
                     Converter.getDurationStringLong((int) event.getMillisTimeLeft())));
         }
-        ((MaterialButton) root.findViewById(R.id.sleep_episode))
-                .setChecked(active && choice == SleepTimerPreferences.GRID_EPISODE_ENDS);
+        boolean playing = PlaybackService.isRunning;
+        MaterialButton episode = root.findViewById(R.id.sleep_episode);
+        episode.setChecked(active && choice == SleepTimerPreferences.GRID_EPISODE_ENDS);
+        episode.setEnabled(playing && !episodeUnavailable);
         for (int i = 0; i < MINUTES.length; i++) {
-            ((MaterialButton) root.findViewById(MINUTE_BUTTONS[i])).setChecked(active && choice == MINUTES[i]);
+            MaterialButton button = root.findViewById(MINUTE_BUTTONS[i]);
+            button.setChecked(active && choice == MINUTES[i]);
+            button.setEnabled(playing);
         }
+        root.findViewById(R.id.sleep_custom_start).setEnabled(playing);
         ((MaterialButton) root.findViewById(R.id.sleep_off)).setChecked(!active);
     }
 }

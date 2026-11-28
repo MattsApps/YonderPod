@@ -10,6 +10,7 @@ import android.text.format.DateFormat;
 import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
@@ -89,6 +90,22 @@ public final class RecordShowDialog {
                 }, error -> Toast.makeText(app, R.string.recording_station_missing, Toast.LENGTH_LONG).show());
     }
 
+    private static void fitDays(ChipGroup days) {
+        int width = (days.getWidth() - days.getPaddingStart() - days.getPaddingEnd()
+                - 3 * days.getChipSpacingHorizontal()) / 4;
+        if (width <= 0) {
+            return;
+        }
+        for (int i = 0; i < days.getChildCount(); i++) {
+            View chip = days.getChildAt(i);
+            ViewGroup.LayoutParams params = chip.getLayoutParams();
+            if (params.width != width) {
+                params.width = width;
+                chip.setLayoutParams(params);
+            }
+        }
+    }
+
     private static void show(Context context, FeedItem station, RecordingStore.Show show, List<String> zones,
                              boolean isNew) {
         String oldName = show.name;
@@ -130,6 +147,7 @@ public final class RecordShowDialog {
                     R.color.wildink_day_chip_background));
             chip.setTextColor(AppCompatResources.getColorStateList(context, R.color.wildink_day_chip_text));
             chip.setText(ScheduleText.shortDay(day));
+            chip.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
             int bit = ShowTimes.dayBit(day);
             chip.setChecked((show.weekdays & bit) != 0);
             chip.setOnCheckedChangeListener((button, checked) -> {
@@ -138,6 +156,8 @@ public final class RecordShowDialog {
             });
             days.addView(chip);
         }
+        days.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) ->
+                v.post(() -> fitDays(days)));
 
         Runnable updateTimes = () -> {
             start.setText(context.getString(R.string.record_starts,

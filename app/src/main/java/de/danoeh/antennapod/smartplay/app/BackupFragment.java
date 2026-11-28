@@ -3,7 +3,9 @@ package de.danoeh.antennapod.smartplay.app;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.DocumentsContract;
 import android.text.InputType;
 import android.text.format.DateUtils;
 import android.util.Log;
@@ -49,6 +51,30 @@ public class BackupFragment extends Fragment {
     private boolean backUpAfterFolder = false;
     private final ActivityResultLauncher<String[]> pickRestore = registerForActivityResult(
             new ActivityResultContracts.OpenDocument(), uri -> {
+                if (uri != null) {
+                    ImportFlow.open(this, uri);
+                }
+            });
+    private final ActivityResultLauncher<String[]> pickRestoreInFolder = registerForActivityResult(
+            new ActivityResultContracts.OpenDocument() {
+                @NonNull
+                @Override
+                public Intent createIntent(@NonNull Context context, @NonNull String[] input) {
+                    Intent intent = super.createIntent(context, input);
+                    String folder = BackupSettings.folder(context);
+                    if (folder != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        try {
+                            Uri tree = Uri.parse(folder);
+                            intent.putExtra(DocumentsContract.EXTRA_INITIAL_URI,
+                                    DocumentsContract.buildDocumentUriUsingTree(tree,
+                                            DocumentsContract.getTreeDocumentId(tree)));
+                        } catch (Exception e) {
+                            Log.d(TAG, "Restore can't start in the backup folder: " + e.getMessage());
+                        }
+                    }
+                    return intent;
+                }
+            }, uri -> {
                 if (uri != null) {
                     ImportFlow.open(this, uri);
                 }
@@ -122,7 +148,7 @@ public class BackupFragment extends Fragment {
         LinearLayout sections = root.findViewById(R.id.pageSections);
         sections.removeAllViews();
         row(sections, R.string.backup_restore, getString(R.string.backup_restore_value),
-                () -> pickRestore.launch(new String[] {"*/*"}));
+                () -> pickRestoreInFolder.launch(new String[] {"*/*"}));
         LinearLayout recent = new LinearLayout(context);
         recent.setOrientation(LinearLayout.VERTICAL);
         sections.addView(recent);
