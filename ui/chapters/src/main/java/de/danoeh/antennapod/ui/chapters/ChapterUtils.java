@@ -16,6 +16,7 @@ import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.parser.feed.PodcastIndexChapterParser;
 import de.danoeh.antennapod.parser.media.id3.ChapterReader;
 import de.danoeh.antennapod.parser.media.id3.ID3ReaderException;
+import de.danoeh.antennapod.model.playback.MediaType;
 import de.danoeh.antennapod.model.playback.Playable;
 import de.danoeh.antennapod.parser.media.vorbis.VorbisCommentChapterReader;
 import de.danoeh.antennapod.parser.media.vorbis.VorbisCommentReaderException;
@@ -89,6 +90,14 @@ public class ChapterUtils {
 
     public static List<Chapter> loadChaptersFromMediaFile(Playable playable, Context context)
             throws InterruptedIOException {
+        // 1.0.11: never read a streamed video for chapters. Finding them can mean reading the whole file over the
+        // network (hundreds of MB), which held up the player taking on a streamed episode for 5 to 10 minutes.
+        // Chapters from the feed and Podcast Index still load.
+        if (!playable.localFileAvailable() && playable.getMediaType() == MediaType.VIDEO
+                && playable.getStreamUrl() != null && playable.getStreamUrl().startsWith("http")) {
+            Log.d(TAG, "Not reading a streamed video for chapters");
+            return null;
+        }
         // Load the first few bytes to detect the format.
         // Then stitch the format back onto the stream and pass it to the chapter reader.
         // If we were unable to detect the format, we stitch and send it to the first reader,

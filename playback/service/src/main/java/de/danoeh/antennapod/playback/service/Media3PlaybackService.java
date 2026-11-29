@@ -1492,7 +1492,9 @@ public class Media3PlaybackService extends MediaLibraryService {
                         updateDatabaseAfterPlayback(DBReader.getFeedMedia(previousMediaId), -1, false, false, true);
                     }
                     FeedMedia media = DBReader.getFeedMedia(mediaId);
-                    ChapterUtils.loadChapters(media, this, false);
+                    if (media == null || media.localFileAvailable()) {
+                        ChapterUtils.loadChapters(media, this, false);
+                    }
                     if (media != null && media.getItem() != null && !media.getItem().isTagged(FeedItem.TAG_QUEUE)
                             && !media.isLiveRadio() && previousMediaId != PlaybackPreferences.NO_MEDIA_PLAYING
                             && previousMediaId != mediaId && mediaId != NextUpPreferences.getWorldStart()
@@ -1516,6 +1518,11 @@ public class Media3PlaybackService extends MediaLibraryService {
                                 addPlayedToQueue(media);
                             }
                             switchToPlayable(media);
+                            if (!media.localFileAvailable()) {
+                                // 1.0.11: a stream's chapters load after it's taken on, never holding it up.
+                                Schedulers.io().scheduleDirect(() -> ChapterUtils.loadChapters(media,
+                                        Media3PlaybackService.this, false));
+                            }
                             PlaybackException pending = player.getPlayerError();
                             if (pending != null && liveBuffer == null && ranOutOfAudio(pending)) {
                                 noteEnd("Ran out of audio as it loaded (" + pending.getErrorCodeName()
