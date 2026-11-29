@@ -1,6 +1,8 @@
 package de.danoeh.antennapod.smartplay.app;
 
 import android.content.Context;
+
+import androidx.annotation.Nullable;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.View;
@@ -26,12 +28,20 @@ import de.danoeh.antennapod.storage.preferences.PlaybackPreferences;
 import de.danoeh.antennapod.ui.appstartintent.VideoPlayerActivityStarter;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.core.Single;
+import io.reactivex.rxjava3.disposables.Disposable;
 import io.reactivex.rxjava3.schedulers.Schedulers;
 
 public class PodcastsSurface extends WorldSurface {
     private static final String TAG = "PodcastsSurface";
 
     private FeedMedia shown;
+    /**
+     * 1.0.11: the load in flight. A new load cancels it, so the newest one always wins: starting an episode
+     * posts two status changes close together (playing, then the new episode), and the earlier read (still the
+     * old episode) could finish last and leave the screen showing the old one.
+     */
+    @Nullable
+    private Disposable loading;
 
     private static final class State {
         FeedMedia media;
@@ -55,7 +65,10 @@ public class PodcastsSurface extends WorldSurface {
     @Override
     protected void load() {
         Context app = requireContext().getApplicationContext();
-        disposables.add(Single.fromCallable(() -> {
+        if (loading != null) {
+            disposables.remove(loading); // also cancels it
+        }
+        loading = Single.fromCallable(() -> {
             State state = new State();
             Set<Long> books = WorldOf.filesBooks(app);
             FeedMedia current = DBReader.getFeedMedia(PlaybackPreferences.getCurrentlyPlayingFeedMediaId());
@@ -105,11 +118,14 @@ public class PodcastsSurface extends WorldSurface {
                 }
             }
             state.smartPlay = manager != null ? manager.podcastsName() : "";
+            Log.d(TAG, "Shows " + (state.media != null ? state.media.getId() + " " + state.media.getEpisodeTitle()
+                    : "nothing") + " (loaded " + (current != null ? current.getId() : -1) + ")");
             return state;
         })
                 .subscribeOn(Schedulers.io())
                 .observeOn(AndroidSchedulers.mainThread())
-                .subscribe(this::show, error -> Log.e(TAG, Log.getStackTraceString(error))));
+                .subscribe(this::show, error -> Log.e(TAG, Log.getStackTraceString(error)));
+        disposables.add(loading);
     }
 
     private static boolean isPodcast(FeedMedia media, Set<Long> books) {

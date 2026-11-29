@@ -2,9 +2,16 @@
 <!-- 1.0.7: every existing category is a row to tap (chosen ones in the highlight colour with a tick). Only the
      list scrolls; the new-category box and the download line stay under it. The keyboard comes up only when
      the new-category box is tapped. -->
-<LinearLayout
+<!-- 1.0.11: the whole dialog scrolls when it doesn't fit (with the keyboard up, the download line could end up
+     out of reach under the box). The category list still scrolls inside its own share. -->
+<androidx.core.widget.NestedScrollView
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:fillViewport="true">
+
+<LinearLayout
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
@@ -78,3 +85,5 @@
         android:visibility="gone" />
 
 </LinearLayout>
+
+</androidx.core.widget.NestedScrollView>
