@@ -79,6 +79,7 @@ final class WorldOf {
     /**
      * The podcast played most recently, if it can be resumed (not finished, show still followed); null if the
      * latest podcast was finished or none has been played, so the caller falls back to what play would play.
+     * An episode marked played but with a place kept is part-way through, not finished (1.0.10).
      */
     @Nullable
     static FeedMedia lastPodcast(Set<Long> books) {
@@ -90,7 +91,11 @@ final class WorldOf {
             }
             Feed feed = item.getFeed();
             boolean followed = feed != null && feed.getState() == Feed.STATE_SUBSCRIBED;
-            return !item.isPlayed() && followed ? media : null;
+            // 1.0.10: finished means marked played with no place kept. Marking played clears the place, so a
+            // played episode with a place was started again afterwards and is part-way through (seen on a show
+            // whose whole back catalogue was marked played, yet still downloaded and in the smart play).
+            boolean finished = item.isPlayed() && media.getPosition() <= 0;
+            return !finished && followed ? media : null;
         }
         return null;
     }
