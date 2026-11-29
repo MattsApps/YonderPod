@@ -43,3 +43,11 @@ release-log.txt
 widget-size.txt
 recordings-log.txt
 stop-log*.txt
+
+# Local logs and phone database copies (never committed)
+*-log.txt
+*-log[0-9]*.txt
+matt-log*.txt
+carrie-log*.txt
+phone-*.db
+phone-*.txt
