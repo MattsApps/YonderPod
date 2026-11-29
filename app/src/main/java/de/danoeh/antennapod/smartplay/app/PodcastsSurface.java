@@ -135,9 +135,22 @@ public class PodcastsSurface extends WorldSurface {
             onPosition(new PlaybackPositionEvent(shown.getPosition(), shown.getDuration()));
         }
         next.setOnClickListener(v -> {
-            if (getActivity() instanceof MainActivity) {
-                ((MainActivity) getActivity()).openPlaylist();
+            if (!(getActivity() instanceof MainActivity)) {
+                return;
             }
+            // 1.0.10: as on Podcasts Tend, the playlist opened from Podcasts is the podcast smart play's, even
+            // while another world's (hidden) smart play is still highlighted.
+            SmartPlayQueueManager manager = SmartPlayQueueManager.getInstance();
+            if (manager != null && manager.getActiveId() != manager.podcastsId()) {
+                manager.returnToPodcasts();
+                v.postDelayed(() -> {
+                    if (getActivity() instanceof MainActivity) {
+                        ((MainActivity) getActivity()).openPlaylist();
+                    }
+                }, 300);
+                return;
+            }
+            ((MainActivity) getActivity()).openPlaylist();
         });
         if (state.next != null && state.next.getFeed() != null) {
             next.setText(getString(R.string.world_then, state.next.getFeed().getDisplayTitle()));

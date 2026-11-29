@@ -283,6 +283,19 @@ public class PodcastsTendFragment extends Fragment {
             block.setText(smartPlay.getDefinition().getName());
             block.setOnClickListener(v -> {
                 if (active) {
+                    // 1.0.10: after a book (or added file) the highlighted smart play can still be that world's
+                    // hidden one (live radio has none), so the list would be the book's. Opening the podcast smart
+                    // play's list from Podcasts moves the highlight back to it first, as a world switch (nothing you can hear changes, nothing is carried).
+                    SmartPlayQueueManager manager = SmartPlayQueueManager.getInstance();
+                    if (manager != null && manager.getActiveId() != smartPlay.getId()) {
+                        manager.returnToPodcasts();
+                        v.postDelayed(() -> {
+                            if (isAdded()) {
+                                TendRows.open(this, new QueueFragment());
+                            }
+                        }, 300);
+                        return;
+                    }
                     TendRows.open(this, new QueueFragment());
                     return;
                 }

@@ -246,6 +246,20 @@ public class SmartPlayQueueManager {
         executor.execute(() -> switchTo(smartPlayId));
     }
 
+    /**
+     * 1.0.10: the Podcasts world's playlist was asked for (Podcasts Tend or the Podcasts screen) while another
+     * world's smart play, e.g. a book's hidden one, is still highlighted. Moves the highlight back to the podcast
+     * smart play as a world switch: nothing you can hear changes and the loaded book or file isn't carried in.
+     */
+    public void returnToPodcasts() {
+        executor.execute(() -> {
+            long id = podcastsId();
+            if (id >= 0 && id != state.getLong(KEY_ACTIVE_ID, -1)) {
+                switchWorldTo(id);
+            }
+        });
+    }
+
     /** Switches and starts playing (audiobooks: Listen). */
     public void activate(long smartPlayId) {
         activate(smartPlayId, null);
