@@ -19,7 +19,6 @@ import androidx.media3.datasource.cache.CacheDataSource;
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor;
 import androidx.media3.datasource.cache.SimpleCache;
 import de.danoeh.antennapod.net.common.RedirectChecker;
-import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.SeekParameters;
 import androidx.media3.exoplayer.drm.DrmSessionManagerProvider;
@@ -41,23 +40,9 @@ import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import java.io.File;
 import java.util.Collections;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.TimeUnit;
 
 @OptIn(markerClass = UnstableApi.class)
 public class ExoPlayerUtils {
-    private static final int STREAM_START_BUFFER_MS = 1000;
-    /**
-     * 1.0.11: the most streamed media held in memory, ahead plus behind. Media3's own default lets a video track
-     * take about 130 MB (the 1 to 3 hour buffer is never reached for video); 48 MB is a couple of minutes ahead
-     * of a 720p video podcast. Audio used to stop at Media3's audio default of about 13 MB and can now hold more
-     * (about 45 minutes of a 128 kbps stream), so a weak signal hurts a little less.
-     */
-    private static final int TARGET_BUFFER_BYTES = 48 * 1024 * 1024;
-    /**
-     * 1.0.11: what's kept behind the listener for a quick rewind counts towards that limit, so it's 1 minute
-     * (was 5): 5 minutes of video would fill it. Rewinding further on a stream reads from the streaming cache.
-     */
-    private static final int BACK_BUFFER_MS = 60_000;
     private static volatile SimpleCache simpleCache;
 
     @OptIn(markerClass = UnstableApi.class)
@@ -68,15 +53,8 @@ public class ExoPlayerUtils {
                     new StandaloneDatabaseProvider(context));
         }
         ExoPlayer player = new ExoPlayer.Builder(context)
-                .setLoadControl(new DefaultLoadControl.Builder()
-                        .setBufferDurationsMs(
-                                (int) TimeUnit.HOURS.toMillis(1),
-                                (int) TimeUnit.HOURS.toMillis(3),
-                                STREAM_START_BUFFER_MS,
-                                DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS)
-                        .setBackBuffer(BACK_BUFFER_MS, true)
-                        .setTargetBufferBytes(TARGET_BUFFER_BYTES)
-                        .build())
+                // 1.0.12: audio buffers as before 1.0.11; a video episode keeps 48 MB and 1 minute behind.
+                .setLoadControl(new YonderLoadControl())
                 .setAudioAttributes(new AudioAttributes.Builder()
                         .setUsage(C.USAGE_MEDIA)
                         .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH)
@@ -166,7 +144,19 @@ public class ExoPlayerUtils {
             if (drmSessionManagerProvider != null) {
                 defaultFactory.setDrmSessionManagerProvider(drmSessionManagerProvider);
             }
-            return defaultFactory.createMediaSource(mediaItem);
+            MediaSource source = defaultFactory.createMediaSource(mediaItem);
+            // 1.0.12: episodes and files may be video, which keeps less behind; live radio and recordings are sound.
+            return isLiveOrRecording(mediaItem) ? source : new BackBufferMediaSource(source);
+        }
+
+        private static boolean isLiveOrRecording(MediaItem mediaItem) {
+            if (mediaItem.localConfiguration == null) {
+                return false;
+            }
+            return LiveBufferDataSource.isBuffer(mediaItem.localConfiguration.uri)
+                    || RecordingCipher.isEncrypted(mediaItem.localConfiguration.uri.getPath())
+                    || (mediaItem.requestMetadata.extras != null
+                        && mediaItem.requestMetadata.extras.getBoolean(MediaItemAdapter.KEY_LIVE, false));
         }
 
         private DataSource.Factory buildDataSourceFactory(MediaItem mediaItem) {
