@@ -162,6 +162,8 @@ public class Media3PlaybackService extends MediaLibraryService {
     private int playbackStartPosition = -1;
     private int playedDurationCountedUntil = -1;
     private SleepTimer sleepTimer;
+    // 1.0.11: the running timer was set automatically for starting inside the sleep window (not by hand).
+    private boolean sleepTimerAuto = false;
     private long lastStopAtCheck = 0;
     private ButtonPressHandler buttonPressHandler;
     private AudioDeviceCallback audioDeviceCallback;
@@ -715,6 +717,10 @@ public class Media3PlaybackService extends MediaLibraryService {
                     WidgetUpdater.updateWidget(Media3PlaybackService.this, widgetState));
             updatePlaybackPreferences();
 
+            // An automatic timer from the sleep window that's still waiting goes once the window has ended.
+            if (isRunning) {
+                endAutoSleepTimerAfterWindow();
+            }
             // Auto-enable sleep timer when playback starts
             if (isRunning && sleepTimer == null && SleepTimerPreferences.autoEnable()) {
                 int currentHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
@@ -726,9 +732,11 @@ public class Media3PlaybackService extends MediaLibraryService {
                     if (bedtime == SleepTimerPreferences.EPISODE_ENDS) {
                         if (currentPlayable == null || !currentPlayable.isLiveRadio()) {
                             startSleepTimer(SleepTimerType.EPISODES, 1);
+                            sleepTimerAuto = true;
                         }
                     } else {
                         startSleepTimer(SleepTimerType.CLOCK, TimeUnit.MINUTES.toMillis(bedtime));
+                        sleepTimerAuto = true;
                     }
                 }
             }
@@ -1417,6 +1425,7 @@ public class Media3PlaybackService extends MediaLibraryService {
                             }
                             checkForeground();
                             checkStopAt();
+                            endAutoSleepTimerAfterWindow();
                             long position = player.getCurrentPosition();
                             long duration = player.getDuration();
                             float speed = player.getPlaybackParameters().speed;
@@ -2106,6 +2115,7 @@ public class Media3PlaybackService extends MediaLibraryService {
         if (sleepTimer != null) {
             sleepTimer.stop();
         }
+        sleepTimerAuto = false; // set by hand (or by "stop at") unless the automatic start says otherwise
         if (type == SleepTimerType.EPISODES) {
             sleepTimer = new EpisodeSleepTimer(this);
             SleepTimerPreferences.setGridChoice(timeOrEpisodes == 1
@@ -2115,6 +2125,27 @@ public class Media3PlaybackService extends MediaLibraryService {
             SleepTimerPreferences.setGridChoice((int) TimeUnit.MILLISECONDS.toMinutes(timeOrEpisodes));
         }
         sleepTimer.start(timeOrEpisodes);
+        sessionCallback.refreshNotification(mediaSession);
+    }
+
+    /**
+     * 1.0.11: a timer Yonder set automatically, for a podcast started inside the sleep window, is cancelled as soon
+     * as the window has ended, playing or paused (checked every second while playing and when play starts), so it
+     * never stops a morning listen. A timer set by hand always fires.
+     */
+    @OptIn(markerClass = UnstableApi.class)
+    private void endAutoSleepTimerAfterWindow() {
+        if (!sleepTimerAuto || sleepTimer == null) {
+            return;
+        }
+        int currentHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+        if (SleepTimerPreferences.autoEnable() && SleepTimerPreferences.isInTimeRange(
+                SleepTimerPreferences.autoEnableFrom(), SleepTimerPreferences.autoEnableTo(), currentHour)) {
+            return;
+        }
+        Log.d(TAG, "Sleep timer: the automatic one ends with the sleep window");
+        sleepTimerAuto = false;
+        disableSleepTimer();
         sessionCallback.refreshNotification(mediaSession);
     }
 
@@ -2392,6 +2423,7 @@ public class Media3PlaybackService extends MediaLibraryService {
         if (sleepTimer != null && sleepTimer.isActive()) {
             long currentLeft = sleepTimer.getTimeLeft().getDisplayValue();
             sleepTimer.updateRemainingTime(currentLeft + additionalTime);
+            sleepTimerAuto = false; // extended by hand, so it's yours now
         }
     }
 
