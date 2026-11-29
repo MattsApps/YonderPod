@@ -529,6 +529,16 @@
         <item name="iconTint">@color/wildink_choice_stroke</item>
     </style>
 
+    <!-- 1.0.10: the sleep sheet's three-across tiles. The full Toggle's side padding and tick space left
+         "15 min" room for only "15…"; these keep the text whole and show the tick only when chosen (in code). -->
+    <style name="Widget.WildInk.Choice.Toggle.Tile">
+        <item name="android:paddingStart">4dp</item>
+        <item name="android:paddingEnd">4dp</item>
+        <item name="iconSize">16dp</item>
+        <item name="iconPadding">4dp</item>
+        <item name="android:maxLines">1</item>
+    </style>
+
     <style name="Widget.WildInk.Button.Text" parent="Widget.Material3.Button.TextButton">
         <item name="shapeAppearance">@style/ShapeAppearance.WildInk.Square</item>
         <item name="android:fontFamily">@font/bricolage_extrabold</item>

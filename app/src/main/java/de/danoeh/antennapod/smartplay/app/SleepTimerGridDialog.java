@@ -177,8 +177,18 @@ public class SleepTimerGridDialog extends BottomSheetDialogFragment {
             MaterialButton button = root.findViewById(MINUTE_BUTTONS[i]);
             button.setChecked(active && choice == MINUTES[i]);
             button.setEnabled(playing);
+            tickOnlyWhenChosen(button);
         }
         root.findViewById(R.id.sleep_custom_start).setEnabled(playing);
-        ((MaterialButton) root.findViewById(R.id.sleep_off)).setChecked(!active);
+        MaterialButton off = root.findViewById(R.id.sleep_off);
+        off.setChecked(!active);
+        tickOnlyWhenChosen(off);
+    }
+
+    /** 1.0.10: the narrow tiles have no room to keep a blank tick space, so the tick shows only when chosen. */
+    private void tickOnlyWhenChosen(MaterialButton tile) {
+        tile.setIcon(tile.isChecked()
+                ? androidx.appcompat.content.res.AppCompatResources.getDrawable(tile.getContext(), R.drawable.ic_check)
+                : null);
     }
 }

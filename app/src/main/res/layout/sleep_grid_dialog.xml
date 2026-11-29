@@ -34,7 +34,7 @@
 
         <Button
             android:id="@+id/sleep_15"
-            style="@style/Widget.WildInk.Choice.Toggle"
+            style="@style/Widget.WildInk.Choice.Toggle.Tile"
             android:layout_width="0dp"
             android:layout_height="56dp"
             android:layout_marginEnd="8dp"
@@ -43,7 +43,7 @@
 
         <Button
             android:id="@+id/sleep_30"
-            style="@style/Widget.WildInk.Choice.Toggle"
+            style="@style/Widget.WildInk.Choice.Toggle.Tile"
             android:layout_width="0dp"
             android:layout_height="56dp"
             android:layout_marginEnd="8dp"
@@ -52,7 +52,7 @@
 
         <Button
             android:id="@+id/sleep_45"
-            style="@style/Widget.WildInk.Choice.Toggle"
+            style="@style/Widget.WildInk.Choice.Toggle.Tile"
             android:layout_width="0dp"
             android:layout_height="56dp"
             android:layout_weight="1"
@@ -67,7 +67,7 @@
 
         <Button
             android:id="@+id/sleep_60"
-            style="@style/Widget.WildInk.Choice.Toggle"
+            style="@style/Widget.WildInk.Choice.Toggle.Tile"
             android:layout_width="0dp"
             android:layout_height="56dp"
             android:layout_marginEnd="8dp"
@@ -76,7 +76,7 @@
 
         <Button
             android:id="@+id/sleep_75"
-            style="@style/Widget.WildInk.Choice.Toggle"
+            style="@style/Widget.WildInk.Choice.Toggle.Tile"
             android:layout_width="0dp"
             android:layout_height="56dp"
             android:layout_marginEnd="8dp"
@@ -85,7 +85,7 @@
 
         <Button
             android:id="@+id/sleep_off"
-            style="@style/Widget.WildInk.Choice.Toggle"
+            style="@style/Widget.WildInk.Choice.Toggle.Tile"
             android:layout_width="0dp"
             android:layout_height="56dp"
             android:layout_weight="1"
