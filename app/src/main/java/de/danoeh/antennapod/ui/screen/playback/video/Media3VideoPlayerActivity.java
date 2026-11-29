@@ -443,7 +443,7 @@ public class Media3VideoPlayerActivity extends AppCompatActivity implements Tool
             dialog.show(getSupportFragmentManager(), "playback_controls");
             return true;
         } else if (item.getItemId() == R.id.playback_speed) {
-            new VariableSpeedDialog().show(getSupportFragmentManager(), null);
+            VariableSpeedDialog.withoutSkipSilence().show(getSupportFragmentManager(), null);
             return true;
         } else if (item.getItemId() == R.id.volume_boost_item) {
             // 1.0.11: the speaker button (volume boost) works here too, as on the main player.

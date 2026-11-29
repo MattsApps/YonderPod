@@ -48,6 +48,19 @@ import java.util.Locale;
 
 public class VariableSpeedDialog extends BottomSheetDialogFragment {
     private static final String TAG = "VariableSpeedDialog";
+    private static final String ARG_NO_SKIP_SILENCE = "noSkipSilence";
+
+    /**
+     * 1.0.11: from the video screen, where skip silence is always off while watching (it drops picture frames),
+     * so its tick would do nothing there and is left out.
+     */
+    public static VariableSpeedDialog withoutSkipSilence() {
+        VariableSpeedDialog dialog = new VariableSpeedDialog();
+        Bundle args = new Bundle();
+        args.putBoolean(ARG_NO_SKIP_SILENCE, true);
+        dialog.setArguments(args);
+        return dialog;
+    }
     private SpeedSelectionAdapter adapter;
     private final List<Float> selectedSpeeds;
     private float pendingDeleteSpeed = -1;
@@ -117,7 +130,8 @@ public class VariableSpeedDialog extends BottomSheetDialogFragment {
                 && ((FeedMedia) media).getItem() != null) {
             feed = ((FeedMedia) media).getItem().getFeed();
         }
-        if (feed == null || feed.getPreferences() == null) {
+        boolean noSkipSilence = getArguments() != null && getArguments().getBoolean(ARG_NO_SKIP_SILENCE, false);
+        if (feed == null || feed.getPreferences() == null || noSkipSilence) {
             skipSilenceCheckbox.setVisibility(View.GONE);
             return;
         }

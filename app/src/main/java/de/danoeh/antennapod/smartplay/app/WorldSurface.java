@@ -40,6 +40,9 @@ public abstract class WorldSurface extends Fragment {
     public static final int RADIO = 2;
 
     protected final CompositeDisposable disposables = new CompositeDisposable();
+    /** 1.0.11: the stop circle's check in flight; a newer one replaces it (two status changes can race). */
+    @Nullable
+    private io.reactivex.rxjava3.disposables.Disposable otherCheck;
     protected View root;
 
     protected abstract int world();
@@ -139,7 +142,10 @@ public abstract class WorldSurface extends Fragment {
      */
     private void checkOtherPlaying() {
         Context app = requireContext().getApplicationContext();
-        disposables.add(Single.fromCallable(() -> WorldOf.playing(app))
+        if (otherCheck != null) {
+            disposables.remove(otherCheck); // 1.0.11: the newest check wins (also cancels the old one)
+        }
+        otherCheck = Single.fromCallable(() -> WorldOf.playing(app))
                 .subscribeOn(Schedulers.io())
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(playing -> {
@@ -147,7 +153,8 @@ public abstract class WorldSurface extends Fragment {
                         boolean other = playing != WorldOf.NONE && playing != world();
                         root.findViewById(R.id.worldOtherStop).setVisibility(other ? View.VISIBLE : View.GONE);
                     }
-                }, error -> Log.e("WorldSurface", Log.getStackTraceString(error))));
+                }, error -> Log.e("WorldSurface", Log.getStackTraceString(error)));
+        disposables.add(otherCheck);
     }
 
     /**
