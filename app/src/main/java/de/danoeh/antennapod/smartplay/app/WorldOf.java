@@ -101,6 +101,21 @@ final class WorldOf {
     }
 
     /**
+     * 1.0.10: the podcast played most recently, finished or not, for the Podcasts screen to show while another
+     * world's smart play (a book's, say) is highlighted. Null if no podcast has been played.
+     */
+    @Nullable
+    static FeedMedia lastPodcastPlayed(Set<Long> books) {
+        for (FeedItem item : DBReader.getRecentlyPlayed(RECENT)) {
+            FeedMedia media = item.getMedia();
+            if (media != null && of(media, books) == WorldSurface.PODCASTS) {
+                return media;
+            }
+        }
+        return null;
+    }
+
+    /**
      * 1.0.7: a radio recording belongs to Radio unless it was played inside a podcast smart play (noted by the
      * player as each recording starts, NextUpPreferences.noteRecordingStarted). 1.0.5 worked this out from the
      * world being played from now, so a recording played from its show's page, the next recording in Radio, and

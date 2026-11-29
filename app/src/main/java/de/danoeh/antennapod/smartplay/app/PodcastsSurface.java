@@ -36,6 +36,8 @@ public class PodcastsSurface extends WorldSurface {
         FeedItem next;
         String smartPlay = "";
         String nothingNew;
+        /** Play starts the podcast smart play rather than the episode shown (it's finished). */
+        boolean playPlaylist;
     }
 
     @Override
@@ -60,9 +62,15 @@ public class PodcastsSurface extends WorldSurface {
             boolean podcastsActive = manager == null || manager.getActiveId() == manager.podcastsId();
             List<FeedItem> queue = podcastsActive ? DBReader.getQueue() : new ArrayList<>();
             FeedMedia last = isPodcast(current, books) ? current : WorldOf.lastPodcast(books);
+            FeedMedia latest;
             if (last != null) {
                 // 1.0.2: the last podcast played, resumed, even while another world plays.
                 state.media = last;
+            } else if (!podcastsActive && (latest = WorldOf.lastPodcastPlayed(books)) != null) {
+                // 1.0.10: another world's smart play (a book's) is highlighted, so Podcasts can't see its own
+                // playlist. Show the podcast played most recently; play starts the podcast smart play.
+                state.media = latest;
+                state.playPlaylist = true;
             } else {
                 // Nothing loaded: show what play would play, by the same rule every route uses.
                 List<FeedItem> podcasts = new ArrayList<>();
@@ -178,7 +186,7 @@ public class PodcastsSurface extends WorldSurface {
             if (media != null && isPlaying(media)) {
                 pause();
             } else if (manager != null) {
-                manager.playPodcasts(media);
+                manager.playPodcasts(state.playPlaylist ? null : media);
             } else if (media != null) {
                 new PlaybackServiceStarter(requireContext(), media).callEvenIfRunning(true).start();
             }
