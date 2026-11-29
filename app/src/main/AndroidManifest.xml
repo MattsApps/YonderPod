@@ -188,10 +188,12 @@
         <activity
             android:name=".ui.screen.playback.video.Media3VideoPlayerActivity"
             android:configChanges="keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize"
-            android:supportsPictureInPicture="true"
-            android:screenOrientation="sensorLandscape"
-            android:exported="true"
-            tools:ignore="DiscouragedApi">
+            android:supportsPictureInPicture="false"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.AntennaPod.Dark.VideoScreen"
+            android:exported="false">
+            <!-- 1.0.11: follows the phone's rotation (portrait too), opens in Yonder's own task, not exported,
+                 no picture-in-picture for now. -->
             <intent-filter>
                 <action android:name="de.danoeh.antennapod.intents.VIDEO_PLAYER_MEDIA3" />
                 <category android:name="android.intent.category.DEFAULT" />

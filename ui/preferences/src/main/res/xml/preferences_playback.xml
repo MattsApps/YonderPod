@@ -21,6 +21,14 @@
         android:title="@string/controls_volume_boost"
         search:ignore="true" />
 
+    <!-- 1.0.11: off by default, so a video episode plays as sound and the video circle on Podcasts offers the
+         picture. -->
+    <SwitchPreferenceCompat
+        android:defaultValue="false"
+        android:key="prefVideoScreenOnPlay"
+        android:summary="@string/pref_video_screen_on_play_sum"
+        android:title="@string/pref_video_screen_on_play_title" />
+
     <PreferenceCategory android:title="@string/interruptions">
         <SwitchPreferenceCompat
                 android:defaultValue="true"

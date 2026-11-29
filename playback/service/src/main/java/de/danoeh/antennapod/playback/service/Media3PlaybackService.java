@@ -100,9 +100,6 @@ import de.danoeh.antennapod.storage.preferences.SleepTimerPreferences;
 import de.danoeh.antennapod.storage.preferences.SleepTimerType;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.ui.appstartintent.MainActivityStarter;
-import de.danoeh.antennapod.ui.appstartintent.VideoPlayerActivityStarter;
-import de.danoeh.antennapod.model.playback.MediaType;
-import de.danoeh.antennapod.model.playback.Playable;
 import de.danoeh.antennapod.ui.chapters.ChapterUtils;
 import de.danoeh.antennapod.ui.episodes.PlaybackSpeedUtils;
 import de.danoeh.antennapod.ui.notifications.NotificationUtils;
@@ -151,18 +148,6 @@ public class Media3PlaybackService extends MediaLibraryService {
      * sheet, world surfaces, car mode, media buttons).
      */
     public static volatile boolean isRunning = false;
-
-    /**
-     * The screen to open for an episode (1.0.10, moved here from the older PlaybackService): the video screen for
-     * a video episode, otherwise the main player.
-     */
-    public static Intent getPlayerActivityIntent(Context context, Playable media) {
-        if (media.getMediaType() == MediaType.VIDEO) {
-            return new VideoPlayerActivityStarter(context).getIntent();
-        } else {
-            return new MainActivityStarter(context).withClearBackStack().withOpenPlayer().getIntent();
-        }
-    }
     private ExoPlayer exoPlayer;
     private Player player;
     private MediaLibrarySession mediaSession;
@@ -191,6 +176,9 @@ public class Media3PlaybackService extends MediaLibraryService {
     private boolean foregroundLogged = false;
     private boolean notForegroundWarned = false;
     private String idleReason = "";
+    // 1.0.11: the controller of the open video screen, null while no video screen is open.
+    @Nullable
+    private MediaSession.ControllerInfo videoScreen;
     // 1.0.8: when playback last paused (elapsedRealtime), for the idle stop's log line; 0 while playing.
     private long pausedAt = 0;
     // Live pause (0.9.26): set while a live station is paused with a buffer, or playing behind live.
@@ -229,6 +217,7 @@ public class Media3PlaybackService extends MediaLibraryService {
         setMediaNotificationProvider(notificationProvider);
 
         exoPlayer = ExoPlayerUtils.buildPlayer(this);
+        applyPictureTrack();
         exoPlayer.addAnalyticsListener(new AnalyticsListener() {
             @Override
             public void onAudioPositionAdvancing(@NonNull EventTime eventTime, long playoutStartSystemTimeMs) {
@@ -527,7 +516,8 @@ public class Media3PlaybackService extends MediaLibraryService {
                 return Futures.immediateFuture(new SessionResult(SessionResult.RESULT_SUCCESS));
             } else if (customCommand.customAction.equals(SESSION_COMMAND_SKIP_SILENCE.customAction)) {
                 // Never on live radio or live pause (1.0.1); recordings may (changed by coding thread 18).
-                boolean enabled = MediaLibrarySessionCallback.getBoolean(args, false) && showSettingsApply();
+                boolean enabled = MediaLibrarySessionCallback.getBoolean(args, false) && showSettingsApply()
+                        && videoScreen == null; // 1.0.11: never while watching (it drops video frames)
                 exoPlayer.setSkipSilenceEnabled(enabled);
                 return Futures.immediateFuture(new SessionResult(SessionResult.RESULT_SUCCESS));
             } else if (customCommand.customAction.equals(SESSION_COMMAND_SET_SLEEP_TIMER.customAction)) {
@@ -551,8 +541,25 @@ public class Media3PlaybackService extends MediaLibraryService {
                     MediaLibrarySessionCallback.SESSION_COMMAND_UNLOAD.customAction)) {
                 unloadNow();
                 return Futures.immediateFuture(new SessionResult(SessionResult.RESULT_SUCCESS));
+            } else if (customCommand.customAction.equals(
+                    MediaLibrarySessionCallback.SESSION_COMMAND_VIDEO_SCREEN.customAction)) {
+                boolean open = MediaLibrarySessionCallback.getBoolean(args, false);
+                if (open) {
+                    setVideoScreen(controller);
+                } else if (controller.equals(videoScreen)) {
+                    setVideoScreen(null);
+                }
+                return Futures.immediateFuture(new SessionResult(SessionResult.RESULT_SUCCESS));
             }
             return super.onCustomCommand(session, controller, customCommand, args);
+        }
+
+        @Override
+        public void onDisconnected(@NonNull MediaSession session, @NonNull MediaSession.ControllerInfo controller) {
+            // 1.0.11: the video screen went away without saying so (closed by Android): it's closed.
+            if (controller.equals(videoScreen)) {
+                setVideoScreen(null);
+            }
         }
 
         @Override
@@ -968,6 +975,10 @@ public class Media3PlaybackService extends MediaLibraryService {
             // A live buffer counts as busy: the idle stop starts only once it has ended.
             return false;
         }
+        if (videoScreen != null) {
+            // 1.0.11: an open video screen counts as busy, even paused, so the player is never taken from it.
+            return false;
+        }
         int state = player.getPlaybackState();
         boolean playing = player.getPlayWhenReady()
                 && (state == Player.STATE_READY || state == Player.STATE_BUFFERING);
@@ -1025,6 +1036,39 @@ public class Media3PlaybackService extends MediaLibraryService {
             }
         }
     };
+
+    // Video screen (1.0.11) -----------------------------------------------------------------------------
+
+    /** The video screen opened (its controller) or closed (null). */
+    private void setVideoScreen(@Nullable MediaSession.ControllerInfo controller) {
+        boolean wasOpen = videoScreen != null;
+        videoScreen = controller;
+        boolean open = controller != null;
+        if (open == wasOpen) {
+            return;
+        }
+        Log.d(TAG, "Video screen: " + (open ? "open, picture on, skip silence off" : "closed, picture off"));
+        applyPictureTrack();
+        applySoundSettings();
+        if (!open) {
+            scheduleIdleCheck("video screen closed");
+        }
+    }
+
+    /**
+     * The picture track is selected only while the video screen is open: decoding no picture nobody sees saves
+     * battery (a streamed MP4 still downloads it, as picture and sound are in one file). Turning it back on shows
+     * black for a moment until the next keyframe.
+     */
+    @OptIn(markerClass = UnstableApi.class)
+    private void applyPictureTrack() {
+        if (exoPlayer == null) {
+            return;
+        }
+        exoPlayer.setTrackSelectionParameters(exoPlayer.getTrackSelectionParameters().buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, videoScreen == null)
+                .build());
+    }
 
     // Live pause (0.9.26) ------------------------------------------------------------------------------
 
@@ -2440,7 +2484,9 @@ public class Media3PlaybackService extends MediaLibraryService {
      */
     @OptIn(markerClass = UnstableApi.class)
     private void applySoundSettings() {
-        boolean skipSilence = showSettingsApply()
+        // 1.0.11: skip silence is off while the video screen is open (it drops video frames), then goes back to
+        // the show's own setting.
+        boolean skipSilence = showSettingsApply() && videoScreen == null
                 && PlaybackSpeedUtils.getCurrentSkipSilencePreference(currentPlayable)
                 == FeedPreferences.SkipSilence.AGGRESSIVE;
         exoPlayer.setSkipSilenceEnabled(skipSilence);

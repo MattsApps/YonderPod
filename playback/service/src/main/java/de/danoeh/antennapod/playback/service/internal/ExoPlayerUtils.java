@@ -46,6 +46,18 @@ import java.util.concurrent.TimeUnit;
 @OptIn(markerClass = UnstableApi.class)
 public class ExoPlayerUtils {
     private static final int STREAM_START_BUFFER_MS = 1000;
+    /**
+     * 1.0.11: the most streamed media held in memory, ahead plus behind. Media3's own default lets a video track
+     * take about 130 MB (the 1 to 3 hour buffer is never reached for video); 48 MB is a couple of minutes ahead
+     * of a 720p video podcast. Audio used to stop at Media3's audio default of about 13 MB and can now hold more
+     * (about 45 minutes of a 128 kbps stream), so a weak signal hurts a little less.
+     */
+    private static final int TARGET_BUFFER_BYTES = 48 * 1024 * 1024;
+    /**
+     * 1.0.11: what's kept behind the listener for a quick rewind counts towards that limit, so it's 1 minute
+     * (was 5): 5 minutes of video would fill it. Rewinding further on a stream reads from the streaming cache.
+     */
+    private static final int BACK_BUFFER_MS = 60_000;
     private static volatile SimpleCache simpleCache;
 
     @OptIn(markerClass = UnstableApi.class)
@@ -62,7 +74,8 @@ public class ExoPlayerUtils {
                                 (int) TimeUnit.HOURS.toMillis(3),
                                 STREAM_START_BUFFER_MS,
                                 DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS)
-                        .setBackBuffer((int) TimeUnit.MINUTES.toMillis(5), true)
+                        .setBackBuffer(BACK_BUFFER_MS, true)
+                        .setTargetBufferBytes(TARGET_BUFFER_BYTES)
                         .build())
                 .setAudioAttributes(new AudioAttributes.Builder()
                         .setUsage(C.USAGE_MEDIA)

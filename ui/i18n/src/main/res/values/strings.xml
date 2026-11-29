@@ -875,6 +875,11 @@
     <string name="controls_interruption_back">After a call or notification, go back</string>
     <string name="controls_skip_silence">skip silence</string>
     <string name="controls_volume_boost">volume boost</string>
+    <!-- 1.0.11 video -->
+    <string name="pref_video_screen_on_play_title">open the video screen when a video episode plays</string>
+    <string name="pref_video_screen_on_play_sum">When you start a video episode in Yonder. Otherwise it plays as sound, and the video circle on Podcasts opens the picture.</string>
+    <string name="world_video">video</string>
+    <string name="world_video_description">Watch the video</string>
     <string name="show_skip_silence_title">skip silence</string>
     <string name="show_volume_boost_title">volume boost</string>
     <string name="show_sound_usual">usual (%1$s)</string>

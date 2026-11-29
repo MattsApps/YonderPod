@@ -64,6 +64,7 @@ public abstract class WorldSurface extends Fragment {
         PlayCircleFit.bind(root);
         LivePauseFit.bind(root);
         OtherStopFit.bind(root);
+        VideoCircleFit.bind(root);
         root.findViewById(R.id.worldOtherStop).setOnClickListener(v -> stopOther());
         root.findViewById(R.id.worldHandle).setOnClickListener(v -> openTend());
         for (int id : new int[] {R.id.worldFrom, R.id.worldNext}) {

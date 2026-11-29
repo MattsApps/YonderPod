@@ -92,6 +92,12 @@ public class MediaLibrarySessionCallback implements MediaLibraryService.MediaLib
      */
     public static final SessionCommand SESSION_COMMAND_UNLOAD
             = new SessionCommand("unload", Bundle.EMPTY);
+    /**
+     * 1.0.11: the video screen opened (value true) or closed (false). While it's open the player selects the
+     * picture track, turns skip silence off and never stops for being idle.
+     */
+    public static final SessionCommand SESSION_COMMAND_VIDEO_SCREEN
+            = new SessionCommand("video_screen", Bundle.EMPTY);
 
     private static final String EXTRA_VALUE = "value";
 
@@ -140,6 +146,7 @@ public class MediaLibrarySessionCallback implements MediaLibraryService.MediaLib
                 .add(SESSION_COMMAND_GO_LIVE)
                 .add(SESSION_COMMAND_STOP_LIVE)
                 .add(SESSION_COMMAND_UNLOAD)
+                .add(SESSION_COMMAND_VIDEO_SCREEN)
                 .build();
         Player.Commands playerCommands = new Player.Commands.Builder()
                 .addAllCommands()

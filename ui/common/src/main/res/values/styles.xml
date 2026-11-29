@@ -257,6 +257,14 @@
         <item name="windowSplashScreenBackground">@color/wildink_charcoal_1c1b19</item>
     </style>
 
+    <!-- 1.0.11: the video screen. Translucent, so pulling it down shows Yonder underneath as it goes. -->
+    <style name="Theme.AntennaPod.Dark.VideoScreen" parent="Theme.AntennaPod.Dark">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
+
     <style name="Theme.AntennaPod.Splash.Translucent" parent="Theme.AntennaPod.Splash">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>

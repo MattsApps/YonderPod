@@ -1,6 +1,5 @@
 package de.danoeh.antennapod.ui.screen.playback.audio;
 
-import android.content.Intent;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.LayoutInflater;
@@ -19,7 +18,6 @@ import de.danoeh.antennapod.event.PlayerStatusEvent;
 import de.danoeh.antennapod.event.playback.PlaybackPositionEvent;
 import de.danoeh.antennapod.event.playback.PlaybackServiceEvent;
 import de.danoeh.antennapod.model.feed.FeedMedia;
-import de.danoeh.antennapod.model.playback.MediaType;
 import de.danoeh.antennapod.model.playback.Playable;
 import de.danoeh.antennapod.playback.service.PlaybackController;
 import de.danoeh.antennapod.playback.service.Media3PlaybackService;
@@ -68,12 +66,8 @@ public class ExternalPlayerFragment extends Fragment {
             Log.d(TAG, "layoutInfo was clicked");
 
             if (currentMedia != null) {
-                if (currentMedia.getMediaType() == MediaType.AUDIO) {
-                    ((MainActivity) getActivity()).getBottomSheet().setState(BottomSheetBehavior.STATE_EXPANDED);
-                } else {
-                    Intent intent = Media3PlaybackService.getPlayerActivityIntent(getActivity(), currentMedia);
-                    startActivity(intent);
-                }
+                // 1.0.11: video episodes open the player like audio ones; the picture is on the video circle.
+                ((MainActivity) getActivity()).getBottomSheet().setState(BottomSheetBehavior.STATE_EXPANDED);
             }
         });
         butPlay.setOnClickListener(v -> {
@@ -179,13 +173,8 @@ public class ExternalPlayerFragment extends Fragment {
                 .apply(options)
                 .into(imgvCover);
 
-        if (currentMedia.getMediaType() == MediaType.VIDEO) {
-            butPlay.setVisibility(View.GONE);
-            ((MainActivity) getActivity()).getBottomSheet().setLocked(true);
-            ((MainActivity) getActivity()).getBottomSheet().setState(BottomSheetBehavior.STATE_COLLAPSED);
-        } else {
-            butPlay.setVisibility(View.VISIBLE);
-            ((MainActivity) getActivity()).getBottomSheet().setLocked(false);
-        }
+        // 1.0.11: AntennaPod's lock for video (play button hidden, player sheet kept shut) is gone.
+        butPlay.setVisibility(View.VISIBLE);
+        ((MainActivity) getActivity()).getBottomSheet().setLocked(false);
     }
 }

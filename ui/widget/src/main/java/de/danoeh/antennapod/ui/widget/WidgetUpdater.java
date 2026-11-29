@@ -25,14 +25,12 @@ import java.util.List;
 import java.util.Map;
 
 import de.danoeh.antennapod.model.feed.FeedMedia;
-import de.danoeh.antennapod.model.playback.MediaType;
 import de.danoeh.antennapod.model.playback.Playable;
 import de.danoeh.antennapod.playback.base.LiveBehind;
 import de.danoeh.antennapod.playback.base.PlayerStatus;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.ui.appstartintent.MainActivityStarter;
 import de.danoeh.antennapod.ui.appstartintent.MediaButtonStarter;
-import de.danoeh.antennapod.ui.appstartintent.VideoPlayerActivityStarter;
 import de.danoeh.antennapod.ui.common.Palette;
 import de.danoeh.antennapod.ui.episodes.TimeSpeedConverter;
 
@@ -103,13 +101,9 @@ public abstract class WidgetUpdater {
             return;
         }
         Palette palette = Palette.forWorld(context, Palette.PODCASTS);
-        PendingIntent startMediaPlayer;
-        if (widgetState.media != null && widgetState.media.getMediaType() == MediaType.VIDEO) {
-            startMediaPlayer = new VideoPlayerActivityStarter(context).getPendingIntent();
-        } else {
-            startMediaPlayer = new MainActivityStarter(context)
-                    .withOpenPlayer().withClearBackStack().getPendingIntent();
-        }
+        // 1.0.11: the title opens the main player for video episodes too (the picture is on the video circle).
+        PendingIntent startMediaPlayer = new MainActivityStarter(context)
+                .withOpenPlayer().withClearBackStack().getPendingIntent();
         PendingIntent startApp = new MainActivityStarter(context).getPendingIntent();
         String smartPlay = context.getSharedPreferences(SMART_PLAY_PREFS, Context.MODE_PRIVATE)
                 .getString(KEY_ACTIVE_NAME, "");

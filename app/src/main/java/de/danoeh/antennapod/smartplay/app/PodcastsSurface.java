@@ -18,10 +18,12 @@ import de.danoeh.antennapod.activity.MainActivity;
 import de.danoeh.antennapod.event.playback.PlaybackPositionEvent;
 import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.model.feed.FeedMedia;
+import de.danoeh.antennapod.model.playback.MediaType;
 import de.danoeh.antennapod.model.playback.Playable;
 import de.danoeh.antennapod.playback.service.PlaybackServiceStarter;
 import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.storage.preferences.PlaybackPreferences;
+import de.danoeh.antennapod.ui.appstartintent.VideoPlayerActivityStarter;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.core.Single;
 import io.reactivex.rxjava3.schedulers.Schedulers;
@@ -176,6 +178,7 @@ public class PodcastsSurface extends WorldSurface {
             next.setVisibility(View.INVISIBLE);
         }
         showPlaying(isPlaying(shown));
+        showVideoCircle(shown);
         FeedMedia media = shown;
         root.findViewById(R.id.worldPlay).setOnClickListener(v -> {
             if (media == null && state.nothingNew != null) {
@@ -196,6 +199,17 @@ public class PodcastsSurface extends WorldSurface {
                 openPlayer();
             }
         });
+    }
+
+    /**
+     * 1.0.11: the video circle shows only while the loaded podcast episode is a video. Tapping it opens the video
+     * screen for that episode without pausing: it only attaches the picture.
+     */
+    private void showVideoCircle(FeedMedia media) {
+        View video = root.findViewById(R.id.worldVideo);
+        boolean show = media != null && isCurrent(media) && media.getMediaType() == MediaType.VIDEO;
+        video.setVisibility(show ? View.VISIBLE : View.GONE);
+        video.setOnClickListener(show ? v -> new VideoPlayerActivityStarter(requireContext()).start() : null);
     }
 
     @Override

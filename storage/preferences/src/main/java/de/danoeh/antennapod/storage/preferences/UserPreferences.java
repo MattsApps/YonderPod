@@ -91,6 +91,8 @@ public abstract class UserPreferences {
 
     // Playback
     public static final String PREF_PAUSE_ON_HEADSET_DISCONNECT = "prefPauseOnHeadsetDisconnect";
+    /** 1.0.11: starting a video episode from inside the app opens the video screen (off: it plays as sound). */
+    public static final String PREF_VIDEO_SCREEN_ON_PLAY = "prefVideoScreenOnPlay";
     public static final String PREF_UNPAUSE_ON_HEADSET_RECONNECT = "prefUnpauseOnHeadsetReconnect";
     public static final String PREF_UNPAUSE_ON_BLUETOOTH_RECONNECT = "prefUnpauseOnBluetoothReconnect";
     public static final String PREF_HARDWARE_FORWARD_BUTTON = "prefHardwareForwardButton";
@@ -492,6 +494,10 @@ public abstract class UserPreferences {
         prefs.edit()
                 .putString(PREF_ENQUEUE_LOCATION, location.name())
                 .apply();
+    }
+
+    public static boolean isVideoScreenOnPlay() {
+        return prefs.getBoolean(PREF_VIDEO_SCREEN_ON_PLAY, false);
     }
 
     public static boolean isPauseOnHeadsetDisconnect() {

@@ -77,6 +77,25 @@
 
         </FrameLayout>
 
+        <!-- The video circle (1.0.11), shown only while the loaded podcast episode is a video. Styled like live
+             pause's live circle; size and place are set by VideoCircleFit, measured from the play circle. -->
+        <TextView
+            android:id="@+id/worldVideo"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_gravity="start|top"
+            android:background="@drawable/wildink_dot"
+            android:backgroundTint="?attr/colorPrimary"
+            android:contentDescription="@string/world_video_description"
+            android:fontFamily="@font/bricolage_extrabold"
+            android:foreground="?android:attr/selectableItemBackgroundBorderless"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:text="@string/world_video"
+            android:textColor="?attr/colorOnPrimary"
+            android:visibility="gone" />
+
     </FrameLayout>
 
     <LinearLayout

@@ -1,5 +1,6 @@
 package de.danoeh.antennapod.ui.appstartintent;
 
+import android.app.Activity;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
@@ -17,7 +18,10 @@ public class VideoPlayerActivityStarter {
         this.context = context;
         intent = new Intent(INTENT_MEDIA3);
         intent.setPackage(context.getPackageName());
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT);
+        // 1.0.11: in Yonder's own task, so Recents shows one Yonder (it used to open as a separate document).
+        if (!(context instanceof Activity)) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        }
     }
 
     public Intent getIntent() {

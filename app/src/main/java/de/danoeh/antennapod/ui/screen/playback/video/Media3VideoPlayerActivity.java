@@ -1,17 +1,18 @@
 package de.danoeh.antennapod.ui.screen.playback.video;
 
-import android.app.PictureInPictureParams;
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
 import android.content.ComponentName;
 import android.content.Intent;
-import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
-import android.util.Rational;
 import android.view.MenuItem;
+import android.view.MotionEvent;
+import android.view.VelocityTracker;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.Window;
 import android.view.WindowManager;
-import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.Toolbar;
 import androidx.media3.common.Player;
@@ -27,6 +28,7 @@ import de.danoeh.antennapod.event.FeedItemEvent;
 import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.playback.service.Media3PlaybackService;
 import de.danoeh.antennapod.playback.service.PlaybackController;
+import de.danoeh.antennapod.playback.service.internal.MediaLibrarySessionCallback;
 import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.storage.database.DBWriter;
 import de.danoeh.antennapod.storage.preferences.PlaybackPreferences;
@@ -50,13 +52,30 @@ import org.greenrobot.eventbus.EventBus;
 import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
 
+/**
+ * The video screen (1.0.11). It shows the picture of whatever is playing; the sound plays on whether it's open or
+ * not. It follows the phone's rotation, opens in Yonder's own task and has no picture-in-picture for now. Pulling
+ * it down closes it and the audio keeps playing. While it's open the player selects the picture track, turns
+ * skip silence off and never stops for being idle (told by SESSION_COMMAND_VIDEO_SCREEN).
+ */
 public class Media3VideoPlayerActivity extends AppCompatActivity implements Toolbar.OnMenuItemClickListener {
     private static final String TAG = "M3VideoPlayerActivity";
+    /** Pulled down past this share of the screen height, it closes on release. */
+    private static final float CLOSE_SHARE = 0.2f;
+    /** Or flung down at least this fast (dp per second). */
+    private static final float CLOSE_FLING_DP = 1000f;
+
     private Media3VideoPlayerActivityBinding viewBinding;
     private MediaController mediaController;
     private ListenableFuture<MediaController> controllerFuture;
     private FeedMedia currentMedia;
     private Disposable mediaLoadDisposable;
+
+    private float downX;
+    private float downY;
+    private boolean pulling;
+    private boolean closing;
+    private VelocityTracker velocity;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -65,7 +84,7 @@ public class Media3VideoPlayerActivity extends AppCompatActivity implements Tool
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN,
                 WindowManager.LayoutParams.FLAG_FULLSCREEN);
         supportRequestWindowFeature(Window.FEATURE_ACTION_BAR_OVERLAY);
-        setTheme(R.style.Theme_AntennaPod_Dark);
+        setTheme(R.style.Theme_AntennaPod_Dark_VideoScreen);
         getSupportActionBar().hide();
         super.onCreate(savedInstanceState);
         viewBinding = Media3VideoPlayerActivityBinding.inflate(getLayoutInflater());
@@ -74,7 +93,6 @@ public class Media3VideoPlayerActivity extends AppCompatActivity implements Tool
         viewBinding.playerView.setUseController(false);
         setupControlsView();
         setupFullScreenMode();
-        setupPictureInPicture();
     }
 
     private void setupControlsView() {
@@ -82,12 +100,7 @@ public class Media3VideoPlayerActivity extends AppCompatActivity implements Tool
         toolbar.inflateMenu(R.menu.mediaplayer);
         toolbar.getMenu().findItem(R.id.car_mode_item).setVisible(false);
         toolbar.setOnMenuItemClickListener(this);
-        toolbar.setNavigationOnClickListener(v -> {
-            Intent intent = new Intent(Media3VideoPlayerActivity.this, MainActivity.class);
-            intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(intent);
-            finish();
-        });
+        toolbar.setNavigationOnClickListener(v -> close());
         toolbar.getMenu().findItem(R.id.player_switch_to_audio_only).setVisible(true);
         toolbar.getMenu().findItem(R.id.playback_speed).setVisible(true);
         toolbar.getMenu().findItem(R.id.player_show_chapters).setVisible(true);
@@ -123,9 +136,100 @@ public class Media3VideoPlayerActivity extends AppCompatActivity implements Tool
         });
 
         viewBinding.getRoot().setOnTouchListener((v, event) -> {
-            viewBinding.controlsView.handleTouchEvent(event, PictureInPictureUtil.isInPictureInPictureMode(this));
+            if (!handlePull(event)) {
+                viewBinding.controlsView.handleTouchEvent(event, false);
+            }
             return true;
         });
+    }
+
+    /**
+     * Pull down to close (1.0.11): a downward, mostly vertical drag moves the screen with the finger, showing
+     * Yonder underneath; let go far enough down (or flick down) and it closes, otherwise it springs back. Returns
+     * true while the touch belongs to the pull, so taps and double taps still reach the controls.
+     */
+    private boolean handlePull(MotionEvent event) {
+        if (closing) {
+            return true;
+        }
+        View screen = viewBinding.getRoot();
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                downX = event.getRawX();
+                downY = event.getRawY();
+                pulling = false;
+                if (velocity != null) {
+                    velocity.recycle();
+                }
+                velocity = VelocityTracker.obtain();
+                velocity.addMovement(event);
+                return false;
+            case MotionEvent.ACTION_MOVE: {
+                if (velocity != null) {
+                    velocity.addMovement(event);
+                }
+                float dy = event.getRawY() - downY;
+                float dx = event.getRawX() - downX;
+                if (!pulling) {
+                    int slop = ViewConfiguration.get(this).getScaledTouchSlop();
+                    if (dy > slop * 2 && dy > Math.abs(dx) * 1.5f) {
+                        pulling = true;
+                        viewBinding.controlsView.hideControls(false);
+                    } else {
+                        return false;
+                    }
+                }
+                float pulled = Math.max(0, dy);
+                screen.setTranslationY(pulled);
+                screen.setAlpha(1f - Math.min(0.5f, pulled / Math.max(1, screen.getHeight())));
+                return true;
+            }
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL: {
+                if (!pulling) {
+                    return false;
+                }
+                pulling = false;
+                float flingDown = 0;
+                if (velocity != null) {
+                    velocity.addMovement(event);
+                    velocity.computeCurrentVelocity(1000);
+                    flingDown = velocity.getYVelocity() / getResources().getDisplayMetrics().density;
+                    velocity.recycle();
+                    velocity = null;
+                }
+                boolean far = screen.getTranslationY() > screen.getHeight() * CLOSE_SHARE;
+                if (event.getActionMasked() == MotionEvent.ACTION_UP && (far || flingDown > CLOSE_FLING_DP)) {
+                    slideAwayAndClose();
+                } else {
+                    screen.animate().translationY(0).alpha(1f).setDuration(200).setListener(null).start();
+                }
+                return true;
+            }
+            default:
+                return pulling;
+        }
+    }
+
+    private void slideAwayAndClose() {
+        closing = true;
+        View screen = viewBinding.getRoot();
+        screen.animate().translationY(screen.getHeight()).alpha(0f).setDuration(200)
+                .setListener(new AnimatorListenerAdapter() {
+                    @Override
+                    public void onAnimationEnd(Animator animation) {
+                        close();
+                    }
+                }).start();
+    }
+
+    /** Closes the video screen; the audio keeps playing. Back to Yonder, which is normally underneath. */
+    private void close() {
+        if (isTaskRoot()) {
+            startActivity(new Intent(this, MainActivity.class));
+        }
+        finish();
+        overridePendingTransition(0, 0);
     }
 
     private void setupFullScreenMode() {
@@ -135,52 +239,6 @@ public class Media3VideoPlayerActivity extends AppCompatActivity implements Tool
                 | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
                 | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
                 | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION);
-    }
-
-    private void setupPictureInPicture() {
-        if (Build.VERSION.SDK_INT < 26) {
-            return;
-        }
-
-        PictureInPictureParams.Builder builder = new PictureInPictureParams.Builder();
-
-        if (mediaController != null) {
-            int videoWidth = mediaController.getVideoSize().width;
-            int videoHeight = mediaController.getVideoSize().height;
-            if (videoWidth > 0 && videoHeight > 0) {
-                if (Build.VERSION.SDK_INT >= 33) {
-                    Rational aspectRatio = new Rational(videoWidth, videoHeight);
-                    builder.setAspectRatio(aspectRatio);
-                }
-            }
-        }
-
-        if (Build.VERSION.SDK_INT >= 31) {
-            builder.setAutoEnterEnabled(true);
-            if (viewBinding.playerView.getClipBounds() != null) {
-                builder.setSourceRectHint(viewBinding.playerView.getClipBounds());
-            }
-        }
-
-        setPictureInPictureParams(builder.build());
-    }
-
-    @Override
-    public void onUserLeaveHint() {
-        super.onUserLeaveHint();
-        if (Build.VERSION.SDK_INT >= 26
-                && PictureInPictureUtil.supportsPictureInPicture(this)
-                && !PictureInPictureUtil.isInPictureInPictureMode(this)) {
-            viewBinding.controlsView.hideControls(false);
-            enterPictureInPictureMode(new PictureInPictureParams.Builder().build());
-        }
-    }
-
-    @Override
-    public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode,
-                                              @NonNull android.content.res.Configuration newConfig) {
-        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
-        viewBinding.playerView.setUseController(!isInPictureInPictureMode);
     }
 
     @Override
@@ -193,8 +251,11 @@ public class Media3VideoPlayerActivity extends AppCompatActivity implements Tool
         controllerFuture.addListener(() -> {
             try {
                 mediaController = controllerFuture.get();
+                // Tell the player the picture is wanted: it selects the video track again (a moment of black
+                // until the next keyframe), turns skip silence off and won't stop for being idle.
+                mediaController.sendCustomCommand(MediaLibrarySessionCallback.SESSION_COMMAND_VIDEO_SCREEN,
+                        MediaLibrarySessionCallback.createBundle(true));
                 viewBinding.playerView.setPlayer(mediaController);
-                setupPictureInPicture();
                 setupMedia3Listeners();
             } catch (ExecutionException | InterruptedException e) {
                 Log.e(TAG, "Error getting media controller", e);
@@ -211,6 +272,9 @@ public class Media3VideoPlayerActivity extends AppCompatActivity implements Tool
         }
         viewBinding.playerView.setPlayer(null);
         if (mediaController != null) {
+            // The player also treats this controller going away as the screen closing.
+            mediaController.sendCustomCommand(MediaLibrarySessionCallback.SESSION_COMMAND_VIDEO_SCREEN,
+                    MediaLibrarySessionCallback.createBundle(false));
             mediaController.release();
             mediaController = null;
         }
@@ -225,6 +289,10 @@ public class Media3VideoPlayerActivity extends AppCompatActivity implements Tool
     protected void onResume() {
         super.onResume();
         viewBinding.playerView.setUseController(false);
+        if (!closing) {
+            viewBinding.getRoot().setTranslationY(0);
+            viewBinding.getRoot().setAlpha(1f);
+        }
     }
 
     private void setupMedia3Listeners() {
@@ -253,6 +321,7 @@ public class Media3VideoPlayerActivity extends AppCompatActivity implements Tool
                 }
             }
         });
+        viewBinding.controlsView.setPlayButtonShowsPlay(Util.shouldShowPlayButton(mediaController));
         loadMediaInfo();
     }
 
@@ -274,7 +343,7 @@ public class Media3VideoPlayerActivity extends AppCompatActivity implements Tool
     @Override
     public boolean onMenuItemClick(MenuItem item) {
         if (item.getItemId() == R.id.player_switch_to_audio_only) {
-            finish();
+            close();
             return true;
         } else if (item.getItemId() == R.id.player_show_chapters) {
             new ChaptersFragment().show(getSupportFragmentManager(), ChaptersFragment.TAG);
