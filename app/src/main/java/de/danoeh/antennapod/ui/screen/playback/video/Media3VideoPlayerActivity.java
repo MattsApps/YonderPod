@@ -168,7 +168,11 @@ public class Media3VideoPlayerActivity extends AppCompatActivity implements Tool
         toolbar.setOnMenuItemClickListener(this);
         toolbar.setNavigationOnClickListener(v -> close());
         toolbar.getMenu().findItem(R.id.player_switch_to_audio_only).setVisible(true);
-        toolbar.getMenu().findItem(R.id.playback_speed).setVisible(true);
+        // 1.0.11: speed (with the show's skip silence inside) as a button on the bar, as on the main player.
+        MenuItem speed = toolbar.getMenu().findItem(R.id.playback_speed);
+        speed.setVisible(true);
+        speed.setIcon(R.drawable.ic_playback_speed);
+        speed.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
         toolbar.getMenu().findItem(R.id.player_show_chapters).setVisible(true);
         toolbar.getMenu().findItem(R.id.audio_controls).setVisible(true);
 
