@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout
+<!-- 1.0.11: scrolls when the sheet is taller than the screen (the video screen in landscape opens it fully). -->
+<androidx.core.widget.NestedScrollView
     xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+<LinearLayout
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
@@ -128,3 +133,5 @@
         android:text="@string/sleep_settings_link" />
 
 </LinearLayout>
+
+</androidx.core.widget.NestedScrollView>

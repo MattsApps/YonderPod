@@ -23,6 +23,12 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.appcompat.widget.Toolbar;
+import androidx.fragment.app.DialogFragment;
+import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentManager;
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
+import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
 import androidx.media3.common.Player;
 import androidx.media3.common.util.Util;
 import androidx.media3.session.MediaController;
@@ -103,6 +109,29 @@ public class Media3VideoPlayerActivity extends AppCompatActivity implements Tool
         setupControlsView();
         setupFullScreenMode();
         keepControlsClearOfCutout();
+        openSheetsFully();
+    }
+
+    /**
+     * 1.0.11: the sheets opened from here (sleep, share, speed) open fully over the picture, as volume boost's
+     * dialog does, rather than peeking up from the bottom (in landscape only their titles showed).
+     */
+    private void openSheetsFully() {
+        getSupportFragmentManager().registerFragmentLifecycleCallbacks(
+                new FragmentManager.FragmentLifecycleCallbacks() {
+                    @Override
+                    public void onFragmentStarted(@NonNull FragmentManager fm, @NonNull Fragment fragment) {
+                        if (!(fragment instanceof BottomSheetDialogFragment)) {
+                            return;
+                        }
+                        if (((DialogFragment) fragment).getDialog() instanceof BottomSheetDialog) {
+                            BottomSheetBehavior<?> behavior =
+                                    ((BottomSheetDialog) ((DialogFragment) fragment).getDialog()).getBehavior();
+                            behavior.setSkipCollapsed(true);
+                            behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
+                        }
+                    }
+                }, false);
     }
 
     /**
