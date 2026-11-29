@@ -26,7 +26,7 @@ import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.event.playback.SleepTimerUpdatedEvent;
 import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.playback.service.PlaybackController;
-import de.danoeh.antennapod.playback.service.PlaybackService;
+import de.danoeh.antennapod.playback.service.Media3PlaybackService;
 import de.danoeh.antennapod.playback.service.internal.MediaLibrarySessionCallback;
 import de.danoeh.antennapod.smartplay.radio.ShowTimes;
 import de.danoeh.antennapod.storage.database.DBReader;
@@ -140,7 +140,7 @@ public class SleepTimerGridDialog extends BottomSheetDialogFragment {
     }
 
     private void start(SleepTimerType type, int value) {
-        if (!PlaybackService.isRunning) {
+        if (!Media3PlaybackService.isRunning) {
             Toast.makeText(getContext(), R.string.no_media_playing_label, Toast.LENGTH_SHORT).show();
             return;
         }
@@ -155,7 +155,7 @@ public class SleepTimerGridDialog extends BottomSheetDialogFragment {
         if (root == null) {
             return;
         }
-        boolean active = PlaybackService.isRunning && event != null && !event.isCancelled() && !event.isOver();
+        boolean active = Media3PlaybackService.isRunning && event != null && !event.isCancelled() && !event.isOver();
         int choice = SleepTimerPreferences.gridChoice();
         TextView status = root.findViewById(R.id.sleep_status);
         if (!active) {
@@ -169,7 +169,7 @@ public class SleepTimerGridDialog extends BottomSheetDialogFragment {
             status.setText(getString(R.string.sleep_status_minutes,
                     Converter.getDurationStringLong((int) event.getMillisTimeLeft())));
         }
-        boolean playing = PlaybackService.isRunning;
+        boolean playing = Media3PlaybackService.isRunning;
         MaterialButton episode = root.findViewById(R.id.sleep_episode);
         episode.setChecked(active && choice == SleepTimerPreferences.GRID_EPISODE_ENDS);
         episode.setEnabled(playing && !episodeUnavailable);

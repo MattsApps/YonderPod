@@ -51,7 +51,7 @@ import de.danoeh.antennapod.net.download.service.feed.FeedUpdateManagerImpl;
 import de.danoeh.antennapod.net.download.serviceinterface.DownloadServiceInterface;
 import de.danoeh.antennapod.net.download.serviceinterface.FeedUpdateManager;
 import de.danoeh.antennapod.net.common.NetworkUtils;
-import de.danoeh.antennapod.playback.cast.CastEnabledActivity;
+import androidx.appcompat.app.AppCompatActivity;
 import de.danoeh.antennapod.playback.service.PlaybackController;
 import de.danoeh.antennapod.storage.databasemaintenanceservice.DatabaseMaintenanceWorker;
 import de.danoeh.antennapod.storage.importexport.AutomaticDatabaseExportWorker;
@@ -109,7 +109,7 @@ import java.util.Objects;
 /**
  * The activity that is shown when the user launches the app.
  */
-public class MainActivity extends CastEnabledActivity implements NavigationToolbarActivity {
+public class MainActivity extends AppCompatActivity implements NavigationToolbarActivity {
     private final CarModeAutoOpener carModeAutoOpener = new CarModeAutoOpener(this);
 
     private static final String TAG = "MainActivity";

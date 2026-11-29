@@ -28,9 +28,9 @@ public class Media3MediaButtonReceiver extends MediaButtonReceiver {
             return;
         }
         Log.d(TAG, "onReceive: " + KeyEvent.keyCodeToString(keyEvent.getKeyCode())
-                + ", isRunning=" + PlaybackService.isRunning);
+                + ", isRunning=" + Media3PlaybackService.isRunning);
 
-        if (PlaybackService.isRunning) {
+        if (Media3PlaybackService.isRunning) {
             Intent serviceIntent = new Intent(intent);
             serviceIntent.setComponent(new ComponentName(context, Media3PlaybackService.class));
             try {

@@ -15,7 +15,7 @@ import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.model.feed.FeedItemFilter;
 import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.model.feed.SortOrder;
-import de.danoeh.antennapod.playback.service.PlaybackService;
+import de.danoeh.antennapod.playback.service.Media3PlaybackService;
 import de.danoeh.antennapod.smartplay.worlds.WorldPages;
 import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.storage.preferences.NextUpPreferences;
@@ -65,7 +65,7 @@ final class WorldOf {
 
     /** The world of what is playing right now (not paused), or NONE. */
     static int playing(Context context) {
-        if (!PlaybackService.isRunning
+        if (!Media3PlaybackService.isRunning
                 || PlaybackPreferences.getCurrentPlayerStatus() != PlaybackPreferences.PLAYER_STATUS_PLAYING) {
             return NONE;
         }

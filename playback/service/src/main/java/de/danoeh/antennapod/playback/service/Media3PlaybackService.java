@@ -100,6 +100,9 @@ import de.danoeh.antennapod.storage.preferences.SleepTimerPreferences;
 import de.danoeh.antennapod.storage.preferences.SleepTimerType;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.ui.appstartintent.MainActivityStarter;
+import de.danoeh.antennapod.ui.appstartintent.VideoPlayerActivityStarter;
+import de.danoeh.antennapod.model.playback.MediaType;
+import de.danoeh.antennapod.model.playback.Playable;
 import de.danoeh.antennapod.ui.chapters.ChapterUtils;
 import de.danoeh.antennapod.ui.episodes.PlaybackSpeedUtils;
 import de.danoeh.antennapod.ui.notifications.NotificationUtils;
@@ -141,6 +144,25 @@ public class Media3PlaybackService extends MediaLibraryService {
     private static final long RAN_OUT_NEAR_END_MS = 60_000;
     private static final long CALL_CHECK_MS = 500;
     private static final long CALL_LOOK_MS = 5000;
+
+    /**
+     * Yonder's "is playing" flag (1.0.10, moved here from AntennaPod's older PlaybackService, now deleted). True
+     * while the player is playing or about to play; set only by this service, read across the app (widget, sleep
+     * sheet, world surfaces, car mode, media buttons).
+     */
+    public static volatile boolean isRunning = false;
+
+    /**
+     * The screen to open for an episode (1.0.10, moved here from the older PlaybackService): the video screen for
+     * a video episode, otherwise the main player.
+     */
+    public static Intent getPlayerActivityIntent(Context context, Playable media) {
+        if (media.getMediaType() == MediaType.VIDEO) {
+            return new VideoPlayerActivityStarter(context).getIntent();
+        } else {
+            return new MainActivityStarter(context).withClearBackStack().withOpenPlayer().getIntent();
+        }
+    }
     private ExoPlayer exoPlayer;
     private Player player;
     private MediaLibrarySession mediaSession;
@@ -221,7 +243,9 @@ public class Media3PlaybackService extends MediaLibraryService {
             }
         });
         initLoudnessEnhancer(exoPlayer.getAudioSessionId());
-        Player maybeCastPlayer = CastPlayerWrapper.wrap(exoPlayer, this);
+        // Casting is switched off for now (1.0.10): a plain ExoPlayer, not wrapped in the cast player. The switch is
+        // castingEnabled at the top of common.gradle.
+        Player maybeCastPlayer = BuildConfig.CASTING_ENABLED ? CastPlayerWrapper.wrap(exoPlayer, this) : exoPlayer;
         player = new ForwardingPlayer(maybeCastPlayer) {
             @Override
             @NonNull
@@ -606,7 +630,7 @@ public class Media3PlaybackService extends MediaLibraryService {
             }
             if (playbackState == Player.STATE_BUFFERING) {
                 EventBus.getDefault().post(BufferUpdateEvent.started());
-                PlaybackService.isRunning = player.getPlayWhenReady(); // Immediately show as playing
+                isRunning = player.getPlayWhenReady(); // Immediately show as playing
                 updatePlaybackPreferences();
             } else {
                 EventBus.getDefault().post(BufferUpdateEvent.ended());
@@ -644,7 +668,7 @@ public class Media3PlaybackService extends MediaLibraryService {
             } else {
                 releaseAudioFocus();
             }
-            PlaybackService.isRunning = !Util.shouldShowPlayButton(player);
+            isRunning = !Util.shouldShowPlayButton(player);
             updatePlaybackPreferences();
             if (!playWhenReady) {
                 clearStarting("paused or stopped");
@@ -656,13 +680,13 @@ public class Media3PlaybackService extends MediaLibraryService {
             if (isPlaying) {
                 clearStarting("the sound started");
             }
-            PlaybackService.isRunning = !Util.shouldShowPlayButton(player);
+            isRunning = !Util.shouldShowPlayButton(player);
             updateLiveBehind(false);
             if (isPlaying && player.getCurrentMediaItem() != null) {
                 playedMediaId = player.getCurrentMediaItem().mediaId;
                 saveCurrentPosition();
             }
-            if (PlaybackService.isRunning) {
+            if (isRunning) {
                 pausedAt = 0;
                 lastPositionSaveTime = System.currentTimeMillis();
                 setupPositionObserver();
@@ -677,7 +701,7 @@ public class Media3PlaybackService extends MediaLibraryService {
                 saveCurrentPosition();
             }
             WidgetUpdater.WidgetState widgetState = new WidgetUpdater.WidgetState(currentPlayable,
-                    PlaybackService.isRunning ? PlayerStatus.PLAYING : PlayerStatus.PAUSED,
+                    isRunning ? PlayerStatus.PLAYING : PlayerStatus.PAUSED,
                     (int) player.getContentPosition(), (int) player.getDuration(),
                     player.getPlaybackParameters().speed);
             Schedulers.io().scheduleDirect(() ->
@@ -685,7 +709,7 @@ public class Media3PlaybackService extends MediaLibraryService {
             updatePlaybackPreferences();
 
             // Auto-enable sleep timer when playback starts
-            if (PlaybackService.isRunning && sleepTimer == null && SleepTimerPreferences.autoEnable()) {
+            if (isRunning && sleepTimer == null && SleepTimerPreferences.autoEnable()) {
                 int currentHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
                 if (SleepTimerPreferences.isInTimeRange(
                         SleepTimerPreferences.autoEnableFrom(),
@@ -719,6 +743,7 @@ public class Media3PlaybackService extends MediaLibraryService {
             }
             if (mediaItem == null) {
                 if (currentPlayable != null
+                        && BuildConfig.CASTING_ENABLED
                         && CastPlayerWrapper.hasPlaybackJustFinished(Media3PlaybackService.this)) {
                     handlePlaybackEnded();
                 } else {
@@ -731,7 +756,7 @@ public class Media3PlaybackService extends MediaLibraryService {
 
         @Override
         public void onPlayerError(@NonNull PlaybackException error) {
-            PlaybackService.isRunning = false;
+            isRunning = false;
             clearStarting("playing failed");
             if (liveBuffer == null && ranOutOfAudio(error)) {
                 noteEnd("Ran out of audio (" + error.getErrorCodeName() + ", " + error.getCause()
@@ -1289,7 +1314,7 @@ public class Media3PlaybackService extends MediaLibraryService {
     @UnstableApi
     @Override
     public void onDestroy() {
-        PlaybackService.isRunning = false;
+        isRunning = false;
         foregroundHandler.removeCallbacks(startingTimeout);
         WidgetUpdater.setStarting(false);
         if (liveBuffer != null) {
@@ -1525,7 +1550,7 @@ public class Media3PlaybackService extends MediaLibraryService {
         applySoundSettings();
         updatePlaybackPreferences();
         WidgetUpdater.WidgetState widgetState = new WidgetUpdater.WidgetState(currentPlayable,
-                PlaybackService.isRunning ? PlayerStatus.PLAYING : PlayerStatus.PAUSED,
+                isRunning ? PlayerStatus.PLAYING : PlayerStatus.PAUSED,
                 currentPlayable.getPosition(), currentPlayable.getDuration(), speed);
         Schedulers.io().scheduleDirect(() -> WidgetUpdater.updateWidget(this, widgetState));
     }
@@ -1536,7 +1561,7 @@ public class Media3PlaybackService extends MediaLibraryService {
         if (currentPlayable != null) {
             PlaybackPreferences.writeMediaPlaying(currentPlayable);
         }
-        int status = PlaybackService.isRunning ? PlaybackPreferences.PLAYER_STATUS_PLAYING
+        int status = isRunning ? PlaybackPreferences.PLAYER_STATUS_PLAYING
                 : PlaybackPreferences.PLAYER_STATUS_PAUSED;
         PlaybackPreferences.setCurrentPlayerStatus(status);
         if (status != statusBefore || (currentPlayable != null && currentPlayable.getId() != mediaBefore)) {
@@ -1707,7 +1732,7 @@ public class Media3PlaybackService extends MediaLibraryService {
         player.setMediaItem(confirmItem);
         player.setPlayWhenReady(false);
         player.prepare();
-        PlaybackService.isRunning = false;
+        isRunning = false;
         EventBus.getDefault().post(new StreamingConfirmationEvent());
         EventBus.getDefault().post(new PlayerStatusEvent());
     }

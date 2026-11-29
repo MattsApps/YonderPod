@@ -3,7 +3,6 @@ package de.danoeh.antennapod.smartplay.app;
 import android.content.Context;
 import android.os.Bundle;
 import android.util.Log;
-import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -19,7 +18,6 @@ import org.greenrobot.eventbus.EventBus;
 import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
 
-import de.danoeh.antennapod.BuildConfig;
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.activity.MainActivity;
 import de.danoeh.antennapod.event.FeedUpdateRunningEvent;
@@ -28,10 +26,9 @@ import de.danoeh.antennapod.event.QueueEvent;
 import de.danoeh.antennapod.event.playback.PlaybackPositionEvent;
 import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.playback.service.PlaybackController;
-import de.danoeh.antennapod.playback.service.PlaybackService;
+import de.danoeh.antennapod.playback.service.Media3PlaybackService;
 import de.danoeh.antennapod.smartplay.worlds.WorldPages;
 import de.danoeh.antennapod.storage.preferences.PlaybackPreferences;
-import de.danoeh.antennapod.ui.appstartintent.MediaButtonStarter;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.core.Single;
 import io.reactivex.rxjava3.disposables.CompositeDisposable;
@@ -159,10 +156,6 @@ public abstract class WorldSurface extends Fragment {
      */
     private void stopOther() {
         root.findViewById(R.id.worldOtherStop).setVisibility(View.GONE);
-        if (!BuildConfig.USE_MEDIA3_PLAYBACK_SERVICE) {
-            pause();
-            return;
-        }
         Context app = requireContext().getApplicationContext();
         disposables.add(Single.fromCallable(() -> WorldOf.playing(app))
                 .subscribeOn(Schedulers.io())
@@ -215,17 +208,12 @@ public abstract class WorldSurface extends Fragment {
     }
 
     static boolean isPlaying(@Nullable FeedMedia media) {
-        return isCurrent(media) && PlaybackService.isRunning
+        return isCurrent(media) && Media3PlaybackService.isRunning
                 && PlaybackPreferences.getCurrentPlayerStatus() == PlaybackPreferences.PLAYER_STATUS_PLAYING;
     }
 
     protected void pause() {
-        if (BuildConfig.USE_MEDIA3_PLAYBACK_SERVICE) {
-            PlaybackController.bindToMedia3Service(requireContext(), controller -> controller.pause());
-        } else {
-            requireContext().sendBroadcast(
-                    MediaButtonStarter.createIntent(requireContext(), KeyEvent.KEYCODE_MEDIA_PAUSE));
-        }
+        PlaybackController.bindToMedia3Service(requireContext(), controller -> controller.pause());
     }
 
     protected void showPlaying(boolean playing) {

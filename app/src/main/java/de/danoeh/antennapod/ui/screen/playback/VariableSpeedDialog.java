@@ -20,7 +20,6 @@ import com.google.android.material.snackbar.Snackbar;
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.ui.common.ThemeUtils;
 import de.danoeh.antennapod.event.playback.SpeedChangedEvent;
-import de.danoeh.antennapod.playback.base.BuildConfig;
 import de.danoeh.antennapod.playback.service.PlaybackController;
 import de.danoeh.antennapod.event.settings.SpeedPresetChangedEvent;
 import de.danoeh.antennapod.model.feed.Feed;
@@ -29,11 +28,12 @@ import de.danoeh.antennapod.model.feed.FeedPreferences;
 import de.danoeh.antennapod.model.playback.Playable;
 import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.storage.database.DBWriter;
+import de.danoeh.antennapod.storage.preferences.PlaybackPreferences;
 import de.danoeh.antennapod.ui.episodes.PlaybackSpeedUtils;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.ui.common.ItemOffsetDecoration;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
-import io.reactivex.rxjava3.core.Observable;
+import io.reactivex.rxjava3.core.Single;
 import io.reactivex.rxjava3.disposables.Disposable;
 import io.reactivex.rxjava3.schedulers.Schedulers;
 import org.greenrobot.eventbus.EventBus;
@@ -49,7 +49,6 @@ import java.util.Locale;
 public class VariableSpeedDialog extends BottomSheetDialogFragment {
     private static final String TAG = "VariableSpeedDialog";
     private SpeedSelectionAdapter adapter;
-    private PlaybackController controller;
     private final List<Float> selectedSpeeds;
     private float pendingDeleteSpeed = -1;
     private PlaybackSpeedSeekBar speedSeekBar;
@@ -66,13 +65,6 @@ public class VariableSpeedDialog extends BottomSheetDialogFragment {
     @Override
     public void onStart() {
         super.onStart();
-        controller = new PlaybackController(getActivity()) {
-            @Override
-            public void loadMediaInfo() {
-                VariableSpeedDialog.this.loadMediaInfo();
-            }
-        };
-        controller.init();
         EventBus.getDefault().register(this);
         loadMediaInfo();
     }
@@ -80,8 +72,6 @@ public class VariableSpeedDialog extends BottomSheetDialogFragment {
     @Override
     public void onStop() {
         super.onStop();
-        controller.release();
-        controller = null;
         EventBus.getDefault().unregister(this);
         if (disposable != null) {
             disposable.dispose();
@@ -92,21 +82,20 @@ public class VariableSpeedDialog extends BottomSheetDialogFragment {
         if (disposable != null) {
             disposable.dispose();
         }
-        disposable = Observable.fromCallable(() -> {
-            if (controller == null) {
-                return null;
-            }
-            // Make sure the media is loaded in case getCurrentPlaybackSpeedMultiplier has to access it
-            return controller.getMedia();
+        // 1.0.10: reads the loaded episode and its speed straight from the database and preferences (what the old
+        // PlaybackController did when, as always with the Media3 player, it had no old service to ask).
+        disposable = Single.fromCallable(() -> {
+            Playable media = DBReader.getFeedMedia(PlaybackPreferences.getCurrentlyPlayingFeedMediaId());
+            return new Object[] {media, PlaybackSpeedUtils.getCurrentPlaybackSpeed(media)};
         })
                 .subscribeOn(Schedulers.computation())
                 .observeOn(AndroidSchedulers.mainThread())
-                .subscribe(pair -> {
-                    if (controller == null) {
+                .subscribe(loaded -> {
+                    if (getContext() == null) {
                         return;
                     }
-                    updateSpeed(new SpeedChangedEvent(controller.getCurrentPlaybackSpeedMultiplier()));
-                    showSkipSilence(pair);
+                    updateSpeed(new SpeedChangedEvent((Float) loaded[1]));
+                    showSkipSilence((Playable) loaded[0]);
                 }, error -> Log.e(TAG, Log.getStackTraceString(error)));
 
     }
@@ -162,12 +151,8 @@ public class VariableSpeedDialog extends BottomSheetDialogFragment {
         speedSeekBar = root.findViewById(R.id.speed_seek_bar);
         speedSeekBar.setProgressChangedListener(multiplier -> {
             UserPreferences.setPlaybackSpeed(multiplier);
-            if (BuildConfig.USE_MEDIA3_PLAYBACK_SERVICE) {
-                PlaybackController.bindToMedia3Service(getContext(),
-                        controller -> controller.setPlaybackSpeed(multiplier));
-            } else if (controller != null) {
-                controller.setPlaybackSpeed(multiplier);
-            }
+            PlaybackController.bindToMedia3Service(getContext(),
+                    controller -> controller.setPlaybackSpeed(multiplier));
         });
         RecyclerView selectedSpeedsGrid = root.findViewById(R.id.selected_speeds_grid);
         selectedSpeedsGrid.setLayoutManager(new GridLayoutManager(getContext(), 3));
@@ -246,12 +231,8 @@ public class VariableSpeedDialog extends BottomSheetDialogFragment {
                     return;
                 }
                 UserPreferences.setPlaybackSpeed(speed);
-                if (BuildConfig.USE_MEDIA3_PLAYBACK_SERVICE) {
-                    PlaybackController.bindToMedia3Service(getContext(),
-                            controller -> controller.setPlaybackSpeed(speed));
-                } else if (controller != null) {
-                    controller.setPlaybackSpeed(speed);
-                }
+                PlaybackController.bindToMedia3Service(getContext(),
+                        controller -> controller.setPlaybackSpeed(speed));
                 new Handler(Looper.getMainLooper()).postDelayed(() -> dismiss(), 200);
             });
         }

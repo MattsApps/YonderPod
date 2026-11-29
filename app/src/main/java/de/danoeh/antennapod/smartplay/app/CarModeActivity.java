@@ -22,7 +22,7 @@ import de.danoeh.antennapod.event.PlayerStatusEvent;
 import de.danoeh.antennapod.event.playback.PlaybackPositionEvent;
 import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.playback.service.PlaybackController;
-import de.danoeh.antennapod.playback.service.PlaybackService;
+import de.danoeh.antennapod.playback.service.Media3PlaybackService;
 import de.danoeh.antennapod.playback.service.PlaybackServiceStarter;
 import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.storage.preferences.PlaybackPreferences;
@@ -86,7 +86,7 @@ public class CarModeActivity extends AppCompatActivity {
     }
 
     private void togglePlay() {
-        if (PlaybackService.isRunning) {
+        if (Media3PlaybackService.isRunning) {
             PlaybackController.bindToMedia3Service(this, controller -> controller.pause());
             return;
         }
@@ -147,7 +147,7 @@ public class CarModeActivity extends AppCompatActivity {
     }
 
     private void updatePlayButton() {
-        boolean playing = PlaybackService.isRunning;
+        boolean playing = Media3PlaybackService.isRunning;
         play.setImageResource(playing ? R.drawable.ic_pause : R.drawable.ic_play_48dp);
         play.setContentDescription(getString(playing ? R.string.pause_label : R.string.play_label));
     }

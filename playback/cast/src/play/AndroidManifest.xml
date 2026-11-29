@@ -7,8 +7,11 @@
         android:icon="@mipmap/ic_launcher"
         android:supportsRtl="true">
 
+        <!-- Casting switch (castingEnabled in common.gradle): off, so Android's output switcher can't send
+             Yonder to a Chromecast. -->
         <receiver
-            android:enabled="${newServiceEnabled}"
+            android:enabled="${castingEnabled}"
+            android:exported="false"
             android:name="androidx.mediarouter.media.MediaTransferReceiver" />
 
     </application>

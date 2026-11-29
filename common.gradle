@@ -1,3 +1,10 @@
+// ===== CASTING SWITCH (1.0.10) =====
+// Casting is off until it gets its own build. While false: Google Cast never starts (no options provider),
+// Media3PlaybackService uses a plain ExoPlayer (no CastPlayerWrapper), and MediaTransferReceiver is disabled so
+// Android's output switcher can't send Yonder to a Chromecast. The cast code and Google Cast libraries stay.
+// Setting it true turns all three back on; see the 1.0.10 handover in the project plan for what else casting needs.
+def castingEnabled = false
+
 android {
     compileSdk 36
     enableKotlin false
@@ -13,8 +20,10 @@ android {
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         resourceConfigurations += ["en", "en-rXA", "ar-rXB"]
 
-        buildConfigField "boolean", "USE_MEDIA3_PLAYBACK_SERVICE", "true"
-        manifestPlaceholders = [oldServiceEnabled: "false", newServiceEnabled: "true"]
+        buildConfigField "boolean", "CASTING_ENABLED", "${castingEnabled}"
+        manifestPlaceholders = [castingEnabled: "${castingEnabled}",
+                                castOptionsProvider: castingEnabled
+                                        ? "de.danoeh.antennapod.playback.cast.CastOptionsProvider" : ""]
     }
 
     buildTypes {
