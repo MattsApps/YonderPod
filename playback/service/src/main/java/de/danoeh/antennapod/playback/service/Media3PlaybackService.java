@@ -2013,7 +2013,7 @@ public class Media3PlaybackService extends MediaLibraryService {
             long millisLeft = event.getMillisTimeLeft();
             if (millisLeft < SleepTimer.FADE_MILLIS && millisLeft > 0) {
                 float volume = (float) millisLeft / SleepTimer.FADE_MILLIS;
-                applyVolumeAdaption(volume);
+                applyVolumeAdaption(volume * volume);
             } else {
                 applyVolumeAdaption(1.0f);
             }
