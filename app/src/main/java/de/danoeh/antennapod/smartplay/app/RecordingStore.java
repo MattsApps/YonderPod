@@ -16,7 +16,7 @@ import de.danoeh.antennapod.smartplay.radio.ShowTimes;
 
 public class RecordingStore extends SQLiteOpenHelper {
     private static final String DATABASE_NAME = "recordings.db";
-    private static final int DATABASE_VERSION = 7;
+    private static final int DATABASE_VERSION = 8;
     private static final String SHOWS = "shows";
     private static final String PENDING = "pending";
     private static final String FINISHED = "finished";
@@ -199,6 +199,10 @@ public class RecordingStore extends SQLiteOpenHelper {
             db.execSQL("ALTER TABLE " + PENDING + " ADD COLUMN covered INTEGER NOT NULL DEFAULT 0");
             db.execSQL("ALTER TABLE " + FINISHED + " ADD COLUMN covered INTEGER NOT NULL DEFAULT 0");
             createUnfinished(db);
+        }
+        if (oldVersion < 8) {
+            // 1.0.13: the listener tag is one per station (RadioPreferences); the old per-recording tags go.
+            db.execSQL("UPDATE " + SHOWS + " SET listener_tag = NULL");
         }
     }
 

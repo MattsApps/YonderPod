@@ -27,7 +27,6 @@ import org.greenrobot.eventbus.EventBus;
 
 import java.io.File;
 import java.io.IOException;
-import java.security.SecureRandom;
 import java.text.DateFormatSymbols;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -173,27 +172,10 @@ public final class Recordings {
     }
 
     static String listenerTag(Context context, RecordingStore.Show show) {
-        if (show.listenerTag == null || show.listenerTag.isEmpty()) {
-            show.listenerTag = newListenerTag();
-            if (show.id > 0) {
-                RecordingStore.getInstance(context).setListenerTag(show.id, show.listenerTag);
-            }
-        }
-        return show.listenerTag;
-    }
-
-    static String newListenerTag() {
-        byte[] bytes = new byte[4];
-        new SecureRandom().nextBytes(bytes);
-        StringBuilder tag = new StringBuilder();
-        for (byte b : bytes) {
-            tag.append(String.format(Locale.ROOT, "%02x", b & 0xff));
-        }
-        return tag.toString();
+        return RadioPreferences.listenerTag(show.stationItemId);
     }
 
     public static RecordingStore.Show create(Context context, FeedItem station, RecordingStore.Show show) {
-        show.listenerTag = newListenerTag();
         Feed feed = new Feed(Feed.RECORDINGS_URL_PREFIX + UUID.randomUUID(), null, show.name);
         feed.setAuthor(timesLine(context, show));
         feed.setItems(new ArrayList<>());

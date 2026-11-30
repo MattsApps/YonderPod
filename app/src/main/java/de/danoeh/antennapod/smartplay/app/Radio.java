@@ -96,6 +96,7 @@ public final class Radio {
         FeedItem saved = DBReader.getFeedItemByGuidOrEpisodeUrl(guid, streamUrl);
         if (saved != null) {
             RadioPreferences.set(saved.getId(), details);
+            RadioPreferences.listenerTag(saved.getId());
         }
         EventBus.getDefault().post(new ChangedEvent());
         return saved != null ? saved : item;

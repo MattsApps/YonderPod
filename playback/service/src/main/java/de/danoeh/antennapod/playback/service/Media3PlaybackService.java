@@ -1190,8 +1190,10 @@ public class Media3PlaybackService extends MediaLibraryService {
         liveItem = live;
         bufferItemStart = System.currentTimeMillis();
         keepForegroundUntil = 0;
+        long station = live.requestMetadata.extras != null
+                ? live.requestMetadata.extras.getLong(MediaItemAdapter.KEY_STATION, -1) : -1;
         liveBuffer = LiveBuffer.start(this, live.localConfiguration.uri.toString(), mimeType,
-                this::onLiveBufferUnsupported);
+                station > 0 ? RadioPreferences.listenerTag(station) : null, this::onLiveBufferUnsupported);
         Log.d(TAG, "Live pause: paused, buffering behind the listener");
         // The live connection closes; the player waits, paused, at the start of the buffer.
         switchItem(bufferItem(live, bufferItemStart));

@@ -34,6 +34,7 @@ public class MediaItemAdapter {
     public static final String KEY_STREAM_URL = "stream_url";
     public static final String KEY_AUTHORIZATION_HEADER = "authorization_header";
     public static final String KEY_LIVE = "live_radio";
+    public static final String KEY_STATION = "radio_station";
     public static final String MIME_HLS = "application/x-mpegURL";
     public static final String MIME_DASH = "application/dash+xml";
 
@@ -108,6 +109,9 @@ public class MediaItemAdapter {
         String mimeType = null;
         if (playable instanceof FeedMedia && ((FeedMedia) playable).isLiveRadio()) {
             requestExtras.putBoolean(KEY_LIVE, true);
+            if (((FeedMedia) playable).getItem() != null) {
+                requestExtras.putLong(KEY_STATION, ((FeedMedia) playable).getItem().getId());
+            }
             metadataBuilder.setMediaType(MediaMetadata.MEDIA_TYPE_RADIO_STATION);
             String stationMime = ((FeedMedia) playable).getMimeType();
             if (MIME_HLS.equalsIgnoreCase(stationMime)) {

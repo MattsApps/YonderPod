@@ -3,6 +3,7 @@ package de.danoeh.antennapod.smartplay.app;
 import android.util.Log;
 
 import de.danoeh.antennapod.net.common.AntennapodHttpClient;
+import de.danoeh.antennapod.net.common.UserAgentInterceptor;
 import okhttp3.OkHttpClient;
 
 final class RecordingHttp {
@@ -25,11 +26,12 @@ final class RecordingHttp {
         OkHttpClient base = AntennapodHttpClient.getHttpClient();
         String userAgent = USER_AGENT.get();
         if (userAgent == null) {
-            return base;
+            userAgent = UserAgentInterceptor.liveRadioUserAgent(null);
         }
+        String sent = userAgent;
         return base.newBuilder()
                 .addNetworkInterceptor(chain -> chain.proceed(chain.request().newBuilder()
-                        .header("User-Agent", userAgent).build()))
+                        .header("User-Agent", sent).build()))
                 .build();
     }
 }

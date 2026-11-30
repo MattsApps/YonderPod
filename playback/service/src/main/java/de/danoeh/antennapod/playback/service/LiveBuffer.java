@@ -88,14 +88,14 @@ public final class LiveBuffer {
     private byte[] sniff = new byte[AudioSniff.BYTES_NEEDED];
     private int sniffed;
 
-    private LiveBuffer(Context context, String url, @Nullable String mimeType, Unsupported unsupported) {
+    private LiveBuffer(Context context, String url, @Nullable String mimeType, String userAgent,
+                       Unsupported unsupported) {
         this.folder = folder(context);
         this.url = url;
         this.hls = "application/x-mpegURL".equalsIgnoreCase(mimeType)
                 || "application/vnd.apple.mpegurl".equalsIgnoreCase(mimeType)
                 || url.toLowerCase(Locale.ROOT).contains(".m3u8");
         this.unsupported = unsupported;
-        String userAgent = UserAgentInterceptor.liveRadioUserAgent();
         this.client = AntennapodHttpClient.getHttpClient().newBuilder()
                 .readTimeout(30, TimeUnit.SECONDS)
                 .addNetworkInterceptor(chain -> chain.proceed(chain.request().newBuilder()
@@ -108,17 +108,18 @@ public final class LiveBuffer {
         return new File(context.getNoBackupFilesDir(), FOLDER);
     }
 
-    /** Starts buffering url (same User-Agent as live listening, no listener tag). */
-    static LiveBuffer start(Context context, String url, @Nullable String mimeType, Unsupported unsupported) {
+    /** Starts buffering url (same User-Agent and listener tag as live listening). */
+    static LiveBuffer start(Context context, String url, @Nullable String mimeType, @Nullable String listenerTag,
+                            Unsupported unsupported) {
         LiveBuffer old = current;
         if (old != null) {
             old.stop();
         }
         deleteAll(folder(context));
-        LiveBuffer buffer = new LiveBuffer(context, url, mimeType, unsupported);
+        String userAgent = UserAgentInterceptor.liveRadioUserAgent(listenerTag);
+        LiveBuffer buffer = new LiveBuffer(context, url, mimeType, userAgent, unsupported);
         current = buffer;
-        Log.d(TAG, "Buffering " + (buffer.hls ? "HLS" : "stream") + ", User-Agent "
-                + UserAgentInterceptor.liveRadioUserAgent());
+        Log.d(TAG, "Buffering " + (buffer.hls ? "HLS" : "stream") + ", User-Agent " + userAgent);
         buffer.thread.start();
         return buffer;
     }

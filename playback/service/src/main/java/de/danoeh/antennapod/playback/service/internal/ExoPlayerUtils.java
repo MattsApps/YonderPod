@@ -2,6 +2,7 @@ package de.danoeh.antennapod.playback.service.internal;
 
 import android.content.Context;
 import android.net.Uri;
+import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.OptIn;
 import androidx.media3.common.AudioAttributes;
@@ -35,6 +36,7 @@ import de.danoeh.antennapod.playback.service.BuildConfig;
 import de.danoeh.antennapod.playback.service.LiveBufferDataSource;
 import de.danoeh.antennapod.playback.service.R;
 import de.danoeh.antennapod.smartplay.radio.RecordingCipher;
+import de.danoeh.antennapod.storage.preferences.RadioPreferences;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
 
 import java.io.File;
@@ -159,6 +161,12 @@ public class ExoPlayerUtils {
                         && mediaItem.requestMetadata.extras.getBoolean(MediaItemAdapter.KEY_LIVE, false));
         }
 
+        private static String stationListenerTag(MediaItem mediaItem) {
+            long station = mediaItem.requestMetadata.extras != null
+                    ? mediaItem.requestMetadata.extras.getLong(MediaItemAdapter.KEY_STATION, -1) : -1;
+            return station > 0 ? RadioPreferences.listenerTag(station) : null;
+        }
+
         private DataSource.Factory buildDataSourceFactory(MediaItem mediaItem) {
             if (mediaItem.localConfiguration != null
                     && LiveBufferDataSource.isBuffer(mediaItem.localConfiguration.uri)) {
@@ -172,8 +180,12 @@ public class ExoPlayerUtils {
                     new DefaultHttpDataSource.Factory();
             boolean live = mediaItem.requestMetadata.extras != null
                     && mediaItem.requestMetadata.extras.getBoolean(MediaItemAdapter.KEY_LIVE, false);
-            httpDataSourceFactory.setUserAgent(live ? UserAgentInterceptor.liveRadioUserAgent()
-                    : UserAgentInterceptor.USER_AGENT);
+            String userAgent = live ? UserAgentInterceptor.liveRadioUserAgent(stationListenerTag(mediaItem))
+                    : UserAgentInterceptor.USER_AGENT;
+            if (live) {
+                Log.d("YonderListener", "Live radio requests send User-Agent: " + userAgent);
+            }
+            httpDataSourceFactory.setUserAgent(userAgent);
             httpDataSourceFactory.setAllowCrossProtocolRedirects(true);
             httpDataSourceFactory.setKeepPostFor302Redirects(true);
             String authHeader = mediaItem.requestMetadata.extras != null

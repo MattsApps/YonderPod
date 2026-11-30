@@ -16,6 +16,8 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
+import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -136,7 +138,15 @@ public final class Recorder {
             if (playlist.getInitUri() != null) {
                 copy(StreamLinks.resolve(mediaUrl, playlist.getInitUri()), out);
             }
-            for (HlsSegments.Segment segment : playlist.between(from, to)) {
+            List<HlsSegments.Segment> chosen = playlist.between(from, to);
+            note(part, "Burst: " + chosen.size() + " segments");
+            for (int i = 1; i < chosen.size(); i++) {
+                long gap = chosen.get(i).getStart() - chosen.get(i - 1).getEnd();
+                if (Math.abs(gap) > 100) {
+                    note(part, "Burst: clock gap of " + gap + " ms before segment " + chosen.get(i).getSequence());
+                }
+            }
+            for (HlsSegments.Segment segment : chosen) {
                 copy(StreamLinks.resolve(mediaUrl, segment.getUri()), out);
             }
         }
@@ -162,6 +172,8 @@ public final class Recorder {
     private static Saved recordHls(String url, File part, StopSignal stop) throws IOException {
         String mediaUrl = mediaPlaylistUrl(url, Integer.MAX_VALUE);
         Set<Long> done = new HashSet<>();
+        long lastSequence = -1;
+        note(part, "Live: recording HLS from " + mediaUrl.replaceAll("\\?.*", ""));
         boolean wroteInit = false;
         try (OutputStream out = encryptedOutput(part)) {
             while (!stop.shouldStop()) {
@@ -169,12 +181,17 @@ public final class Recorder {
                 try {
                     playlist = HlsSegments.parse(text(mediaUrl), System.currentTimeMillis());
                 } catch (IOException e) {
-                    Log.d(TAG, "Playlist fetch failed, retrying: " + e.getMessage());
+                    note(part, "Live: playlist fetch failed, retrying: " + e.getMessage());
                     sleep(5000);
                     continue;
                 }
                 if (playlist.isEncrypted()) {
                     throw new UnsupportedException("Encrypted stream");
+                }
+                if (lastSequence < 0 && !playlist.getSegments().isEmpty()) {
+                    List<HlsSegments.Segment> all = playlist.getSegments();
+                    note(part, "Live: the playlist holds " + all.size() + " segments, "
+                            + (all.get(all.size() - 1).getEnd() - all.get(0).getStart()) / 1000 + " s");
                 }
                 if (!wroteInit && playlist.getInitUri() != null) {
                     copy(StreamLinks.resolve(mediaUrl, playlist.getInitUri()), out);
@@ -185,10 +202,15 @@ public final class Recorder {
                         continue;
                     }
                     if (done.add(segment.getSequence())) {
+                        if (lastSequence >= 0 && segment.getSequence() > lastSequence + 1) {
+                            note(part, "Live: " + (segment.getSequence() - lastSequence - 1)
+                                    + " segments had left the playlist before segment " + segment.getSequence());
+                        }
+                        lastSequence = Math.max(lastSequence, segment.getSequence());
                         try {
                             copy(StreamLinks.resolve(mediaUrl, segment.getUri()), out);
                         } catch (IOException e) {
-                            Log.d(TAG, "Segment failed: " + e.getMessage());
+                            note(part, "Live: segment " + segment.getSequence() + " failed: " + e.getMessage());
                         }
                     }
                 }
@@ -361,6 +383,12 @@ public final class Recorder {
             byte[] frame = new byte[track.buffer.capacity()];
             long frameMicros = 1024L * 1_000_000L / track.format.getInteger(MediaFormat.KEY_SAMPLE_RATE);
             boolean logged = false;
+            note(part, "Remux check for " + part.getName());
+            boolean adts = false;
+            int unsplit = 0;
+            int jumps = 0;
+            long first = -1;
+            long expected = -1;
             while (true) {
                 track.buffer.clear();
                 int size = track.extractor.readSampleData(track.buffer, 0);
@@ -377,11 +405,32 @@ public final class Recorder {
                     logged = true;
                 }
                 long time = track.extractor.getSampleTime();
+                if (first < 0) {
+                    first = time;
+                    adts = payloads.get(0)[0] > 0;
+                }
+                if (adts && payloads.size() == 1 && payloads.get(0)[0] == 0) {
+                    unsplit++;
+                    if (unsplit <= 20) {
+                        note(part, "Remux check: sample at " + clock(time - first) + " (" + size
+                                + " bytes) isn't clean ADTS, kept whole");
+                    }
+                }
+                if (expected >= 0 && Math.abs(time - expected) > 3 * frameMicros) {
+                    jumps++;
+                    if (jumps <= 20) {
+                        note(part, "Remux check: time jumps " + ((time - expected) / 1000) + " ms at "
+                                + clock(expected - first));
+                    }
+                }
+                expected = time + payloads.size() * frameMicros;
                 for (int k = 0; k < payloads.size(); k++) {
                     mp4.addSample(payloads.get(k)[1], time + k * frameMicros);
                 }
                 track.extractor.advance();
             }
+            note(part, "Remux check: " + mp4.getSampleCount() + " frames, " + unsplit + " samples kept whole, "
+                    + jumps + " time jumps");
             return mp4.getSampleCount() > 0 ? mp4 : null;
         } finally {
             track.close();
@@ -494,6 +543,29 @@ public final class Recorder {
                 }
             }
         }
+    }
+
+    /** A recording check line, to logcat and to no_backup/recording-check-log.txt (kept under 200 KB). */
+    private static void note(File part, String line) {
+        Log.d(TAG, line);
+        File folder = part.getParentFile() != null && part.getParentFile().getParentFile() != null
+                ? part.getParentFile().getParentFile().getParentFile() : null;
+        if (folder == null) {
+            return;
+        }
+        File log = new File(folder, "recording-check-log.txt");
+        boolean append = log.length() < 200 * 1024;
+        try (OutputStream out = new FileOutputStream(log, append)) {
+            String stamp = new SimpleDateFormat("MM-dd HH:mm:ss", Locale.ROOT).format(new Date());
+            out.write((stamp + " " + line + "\n").getBytes(StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            Log.d(TAG, "Could not write the check log");
+        }
+    }
+
+    private static String clock(long micros) {
+        long seconds = Math.max(0, micros / 1_000_000L);
+        return String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60);
     }
 
     private static void sleep(long millis) {

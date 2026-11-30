@@ -8,6 +8,9 @@ import androidx.annotation.NonNull;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.security.SecureRandom;
+import java.util.Locale;
+
 import de.danoeh.antennapod.model.feed.VolumeAdaptionSetting;
 
 public final class RadioPreferences {
@@ -15,6 +18,8 @@ public final class RadioPreferences {
     private static final String KEY_STATION = "station_";
     /** A station's own volume boost (1.0.1), as a VolumeAdaptionSetting code. Absent or 0 means usual. */
     private static final String KEY_BOOST = "boost_";
+    /** The station's listener tag (1.0.13): one random code per station, sent on every connection to it. */
+    private static final String KEY_TAG = "tag_";
 
     public enum Quality {
         LOW(80_000),
@@ -97,7 +102,7 @@ public final class RadioPreferences {
     }
 
     public static void remove(long itemId) {
-        prefs.edit().remove(KEY_STATION + itemId).remove(KEY_BOOST + itemId).apply();
+        prefs.edit().remove(KEY_STATION + itemId).remove(KEY_BOOST + itemId).remove(KEY_TAG + itemId).apply();
     }
 
     /**
@@ -127,5 +132,26 @@ public final class RadioPreferences {
 
     public static int maxBitrate(long itemId) {
         return get(itemId).quality.maxBitrate;
+    }
+
+    /** The station's listener tag, made the first time it's needed (normally when the station is saved). */
+    @NonNull
+    public static synchronized String listenerTag(long itemId) {
+        String tag = prefs.getString(KEY_TAG + itemId, null);
+        if (tag == null || tag.isEmpty()) {
+            tag = newListenerTag();
+            prefs.edit().putString(KEY_TAG + itemId, tag).apply();
+        }
+        return tag;
+    }
+
+    private static String newListenerTag() {
+        byte[] bytes = new byte[4];
+        new SecureRandom().nextBytes(bytes);
+        StringBuilder tag = new StringBuilder();
+        for (byte b : bytes) {
+            tag.append(String.format(Locale.ROOT, "%02x", b & 0xff));
+        }
+        return tag.toString();
     }
 }
