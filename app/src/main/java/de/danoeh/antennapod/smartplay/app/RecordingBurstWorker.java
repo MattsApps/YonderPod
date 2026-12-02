@@ -23,6 +23,8 @@ public class RecordingBurstWorker extends Worker {
     private static final String TAG = "RecordingBurst";
     private static final long GIVE_UP_AFTER_END = 30 * 60_000L;
     private static final int MAX_ATTEMPTS = 6;
+    /** The locks' safety-net timeout for a quick download (plus 5 minutes): it normally takes a minute or two. */
+    private static final long QUICK_LOCK_MILLIS = 25 * 60_000L;
 
     public RecordingBurstWorker(@NonNull Context context, @NonNull WorkerParameters params) {
         super(context, params);
@@ -52,13 +54,17 @@ public class RecordingBurstWorker extends Worker {
             Log.d(TAG, "Could not run in the foreground: " + e.getMessage());
         }
         File part = Recorder.partFile(Recordings.folder(context, show), Recordings.fileName(show, airing));
+        RecordingLocks locks = null;
+        Recorder.Stats stats = new Recorder.Stats();
         try {
             Recorder.Saved saved;
             RecordingRecovery.begin(context, part, show.id, airing, 0, 0, false);
             RecordingHttp.begin(Recordings.userAgent(context, show));
+            locks = RecordingLocks.acquire(context, RecordingLocks.QUICK, part, QUICK_LOCK_MILLIS);
             try {
-                saved = Recorder.burst(show.sourceUrl, Recordings.maxBitrate(show), airing, part);
+                saved = Recorder.burst(show.sourceUrl, Recordings.maxBitrate(show), airing, part, stats);
             } finally {
+                locks.release();
                 RecordingHttp.end();
             }
             // A quick save holds the whole airing plus padding, whenever it finished saving.
@@ -74,6 +80,7 @@ public class RecordingBurstWorker extends Worker {
         } catch (Recorder.UnsupportedException e) {
             Log.d(TAG, "Quick saving isn't possible: " + e.getMessage());
             show.method = RecordingRules.Method.LIVE.name();
+            Recordings.quickUnsupported(context, show);
             Recordings.missed(context, show, airing, R.string.recording_missed_unsupported, false);
         } catch (Exception e) {
             Log.e(TAG, "Quick save failed", e);
@@ -83,6 +90,12 @@ public class RecordingBurstWorker extends Worker {
             }
             Recordings.missed(context, show, airing, R.string.recording_missed_connection, true);
         } finally {
+            if (locks != null) {
+                locks.release();
+                Recorder.note(part, "Summary: method quick, from " + stats.recordedFrom.replaceAll("\\?.*", "")
+                        + ", segments " + stats.segments + ", missed 0, retried 0, wake lock "
+                        + RecordingLocks.duration(locks.heldMillis()));
+            }
             RecordingRecovery.end(context, part);
         }
         RecordingStore.Show latest = RecordingStore.getInstance(context).getShow(showId);

@@ -84,6 +84,12 @@ public final class Recordings {
     private static final String KEY_TIME_SHIFT_ONLY = "timeShiftOnly";
     private static final String KEY_CATEGORIES_TIDIED = "categoriesTidied";
     private static final String KEY_SMART_PLAYS_TIDIED = "smartPlaysTidied";
+    /** Set on a show whose rewind check failed: it's checked again before each airing (1.0.14). */
+    private static final String KEY_RECHECK = "recheckMethod_";
+    /** Set on a show whose quick download found the stream can't be saved that way: never checked again. */
+    private static final String KEY_QUICK_UNSUPPORTED = "quickUnsupported_";
+    /** Every live show is checked once more after updating to 1.0.14 (the check now finds more). */
+    private static final String KEY_METHODS_RECHECKED = "methodsRechecked1014";
     private static final String FOLDER = "recordings";
     private static final long SWEEP_MARGIN_MILLIS = 5_000L;
     private static final Set<Long> CREATING = Collections.synchronizedSet(new HashSet<>());
@@ -100,9 +106,39 @@ public final class Recordings {
     public static Map<Long, Set<Long>> playsInByFeed(Context context) {
         Map<Long, Set<Long>> result = new HashMap<>();
         for (RecordingStore.Show show : RecordingStore.getInstance(context).getShows()) {
-            result.put(show.feedId, playsIn(context, show));
+            result.put(show.feedId, playsInAll(context, show));
         }
         return result;
+    }
+
+    /**
+     * Every smart play a show's recordings play in (1.0.14): the ones ticked in "play in", plus every smart
+     * play that names the show itself, as a priority feed or in a rule. Naming it there is enough; no second
+     * tick. Recordings already saved count too, and taking the show out of those rules stops it there.
+     */
+    public static Set<Long> playsInAll(Context context, RecordingStore.Show show) {
+        Set<Long> all = new LinkedHashSet<>(playsIn(context, show));
+        all.addAll(namedIn(context, show.feedId));
+        return all;
+    }
+
+    /** The smart plays that name this show as a priority feed or in a rule of their own. */
+    public static Set<Long> namedIn(Context context, long feedId) {
+        Set<Long> named = new LinkedHashSet<>();
+        for (SmartPlayStore.StoredSmartPlay stored : SmartPlayStore.getInstance(context).getAll()) {
+            SmartPlayDefinition definition = stored.getDefinition();
+            for (SmartPlayDefinition.PriorityFeed priority : definition.getPriorityFeeds()) {
+                if (priority.getFeedId() == feedId) {
+                    named.add(stored.getId());
+                }
+            }
+            for (SmartPlayRule rule : definition.getRules()) {
+                if (rule.getSource().getType() == EpisodeSource.Type.FEED && rule.getSource().getFeedId() == feedId) {
+                    named.add(stored.getId());
+                }
+            }
+        }
+        return named;
     }
 
     public static synchronized Set<Long> playsIn(Context context, RecordingStore.Show show) {
@@ -156,6 +192,8 @@ public final class Recordings {
         if (existing != null && AutoSmartPlays.isHidden(context, existing)) {
             chosen.add(existing.getId());
         }
+        // Smart plays that name the show already count (playsInAll), so their rules alone decide (1.0.14).
+        chosen.removeAll(namedIn(context, show.feedId));
         show.playsIn = chosen;
         RecordingStore.getInstance(context).update(show);
         manager.onSmartPlaysChanged();
@@ -493,13 +531,12 @@ public final class Recordings {
             return;
         }
         String url = station.getMedia().getDownloadUrl();
-        List<String> candidates = new ArrayList<>();
-        candidates.add(url);
-        candidates.addAll(RecordingRules.rewindableVersions(url));
         String[] chosen = {url};
         RewindWindow window;
+        List<String> candidates;
         RecordingHttp.begin(userAgent(context, show));
         try {
+            candidates = Recorder.rewindCandidates(url, maxBitrate(show));
             window = Recorder.bestWindow(candidates, chosen);
         } finally {
             RecordingHttp.end();
@@ -507,6 +544,53 @@ public final class Recordings {
         show.sourceUrl = chosen[0];
         show.rewindSeconds = window != null && window.getKind() == RewindWindow.Kind.REWIND ? window.getSeconds() : 0;
         show.method = RecordingRules.chooseMethod(window, show.spec().durationMillis()).name();
+        boolean failed = window == null || window.getKind() == RewindWindow.Kind.UNKNOWN;
+        prefs(context).edit().putBoolean(KEY_RECHECK + show.id, failed).apply();
+        Recorder.noteIn(context.getNoBackupFilesDir(), "Rewind check for show " + show.id + ": tried "
+                + candidates.size() + " address(es), best " + (window == null ? "none answered"
+                : window.getKind() + " " + window.getSeconds() + " s") + " from "
+                + chosen[0].replaceAll("\\?.*", "") + "; method " + show.method
+                + (failed ? " (check failed: checked again before each airing)" : ""));
+    }
+
+    private static SharedPreferences prefs(Context context) {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    /**
+     * Before a live airing records: a show whose rewind check failed (or every live show, once, after
+     * updating to 1.0.14) is checked again. Returns true if it now saves quickly, in which case this airing
+     * is downloaded in one go after it ends and the live recording shouldn't start. A failed quick download's
+     * "live next time" is left alone.
+     */
+    static boolean recheckBeforeAiring(Context context, RecordingStore.Show show) {
+        if (show.method() != RecordingRules.Method.LIVE || show.preferLiveNext
+                || !prefs(context).getBoolean(KEY_RECHECK + show.id, false)
+                || prefs(context).getBoolean(KEY_QUICK_UNSUPPORTED + show.id, false)) {
+            return false;
+        }
+        checkMethod(context, show);
+        RecordingStore.Show stored = RecordingStore.getInstance(context).getShow(show.id);
+        if (stored == null) {
+            return false;
+        }
+        stored.sourceUrl = show.sourceUrl;
+        stored.rewindSeconds = show.rewindSeconds;
+        stored.method = show.method;
+        RecordingStore.getInstance(context).update(stored);
+        if (stored.method() != RecordingRules.Method.QUICK) {
+            return false;
+        }
+        Recorder.noteIn(context.getNoBackupFilesDir(), "Show " + show.id + " now downloads in one go");
+        schedule(context, stored);
+        EventBus.getDefault().post(new Radio.ChangedEvent());
+        return true;
+    }
+
+    /** A quick download found this stream can't be saved that way: it stays live, and isn't checked again. */
+    static void quickUnsupported(Context context, RecordingStore.Show show) {
+        prefs(context).edit().putBoolean(KEY_QUICK_UNSUPPORTED + show.id, true)
+                .putBoolean(KEY_RECHECK + show.id, false).apply();
     }
 
     static boolean isLeftOver(RecordingStore.Show show) {
@@ -539,8 +623,21 @@ public final class Recordings {
             }
             updateTimesLine(context, show);
             schedule(context, show);
+            // Rescheduling plans the next airing, so one that ended while its download waited (for Wi-Fi, say)
+            // would otherwise be dropped without a word (found 1 Dec, 1.0.14).
+            tryNow(context, show, true);
         }
         prefs.edit().putBoolean(KEY_NAMES_UPDATED, true).apply();
+        if (!prefs.getBoolean(KEY_METHODS_RECHECKED, false)) {
+            SharedPreferences.Editor editor = prefs.edit().putBoolean(KEY_METHODS_RECHECKED, true);
+            for (RecordingStore.Show show : store.getShows()) {
+                if (show.method() == RecordingRules.Method.LIVE
+                        && !prefs.getBoolean(KEY_QUICK_UNSUPPORTED + show.id, false)) {
+                    editor.putBoolean(KEY_RECHECK + show.id, true);
+                }
+            }
+            editor.apply();
+        }
         for (RecordingStore.Pending pending : store.getPending()) {
             enqueuePublish(context, pending);
         }
@@ -699,19 +796,41 @@ public final class Recordings {
     }
 
     static void tryNow(Context context, RecordingStore.Show show) {
+        tryNow(context, show, false);
+    }
+
+    /**
+     * Downloads the latest airing that has ended but isn't saved yet, if it's still in the rewind window.
+     * keep (used when Yonder starts, 1.0.14) leaves a download already waiting or running for it alone, so
+     * a restart never interrupts one; without it (a new show) the request is replaced.
+     */
+    static void tryNow(Context context, RecordingStore.Show show, boolean keep) {
         if (show.stopped || show.method() != RecordingRules.Method.QUICK) {
             return;
+        }
+        if (keep && (show.preferLiveNext || RecordingService.recordingStart(show.id) > 0)) {
+            return; // this airing is being recorded live (after a failed quick download): never twice
         }
         long now = System.currentTimeMillis();
         ShowTimes.Airing latest = ShowTimes.latestEnded(show.spec(), now);
         if (latest != null && latest.getStart() > show.lastSavedAiring
                 && RecordingRules.stillInWindow(latest, show.rewindSeconds, now)) {
-            enqueueBurst(context, WORK_FIRST + show.id, show, latest, 0);
+            enqueueBurst(context, WORK_FIRST + show.id, show, latest, 0,
+                    keep ? ExistingWorkPolicy.KEEP : ExistingWorkPolicy.REPLACE);
+            if (keep) {
+                Recorder.noteIn(context.getNoBackupFilesDir(), "Show " + show.id
+                        + ": an ended airing isn't saved yet, so it downloads now (or once on Wi-Fi)");
+            }
         }
     }
 
     private static void enqueueBurst(Context context, String name, RecordingStore.Show show,
                                      ShowTimes.Airing airing, long delay) {
+        enqueueBurst(context, name, show, airing, delay, ExistingWorkPolicy.REPLACE);
+    }
+
+    private static void enqueueBurst(Context context, String name, RecordingStore.Show show,
+                                     ShowTimes.Airing airing, long delay, ExistingWorkPolicy policy) {
         Constraints constraints = new Constraints.Builder()
                 .setRequiredNetworkType(show.allowMobile ? NetworkType.CONNECTED : NetworkType.UNMETERED)
                 .build();
@@ -722,7 +841,7 @@ public final class Recordings {
                 .setConstraints(constraints)
                 .setBackoffCriteria(BackoffPolicy.LINEAR, 5, TimeUnit.MINUTES)
                 .build();
-        WorkManager.getInstance(context).enqueueUniqueWork(name, ExistingWorkPolicy.REPLACE, request);
+        WorkManager.getInstance(context).enqueueUniqueWork(name, policy, request);
     }
 
     /** Every show's recordings live in a folder of its own in here, kept out of backups. */

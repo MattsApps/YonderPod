@@ -12,11 +12,13 @@ import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
@@ -51,6 +53,16 @@ public final class Recorder {
             this.file = file;
             this.mimeType = mimeType;
         }
+    }
+
+    /** What a recording did, for its summary line in the check log (1.0.14). */
+    public static final class Stats {
+        /** The media playlist actually recorded from. */
+        public volatile String recordedFrom = "";
+        public volatile int segments;
+        public volatile int missed;
+        public volatile int retried;
+        public volatile int failed;
     }
 
     public static class NotYetException extends IOException {
@@ -117,7 +129,13 @@ public final class Recorder {
 
     public static Saved burst(String sourceUrl, int maxBitrate, ShowTimes.Airing airing, File part)
             throws IOException {
+        return burst(sourceUrl, maxBitrate, airing, part, new Stats());
+    }
+
+    public static Saved burst(String sourceUrl, int maxBitrate, ShowTimes.Airing airing, File part, Stats stats)
+            throws IOException {
         String mediaUrl = mediaPlaylistUrl(sourceUrl, maxBitrate);
+        stats.recordedFrom = mediaUrl;
         HlsSegments.Playlist playlist = HlsSegments.parse(text(mediaUrl), System.currentTimeMillis());
         if (playlist.isEncrypted()) {
             throw new UnsupportedException("Encrypted stream");
@@ -140,6 +158,7 @@ public final class Recorder {
             }
             List<HlsSegments.Segment> chosen = playlist.between(from, to);
             note(part, "Burst: " + chosen.size() + " segments");
+            stats.segments = chosen.size();
             for (int i = 1; i < chosen.size(); i++) {
                 long gap = chosen.get(i).getStart() - chosen.get(i - 1).getEnd();
                 if (Math.abs(gap) > 100) {
@@ -158,10 +177,16 @@ public final class Recorder {
      * If Yonder is closed part-way, the part file stays, encrypted, and is finished next time Yonder starts.
      */
     public static Saved recordLive(String url, String mimeType, File part, StopSignal stop) throws IOException {
+        return recordLive(url, mimeType, part, stop, new Stats());
+    }
+
+    public static Saved recordLive(String url, String mimeType, File part, StopSignal stop, Stats stats)
+            throws IOException {
+        stats.recordedFrom = url;
         boolean hls = "application/x-mpegURL".equalsIgnoreCase(mimeType)
                 || url.toLowerCase(Locale.ROOT).contains(".m3u8");
         if (hls) {
-            return recordHls(url, part, stop);
+            return recordHls(url, part, stop, stats);
         }
         if ("application/dash+xml".equalsIgnoreCase(mimeType)) {
             throw new UnsupportedException("DASH streams can't be recorded yet");
@@ -169,8 +194,15 @@ public final class Recorder {
         return recordProgressive(url, part, stop);
     }
 
-    private static Saved recordHls(String url, File part, StopSignal stop) throws IOException {
+    /** Tries for a segment that failed: a couple more, a second apart, while it's surely still listed. */
+    private static final int SEGMENT_RETRIES = 2;
+    /** A playlist longer than this can rewind, so polling it less often loses nothing (and saves data). */
+    private static final long LONG_PLAYLIST_MILLIS = 10 * 60_000L;
+    private static final long LONG_PLAYLIST_POLL_MILLIS = 30_000L;
+
+    private static Saved recordHls(String url, File part, StopSignal stop, Stats stats) throws IOException {
         String mediaUrl = mediaPlaylistUrl(url, Integer.MAX_VALUE);
+        stats.recordedFrom = mediaUrl;
         Set<Long> done = new HashSet<>();
         long lastSequence = -1;
         note(part, "Live: recording HLS from " + mediaUrl.replaceAll("\\?.*", ""));
@@ -182,39 +214,47 @@ public final class Recorder {
                     playlist = HlsSegments.parse(text(mediaUrl), System.currentTimeMillis());
                 } catch (IOException e) {
                     note(part, "Live: playlist fetch failed, retrying: " + e.getMessage());
-                    sleep(5000);
+                    sleep(5000, stop);
                     continue;
                 }
                 if (playlist.isEncrypted()) {
                     throw new UnsupportedException("Encrypted stream");
                 }
-                if (lastSequence < 0 && !playlist.getSegments().isEmpty()) {
-                    List<HlsSegments.Segment> all = playlist.getSegments();
-                    note(part, "Live: the playlist holds " + all.size() + " segments, "
-                            + (all.get(all.size() - 1).getEnd() - all.get(0).getStart()) / 1000 + " s");
+                List<HlsSegments.Segment> all = playlist.getSegments();
+                long listedMillis = all.isEmpty() ? 0 : all.get(all.size() - 1).getEnd() - all.get(0).getStart();
+                if (lastSequence < 0 && !all.isEmpty()) {
+                    note(part, "Live: the playlist holds " + all.size() + " segments, " + listedMillis / 1000 + " s");
                 }
                 if (!wroteInit && playlist.getInitUri() != null) {
                     copy(StreamLinks.resolve(mediaUrl, playlist.getInitUri()), out);
                     wroteInit = true;
                 }
-                for (HlsSegments.Segment segment : playlist.getSegments()) {
-                    if (done.isEmpty() && segment != playlist.getSegments().get(playlist.getSegments().size() - 1)) {
+                for (HlsSegments.Segment segment : all) {
+                    if (stop.shouldStop()) {
+                        break;
+                    }
+                    if (done.isEmpty() && segment != all.get(all.size() - 1)) {
                         continue;
                     }
                     if (done.add(segment.getSequence())) {
                         if (lastSequence >= 0 && segment.getSequence() > lastSequence + 1) {
-                            note(part, "Live: " + (segment.getSequence() - lastSequence - 1)
+                            long gone = segment.getSequence() - lastSequence - 1;
+                            stats.missed += (int) gone;
+                            note(part, "Live: " + gone
                                     + " segments had left the playlist before segment " + segment.getSequence());
                         }
                         lastSequence = Math.max(lastSequence, segment.getSequence());
-                        try {
-                            copy(StreamLinks.resolve(mediaUrl, segment.getUri()), out);
-                        } catch (IOException e) {
-                            note(part, "Live: segment " + segment.getSequence() + " failed: " + e.getMessage());
+                        byte[] audio = fetchSegment(StreamLinks.resolve(mediaUrl, segment.getUri()), part,
+                                segment.getSequence(), stats);
+                        if (audio != null) {
+                            out.write(audio);
+                            stats.segments++;
                         }
                     }
                 }
-                sleep(Math.max(1000, playlist.getTargetDurationMillis() / 2));
+                long pause = listedMillis > LONG_PLAYLIST_MILLIS ? LONG_PLAYLIST_POLL_MILLIS
+                        : Math.max(1000, playlist.getTargetDurationMillis() / 2);
+                sleep(pause, stop);
             }
         } catch (UnsupportedException e) {
             FileUtils.deleteQuietly(part);
@@ -225,6 +265,34 @@ public final class Recorder {
             throw new IOException("Nothing was recorded");
         }
         return finish(part);
+    }
+
+    /**
+     * Downloads one segment whole before any of it is written, so a dropped connection never leaves half a
+     * segment in the recording. A failure is tried again a couple of times, a second apart; returns null if
+     * it never came.
+     */
+    @Nullable
+    private static byte[] fetchSegment(String url, File part, long sequence, Stats stats) {
+        for (int attempt = 0; ; attempt++) {
+            try {
+                byte[] audio = bytes(url);
+                if (attempt > 0) {
+                    note(part, "Live: segment " + sequence + " came on try " + (attempt + 1));
+                }
+                return audio;
+            } catch (IOException e) {
+                if (attempt >= SEGMENT_RETRIES) {
+                    stats.failed++;
+                    note(part, "Live: segment " + sequence + " failed after " + (attempt + 1) + " tries: "
+                            + e.getMessage());
+                    return null;
+                }
+                stats.retried++;
+                note(part, "Live: segment " + sequence + " failed, trying again: " + e.getMessage());
+                sleep(1000);
+            }
+        }
     }
 
     private static Saved recordProgressive(String url, File part, StopSignal stop) throws IOException {
@@ -247,7 +315,7 @@ public final class Recorder {
                     }
                 } catch (IOException e) {
                     Log.d(TAG, "Stream dropped, reconnecting: " + e.getMessage());
-                    sleep(3000);
+                    sleep(3000, stop);
                 }
             }
         }
@@ -504,6 +572,69 @@ public final class Recorder {
         return best;
     }
 
+    /**
+     * Every address worth checking for rewind: the station's own, its rewindable version (BBC ".norewind"
+     * addresses), and, when the station's address is a master playlist, the rewindable version of the stream
+     * inside it (1.0.14: stations from the directory hide the ".norewind" address inside a master playlist,
+     * so before this Yonder never tried their rewindable version).
+     */
+    static List<String> rewindCandidates(String url, int maxBitrate) {
+        List<String> candidates = new ArrayList<>();
+        candidates.add(url);
+        addNew(candidates, RecordingRules.rewindableVersions(url));
+        try {
+            String body = playlistText(url);
+            if (body != null && RewindWindow.isHlsMaster(body)) {
+                String variant = HlsSegments.chooseVariant(body, maxBitrate);
+                if (variant != null) {
+                    addNew(candidates, RecordingRules.rewindableVersions(StreamLinks.resolve(url, variant)));
+                }
+            }
+        } catch (IOException e) {
+            Log.d(TAG, "Could not look inside " + url + ": " + e.getMessage());
+        }
+        return candidates;
+    }
+
+    /** Most a playlist can be: anything bigger is audio, not a playlist. */
+    private static final int MAX_PLAYLIST_BYTES = 512 * 1024;
+
+    /**
+     * A playlist's text, or null if the address is audio (an Icecast stream like George FM's never ends, so it
+     * must never be read whole). Gives up after 15 seconds and reads at most 512 KB.
+     */
+    @Nullable
+    private static String playlistText(String url) throws IOException {
+        Request request = new Request.Builder().url(url).build();
+        try (Response response = RecordingHttp.client().newBuilder().callTimeout(15, TimeUnit.SECONDS).build()
+                .newCall(request).execute()) {
+            ResponseBody body = response.body();
+            if (!response.isSuccessful() || body == null) {
+                throw new IOException("HTTP " + response.code());
+            }
+            String type = body.contentType() != null
+                    ? (body.contentType().type() + "/" + body.contentType().subtype()).toLowerCase(Locale.ROOT) : "";
+            if (type.startsWith("audio/") && !type.contains("mpegurl")) {
+                return null;
+            }
+            okio.BufferedSource source = body.source();
+            okio.Buffer buffer = new okio.Buffer();
+            while (buffer.size() < MAX_PLAYLIST_BYTES && source.read(buffer, 8192) != -1) {
+                continue;
+            }
+            String text = buffer.readString(StandardCharsets.UTF_8);
+            return text.contains("#EXTM3U") ? text : null;
+        }
+    }
+
+    private static void addNew(List<String> list, List<String> more) {
+        for (String item : more) {
+            if (!list.contains(item)) {
+                list.add(item);
+            }
+        }
+    }
+
     private static String mediaPlaylistUrl(String url, int maxBitrate) throws IOException {
         String body = text(url);
         if (RewindWindow.isHlsMaster(body)) {
@@ -529,6 +660,12 @@ public final class Recorder {
         }
     }
 
+    private static byte[] bytes(String url) throws IOException {
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream(128 * 1024);
+        copy(url, buffer);
+        return buffer.toByteArray();
+    }
+
     private static void copy(String url, OutputStream out) throws IOException {
         Request request = new Request.Builder().url(url).build();
         try (Response response = RecordingHttp.client().newCall(request).execute()) {
@@ -546,10 +683,15 @@ public final class Recorder {
     }
 
     /** A recording check line, to logcat and to no_backup/recording-check-log.txt (kept under 200 KB). */
-    private static void note(File part, String line) {
-        Log.d(TAG, line);
-        File folder = part.getParentFile() != null && part.getParentFile().getParentFile() != null
+    static void note(File part, String line) {
+        File folder = part != null && part.getParentFile() != null && part.getParentFile().getParentFile() != null
                 ? part.getParentFile().getParentFile().getParentFile() : null;
+        noteIn(folder, line);
+    }
+
+    /** The same, given the app's no_backup folder (for lines with no recording file yet). */
+    static void noteIn(@Nullable File folder, String line) {
+        Log.d(TAG, line);
         if (folder == null) {
             return;
         }
@@ -568,7 +710,18 @@ public final class Recorder {
         return String.format(Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60);
     }
 
+    /** Sleeps in one-second steps, so a stopped or deleted recording ends within a second. */
+    private static void sleep(long millis, StopSignal stop) {
+        long until = System.currentTimeMillis() + millis;
+        while (!stop.shouldStop() && System.currentTimeMillis() < until) {
+            sleep(Math.min(1000, until - System.currentTimeMillis()));
+        }
+    }
+
     private static void sleep(long millis) {
+        if (millis <= 0) {
+            return;
+        }
         try {
             Thread.sleep(millis);
         } catch (InterruptedException e) {

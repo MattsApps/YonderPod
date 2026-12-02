@@ -23,7 +23,7 @@ public final class SmartPlayCoverage {
         if (recording) {
             RecordingStore.Show show = RecordingStore.getInstance(context).showForFeed(feed.getId());
             if (show != null) {
-                chosen.addAll(Recordings.playsIn(context, show));
+                chosen.addAll(Recordings.playsInAll(context, show));
             }
             status = (show != null ? Recordings.summary(context, show)
                     : context.getString(R.string.recording_stopped)) + "\n";

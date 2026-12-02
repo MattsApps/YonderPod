@@ -1488,6 +1488,7 @@
     <string name="station_no_recordings">No recordings yet</string>
     <string name="record_play_in">play in…</string>
     <string name="play_in_title">play %1$s in</string>
+    <string name="play_in_named">It\'s named in the rules of %1$s, so it always plays there. Take it out of those rules to stop it.</string>
     <string name="smartplay_hours_hint">Switch to this smart play by itself at these times, in the phone\'s time zone. What\'s playing finishes first.</string>
     <string name="smartplay_hours_switch">switch automatically</string>
     <string name="smartplay_hours_from">from %1$s</string>

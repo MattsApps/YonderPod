@@ -14,7 +14,6 @@ import java.util.List;
 
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.model.feed.FeedItem;
-import de.danoeh.antennapod.smartplay.radio.RecordingRules;
 import de.danoeh.antennapod.smartplay.radio.RewindWindow;
 import de.danoeh.antennapod.storage.preferences.RadioPreferences;
 import de.danoeh.antennapod.ui.common.Converter;
@@ -101,7 +100,9 @@ public final class RadioStationDialog {
 
     static String rewindReport(Context context, String url) {
         RewindWindow own = checkQuietly(url);
-        List<String> versions = RecordingRules.rewindableVersions(url);
+        // Includes the rewindable version of the stream inside a master playlist (1.0.14).
+        List<String> versions = Recorder.rewindCandidates(url, Integer.MAX_VALUE);
+        versions.remove(url);
         if (versions.isEmpty()) {
             return own != null ? rewindText(context, own) : context.getString(R.string.radio_rewind_unknown);
         }

@@ -64,11 +64,11 @@
   <p class="big">If you followed a link in your server logs, you've found the right page. Here's what Yonder is doing when it plays or records your station.</p>
 
   <h3>what you'll see</h3>
-  <p class="label">When someone listens live:</p>
-  <code>Yonder/1.0 (+https://mattsapps.github.io/yonder/)</code>
+  <p class="label">When someone listens live, or pauses live radio and carries on later:</p>
+  <code>Yonder/1.0.13 (+https://mattsapps.github.io/yonder/; listener 3f9a2c7e)</code>
   <p class="label">When someone records one of your shows:</p>
-  <code>Yonder/1.0 (radio recording; +https://mattsapps.github.io/yonder/; listener 3fk9q2xa)</code>
-  <p>A recording is one listener asking Yonder to save your show so they can hear it later, for example at the same local time in another time zone. Each recording is that one person's own listening.</p>
+  <code>Yonder/1.0.13 (radio recording; +https://mattsapps.github.io/yonder/; listener 3f9a2c7e)</code>
+  <p>A recording is one listener asking Yonder to save your show so they can hear it later, for example at the same local time in another time zone. Each recording is that one person's own listening. Both lines carry the same tag because they're the same listener.</p>
 
   <h3>the listener tag is there for you</h3>
   <div class="pull">
@@ -76,9 +76,9 @@
   </div>
   <p>Lots of listeners can share one internet address, especially on mobile networks, so without the tag many Yonder listeners could look like one. With it, you can count them properly:</p>
   <ul>
-    <li>Every recording schedule gets its own random tag.</li>
-    <li>The next airing of the same show carries the same tag, so a regular listener shows up as one regular listener.</li>
-    <li>The tag isn't linked to the person, their phone or anything else they listen to. Another station never sees the same tag.</li>
+    <li>Each listener gets one random tag for your station, made when they save your station in Yonder.</li>
+    <li>That same tag goes with every show they listen to live and every show they record. Whether they listen live or record shows for their personal use later, you can see exactly how each Yonder listener listens to your station.</li>
+    <li>The tag isn't linked to the person, their phone or anything else they listen to. Another station never sees the same tag. If someone removes your station and adds it again, they get a new tag.</li>
   </ul>
 
   <h3>recordings stay with the listener</h3>

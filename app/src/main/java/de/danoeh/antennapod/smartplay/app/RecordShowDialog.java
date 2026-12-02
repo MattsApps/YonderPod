@@ -192,6 +192,8 @@ public final class RecordShowDialog {
                         CheckBox box = new CheckBox(context);
                         box.setText(other.getDefinition().getName());
                         box.setChecked(choices.chosen.contains(other.getId()));
+                        // Named in that smart play's own rules: it always plays there (1.0.14).
+                        box.setEnabled(!choices.named.contains(other.getId()));
                         playsIn.addView(box);
                         others.add(other);
                         otherBoxes.add(box);
@@ -384,12 +386,14 @@ public final class RecordShowDialog {
     private static final class Choices {
         final List<SmartPlayStore.StoredSmartPlay> others = new ArrayList<>();
         final Set<Long> chosen = new HashSet<>();
+        final Set<Long> named = new HashSet<>();
     }
 
     private static Choices loadChoices(Context context, RecordingStore.Show show, boolean isNew) {
         Choices choices = new Choices();
         if (!isNew) {
-            choices.chosen.addAll(Recordings.playsIn(context, show));
+            choices.chosen.addAll(Recordings.playsInAll(context, show));
+            choices.named.addAll(Recordings.namedIn(context, show.feedId));
         }
         choices.others.addAll(AutoSmartPlays.visible(context, SmartPlayStore.getInstance(context).getAll()));
         return choices;

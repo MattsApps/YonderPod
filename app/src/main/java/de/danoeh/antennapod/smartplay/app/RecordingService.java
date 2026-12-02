@@ -58,6 +58,8 @@ public class RecordingService extends Service {
         /** The listener stopped it ("stop today's recording"), so it isn't called cut short. */
         volatile boolean stoppedByListener;
         volatile boolean extra;
+        /** The wake lock and Wi-Fi lock held while this recording runs (1.0.14). */
+        volatile RecordingLocks locks;
 
         Control(long start, long end, long stopAt) {
             this.start = start;
@@ -91,6 +93,10 @@ public class RecordingService extends Service {
         control.stopAt = newEnd <= now ? now : newEnd + RecordingRules.LIVE_PADDING_MILLIS;
         if (newEnd <= now) {
             control.stoppedByListener = true;
+        }
+        RecordingLocks locks = control.locks;
+        if (locks != null && control.stopAt > now) {
+            locks.renew(control.stopAt - now);
         }
         Log.d(TAG, "Recording " + showId + " now ends at " + newEnd);
     }
@@ -231,6 +237,17 @@ public class RecordingService extends Service {
     private void record(RecordingStore.Show show, ShowTimes.Airing airing, long extraStart, long extraEnd) {
         Context context = getApplicationContext();
         boolean extra = extraStart > 0;
+        // A show whose rewind check failed is checked again first; if it can now download in one go, it does.
+        if (!extra) {
+            try {
+                if (Recordings.recheckBeforeAiring(context, show)) {
+                    finished(show.id);
+                    return;
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "Rewind recheck failed, recording live: " + e.getMessage());
+            }
+        }
         long began = System.currentTimeMillis();
         long stopAt = extra ? extraEnd + (extraEnd >= airing.getEnd() ? RecordingRules.LIVE_PADDING_MILLIS : 0)
                 : airing.getEnd() + RecordingRules.LIVE_PADDING_MILLIS;
@@ -241,6 +258,8 @@ public class RecordingService extends Service {
         EventBus.getDefault().post(new Radio.ChangedEvent());
         File folder = null;
         File part = null;
+        RecordingLocks locks = null;
+        Recorder.Stats stats = new Recorder.Stats();
         try {
             FeedItem station = DBReader.getFeedItem(show.stationItemId);
             ConnectivityManager connectivity = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
@@ -261,13 +280,23 @@ public class RecordingService extends Service {
             RecordingRecovery.begin(context, part, show.id, airing, extraStart, extraEnd, true);
             // The stop time lives in control, so changing the show's times can move it while recording.
             Recorder.Saved saved;
+            // The rewindable version when there is one (1.0.14): with hours to rewind, no pause loses audio.
+            String url = station.getMedia().getDownloadUrl();
+            String mimeType = station.getMedia().getMimeType();
+            if (show.rewindSeconds > 0 && !TextUtils.isEmpty(show.sourceUrl) && !show.sourceUrl.equals(url)) {
+                url = show.sourceUrl;
+                mimeType = "application/x-mpegURL";
+            }
+            locks = RecordingLocks.acquire(context, RecordingLocks.LIVE, part,
+                    control.stopAt - System.currentTimeMillis());
+            control.locks = locks;
             RecordingHttp.begin(Recordings.userAgent(context, show));
             try {
-                saved = Recorder.recordLive(station.getMedia().getDownloadUrl(),
-                        station.getMedia().getMimeType(), part, () -> destroyed || control.discard
-                                || System.currentTimeMillis() >= control.stopAt);
+                saved = Recorder.recordLive(url, mimeType, part, () -> destroyed || control.discard
+                                || System.currentTimeMillis() >= control.stopAt, stats);
             } finally {
                 RecordingHttp.end();
+                locks.release();
             }
             long finished = System.currentTimeMillis();
             if (control.discard) {
@@ -309,6 +338,13 @@ public class RecordingService extends Service {
                 }
             }
         } finally {
+            if (locks != null) {
+                locks.release();
+                Recorder.note(part, "Summary: method live, from " + stats.recordedFrom.replaceAll("\\?.*", "")
+                        + ", segments " + stats.segments + ", missed " + stats.missed + ", retried "
+                        + stats.retried + ", failed " + stats.failed + ", wake lock "
+                        + RecordingLocks.duration(locks.heldMillis()));
+            }
             CONTROLS.remove(show.id, control);
             if (part != null) {
                 RecordingRecovery.end(context, part);
@@ -369,6 +405,12 @@ public class RecordingService extends Service {
     @Override
     public void onDestroy() {
         destroyed = true;
+        for (Control control : CONTROLS.values()) {
+            RecordingLocks locks = control.locks;
+            if (locks != null) {
+                locks.release();
+            }
+        }
         super.onDestroy();
     }
 }
