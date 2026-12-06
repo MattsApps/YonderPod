@@ -136,14 +136,14 @@ public class CoverFragment extends Fragment {
 
     private void displayMediaInfo(@NonNull Playable media) {
         String pubDateStr = DateFormatter.formatAbbrev(getActivity(), media.getPubDate());
-        // 1.0.16: a saved radio recording's status after the date ("show ・ 6 Dec ・ complete").
+        // 1.0.16: a saved radio recording's line is just its status: its title already says the show and day.
         String status = RecordingGaps.status(requireContext(), media.getLocalFileUrl());
-        viewBinding.txtvPodcastTitle.setText(StringUtils.stripToEmpty(media.getFeedTitle())
+        viewBinding.txtvPodcastTitle.setText(status != null ? status
+                : StringUtils.stripToEmpty(media.getFeedTitle())
                 + "\u00A0"
                 + "・"
                 + "\u00A0"
-                + StringUtils.replace(StringUtils.stripToEmpty(pubDateStr), " ", "\u00A0")
-                + (status != null ? "\u00A0" + "・" + "\u00A0" + StringUtils.replace(status, " ", "\u00A0") : ""));
+                + StringUtils.replace(StringUtils.stripToEmpty(pubDateStr), " ", "\u00A0"));
         if (media instanceof FeedMedia) {
             viewBinding.txtvPodcastTitle.setOnClickListener(v -> openFeed(((FeedMedia) media).getItem().getFeed()));
         } else {

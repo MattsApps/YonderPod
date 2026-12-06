@@ -153,8 +153,8 @@ public class PodcastsSurface extends WorldSurface {
             progressRow.setVisibility(View.INVISIBLE);
         } else {
             show.setVisibility(View.VISIBLE);
-            // 1.0.16: a recording played from the podcast smart play shows its status beside its name.
-            show.setText(RecordingGaps.withStatus(requireContext(), shown.getFeedTitle(), shown.getLocalFileUrl()));
+            // 1.0.16: a recording played from the podcast smart play shows its status (its title names the show).
+            show.setText(RecordingGaps.statusOr(requireContext(), shown.getFeedTitle(), shown.getLocalFileUrl()));
             String episode = shown.getEpisodeTitle();
             title.setText(episode);
             title.setTextSize(TypedValue.COMPLEX_UNIT_SP, episode != null && episode.length() > 40 ? 34 : 44);

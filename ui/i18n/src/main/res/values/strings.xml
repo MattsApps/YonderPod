@@ -1549,8 +1549,6 @@
     <string name="world_then_chapter">then chapter %1$d · %2$s</string>
     <string name="world_then_track">then track %1$d · %2$s</string>
     <string name="world_ready_to_play">ready to play</string>
-    <string name="world_today">today</string>
-    <string name="world_yesterday">yesterday</string>
     <string name="world_hours_minutes">%1$d h %2$d min</string>
     <plurals name="world_minutes">
         <item quantity="one">%1$d min</item>

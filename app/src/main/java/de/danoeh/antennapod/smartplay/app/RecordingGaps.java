@@ -384,7 +384,7 @@ public final class RecordingGaps {
     /** At app start: lets the notification and Android Auto ask, and fills the cache off the main thread. */
     public static void init(Context context) {
         Context app = context.getApplicationContext();
-        RecordingStatus.setLookup((name, file) -> withStatus(app, name, file));
+        RecordingStatus.setLookup((name, file) -> statusOr(app, name, file));
         new Thread(() -> warm(app), "RecordingGapsWarm").start();
     }
 
@@ -453,6 +453,16 @@ public final class RecordingGaps {
         }
         Record record = all(context).get(file);
         return record != null ? status(context, record) : null;
+    }
+
+    /**
+     * For a line under an episode's title, whose title already names the show: a recording's status alone,
+     * otherwise the name as it is (6 Dec: the name only once in each box).
+     */
+    @Nullable
+    public static String statusOr(Context context, @Nullable String name, @Nullable String file) {
+        String status = status(context, file);
+        return status != null ? status : name;
     }
 
     /** "name · complete" for a recording with a status, otherwise the name as it is. */

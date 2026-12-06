@@ -15,6 +15,7 @@ import org.greenrobot.eventbus.ThreadMode;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -851,6 +852,9 @@ public class SmartPlayQueueManager {
                     newQueue.add(item);
                 }
             }
+            // 1.0.16: a recorded show ticked under "plays in" for this smart play is always queued here, at the
+            // end, whatever the rules say (Matt, 6 Dec). Hand-removed recordings stay out.
+            addTickedRecordings(newQueue, itemsById.values(), active, removed);
             // A lengthened show's extra part plays straight after its main recording.
             newQueue = Recordings.tailsAfterMain(newQueue, itemsById.values());
             List<Long> resultIds = new ArrayList<>();
@@ -998,6 +1002,37 @@ public class SmartPlayQueueManager {
             }
         }
         return dead;
+    }
+
+    /**
+     * 1.0.16: appends saved, unplayed recordings of shows whose "plays in" ticks include this smart play and
+     * that its rules didn't pick, oldest first. Shows named in this smart play's own rules aren't ticked (their
+     * rules decide), so only the tick adds them.
+     */
+    private void addTickedRecordings(List<FeedItem> newQueue, Collection<FeedItem> items, long active,
+                                     Set<Long> removed) {
+        Map<Long, Boolean> tickedByFeed = new HashMap<>();
+        for (RecordingStore.Show show : RecordingStore.getInstance(context).getShows()) {
+            tickedByFeed.put(show.feedId, Recordings.playsIn(context, show).contains(active));
+        }
+        Set<Long> inQueue = new HashSet<>();
+        for (FeedItem item : newQueue) {
+            inQueue.add(item.getId());
+        }
+        List<FeedItem> add = new ArrayList<>();
+        for (FeedItem item : items) {
+            if (Recordings.isRecordingsFeed(item.getFeed()) && Boolean.TRUE.equals(tickedByFeed.get(item.getFeedId()))
+                    && !item.isPlayed() && !inQueue.contains(item.getId()) && !removed.contains(item.getId())) {
+                add.add(item);
+            }
+        }
+        Collections.sort(add, (a, b) -> Long.compare(
+                a.getPubDate() != null ? a.getPubDate().getTime() : 0,
+                b.getPubDate() != null ? b.getPubDate().getTime() : 0));
+        if (!add.isEmpty()) {
+            Log.d(TAG, "Ticked recordings added at the end: " + add.size());
+        }
+        newQueue.addAll(add);
     }
 
     private boolean chosenHere(Map<Long, Set<Long>> playsIn, long feedId) {

@@ -126,7 +126,7 @@ public class CarModeActivity extends AppCompatActivity {
         title.setText(loaded.getEpisodeTitle());
         boolean live = loaded.isLiveRadio();
         show.setText(live ? getString(R.string.radio_title)
-                : RecordingGaps.withStatus(this, loaded.getFeedTitle(), loaded.getLocalFileUrl()));
+                : RecordingGaps.statusOr(this, loaded.getFeedTitle(), loaded.getLocalFileUrl()));
         progress.setVisibility(live ? View.INVISIBLE : View.VISIBLE);
         for (int id : new int[] {R.id.car_back, R.id.car_forward}) {
             View button = findViewById(id);

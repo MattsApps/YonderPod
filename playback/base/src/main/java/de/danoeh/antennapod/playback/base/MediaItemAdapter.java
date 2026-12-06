@@ -67,8 +67,8 @@ public class MediaItemAdapter {
         if (playable instanceof FeedMedia) {
             FeedMedia feedMedia = (FeedMedia) playable;
             mediaId = String.valueOf(feedMedia.getId());
-            // 1.0.16: a saved radio recording's second line carries its status ("show · complete").
-            String showLine = RecordingStatus.withStatus(feedMedia.getFeedTitle(), feedMedia);
+            // 1.0.16: a saved radio recording's second line is its status (its title already names the show).
+            String showLine = RecordingStatus.showLine(feedMedia.getFeedTitle(), feedMedia);
             metadataBuilder.setSubtitle(showLine);
             metadataBuilder.setArtist(showLine);
             metadataBuilder.setAlbumTitle(feedMedia.getFeedTitle());

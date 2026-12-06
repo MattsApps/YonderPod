@@ -28,8 +28,8 @@ final class PlaylistRow {
         View row = holder.itemView;
         Context context = row.getContext();
         TextView show = row.findViewById(R.id.txtvShow);
-        // 1.0.16: a saved radio recording's status beside its show's name ("6 Music Breakfast · complete").
-        show.setText(RecordingGaps.withStatus(context, item.getFeed().getDisplayTitle(),
+        // 1.0.16: a saved radio recording's status in place of its show's name (its title already names it).
+        show.setText(RecordingGaps.statusOr(context, item.getFeed().getDisplayTitle(),
                 item.getMedia() != null ? item.getMedia().getLocalFileUrl() : null));
         show.setVisibility(View.VISIBLE);
         TextView title = row.findViewById(R.id.txtvTitle);

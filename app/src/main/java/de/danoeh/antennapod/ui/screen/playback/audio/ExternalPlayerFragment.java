@@ -157,9 +157,9 @@ public class ExternalPlayerFragment extends Fragment {
         currentMedia = media;
         ((MainActivity) getActivity()).setPlayerVisible(true);
         txtvTitle.setText(media.getEpisodeTitle());
-        // 1.0.16: a saved radio recording's status beside its show's name ("show · complete").
+        // 1.0.16: a saved radio recording's second line is its status (its title already names the show).
         feedName.setText(isLiveRadio(media) ? getString(R.string.radio_live)
-                : RecordingGaps.withStatus(requireContext(), media.getFeedTitle(), media.getLocalFileUrl()));
+                : RecordingGaps.statusOr(requireContext(), media.getFeedTitle(), media.getLocalFileUrl()));
         progressBar.setVisibility(isLiveRadio(media) ? View.INVISIBLE : View.VISIBLE);
         onPositionObserverUpdate(new PlaybackPositionEvent(media.getPosition(), media.getDuration()));
         boolean isPlaying = Media3PlaybackService.isRunning

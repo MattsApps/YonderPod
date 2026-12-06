@@ -11,7 +11,6 @@ import android.widget.TextView;
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
-import java.util.Calendar;
 import java.util.Collections;
 import java.util.List;
 
@@ -193,9 +192,12 @@ public class RadioSurface extends WorldSurface {
             View row = inflater.inflate(R.layout.world_ready_row, list, false);
             ((TextView) row.findViewById(R.id.readyTitle))
                     .setText(item.getFeed() != null ? item.getFeed().getTitle() : item.getTitle());
-            // 1.0.16: each ready recording's status beside it ("yesterday · complete").
-            ((TextView) row.findViewById(R.id.readyWhen)).setText(RecordingGaps.withStatus(app,
-                    when(time(item)), localFile(item)));
+            // 1.0.16: each ready recording's status beside it ("complete"), in place of the day it was recorded;
+            // nothing for one made before 1.0.15.
+            String status = RecordingGaps.status(app, localFile(item));
+            TextView when = row.findViewById(R.id.readyWhen);
+            when.setText(status);
+            when.setVisibility(status != null ? View.VISIBLE : View.GONE);
             row.setOnClickListener(v -> {
                 if (item.getMedia() != null) {
                     NextUpPreferences.startWorld(item.getMedia().getId(), NextUpPreferences.WORLD_RADIO);
@@ -208,9 +210,11 @@ public class RadioSurface extends WorldSurface {
 
     private void showRecording(FeedItem item, TextView subtitle, TextView title, TextView hint, View live) {
         FeedMedia media = item.getMedia();
-        // 1.0.16: the recording's status on the line above its name ("today · 2 mins missed").
-        subtitle.setText(RecordingGaps.withStatus(requireContext(), when(time(item)), localFile(item)));
-        subtitle.setVisibility(View.VISIBLE);
+        // 1.0.16: the recording's status on the line above its name ("2 mins missed"), in place of the day it
+        // was recorded; nothing for one made before 1.0.15.
+        String status = RecordingGaps.status(requireContext(), localFile(item));
+        subtitle.setText(status);
+        subtitle.setVisibility(status != null ? View.VISIBLE : View.GONE);
         String name = item.getFeed().getTitle() != null ? item.getFeed().getTitle() : "";
         title.setText(name);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, name.length() > 12 ? 40 : 56);
@@ -266,24 +270,5 @@ public class RadioSurface extends WorldSurface {
                     NextUpPreferences.startWorld(item.getMedia().getId(), NextUpPreferences.WORLD_RADIO);
                     new PlaybackServiceStarter(app, item.getMedia()).callEvenIfRunning(true).start();
                 }, error -> Log.e(TAG, Log.getStackTraceString(error)));
-    }
-
-    private String when(long millis) {
-        Calendar then = Calendar.getInstance();
-        then.setTimeInMillis(millis);
-        Calendar today = Calendar.getInstance();
-        Calendar yesterday = Calendar.getInstance();
-        yesterday.add(Calendar.DAY_OF_YEAR, -1);
-        if (sameDay(then, today)) {
-            return getString(R.string.world_today);
-        } else if (sameDay(then, yesterday)) {
-            return getString(R.string.world_yesterday);
-        }
-        return ScheduleText.shortDay(then.get(Calendar.DAY_OF_WEEK));
-    }
-
-    private static boolean sameDay(Calendar a, Calendar b) {
-        return a.get(Calendar.YEAR) == b.get(Calendar.YEAR)
-                && a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR);
     }
 }

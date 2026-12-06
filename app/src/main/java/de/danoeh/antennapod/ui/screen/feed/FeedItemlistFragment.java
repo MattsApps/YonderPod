@@ -12,6 +12,7 @@ import android.view.LayoutInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.widget.AdapterView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -153,6 +154,59 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
         feedID = args.getLong(ARGUMENT_FEED_ID);
     }
 
+    /**
+     * 1.0.16: the page opens with the cover just under the top bar (search, ⋯), as it looks once scrolled.
+     * The header's fixed top margin left a different empty gap on each phone, because the page opens as a
+     * sheet with its own insets, which can arrive after the first layout. So the gap is checked on every
+     * layout and closed to 8 dp; the margin only ever shrinks, so it settles after one change.
+     */
+    private void closeGapUnderToolbar() {
+        View header = viewBinding.header.headerContainer;
+        header.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
+            private boolean reported;
+
+            @Override
+            public void onGlobalLayout() {
+                if (viewBinding == null) {
+                    header.getViewTreeObserver().removeOnGlobalLayoutListener(this);
+                    return;
+                }
+                View cover = viewBinding.header.coverHolder;
+                View bar = viewBinding.toolbar;
+                if (bar.getHeight() == 0 || cover.getHeight() == 0 || !header.isAttachedToWindow()) {
+                    return;
+                }
+                int[] barAt = new int[2];
+                int[] coverAt = new int[2];
+                bar.getLocationInWindow(barAt);
+                cover.getLocationInWindow(coverAt);
+                float density = getResources().getDisplayMetrics().density;
+                int gap = coverAt[1] - (barAt[1] + bar.getHeight());
+                int wanted = (int) (8 * density);
+                if (gap <= wanted + density) {
+                    return;
+                }
+                ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) header.getLayoutParams();
+                int before = params.topMargin;
+                int shrink = Math.min(before, gap - wanted);
+                if (shrink <= 0) {
+                    if (reported) {
+                        return;
+                    }
+                    reported = true;
+                    Log.d(TAG, "Header gap " + gap + " px, but no top margin left to shrink (bar at " + barAt[1]
+                            + ", height " + bar.getHeight() + "; cover at " + coverAt[1] + "; header top "
+                            + header.getTop() + ", padding " + header.getPaddingTop() + ")");
+                    return;
+                }
+                params.topMargin = before - shrink;
+                header.setLayoutParams(params);
+                Log.d(TAG, "Header gap " + gap + " px (bar at " + barAt[1] + ", height " + bar.getHeight()
+                        + "; cover at " + coverAt[1] + "), top margin " + before + " -> " + params.topMargin);
+            }
+        });
+    }
+
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
@@ -179,6 +233,7 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
         updateToolbar();
         setupLoadMoreScrollListener();
         setupHeaderView();
+        closeGapUnderToolbar();
 
         adapter = new FeedItemListAdapter(getActivity());
         adapter.setOnSelectModeListener(this);
