@@ -167,6 +167,27 @@
         android:orientation="vertical"
         android:background="?android:attr/colorBackground">
 
+        <!-- 1.0.15: at the top of every live show's page, a plain line with nothing to tap past. -->
+        <TextView
+            android:id="@+id/recordingLiveLine"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="16dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="2dp"
+            android:textColor="?android:attr/textColorPrimary"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/recordingOtherStreams"
+            style="@style/Widget.WildInk.Link"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="16dp"
+            android:text="@string/live_show_other_streams"
+            android:textColor="?attr/colorPrimary"
+            android:visibility="gone" />
+
         <TextView
             android:id="@+id/txtvFailure"
             android:layout_width="match_parent"

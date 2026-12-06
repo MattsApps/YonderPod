@@ -189,6 +189,26 @@
             android:text="@string/state_deleted_not_subscribed" />
 
         <TextView
+            android:id="@+id/recordingMissed"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:textAppearance="?android:attr/textAppearanceSmall"
+            android:textColor="?android:attr/textColorPrimary"
+            android:visibility="gone"
+            tools:text="missed: 40 seconds, in 2 places" />
+
+        <TextView
+            android:id="@+id/recordingMissedCause"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:textAppearance="?android:attr/textAppearanceSmall"
+            android:textColor="?android:attr/textColorSecondary"
+            android:visibility="gone"
+            tools:text="Your phone probably lost its internet connection." />
+
+        <TextView
             android:id="@+id/noMediaLabel"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

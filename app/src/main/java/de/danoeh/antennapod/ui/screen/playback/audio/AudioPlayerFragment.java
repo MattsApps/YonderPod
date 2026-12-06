@@ -44,6 +44,7 @@ import de.danoeh.antennapod.smartplay.app.BookDialogs;
 import de.danoeh.antennapod.smartplay.app.Books;
 import de.danoeh.antennapod.smartplay.app.CarModeActivity;
 import de.danoeh.antennapod.smartplay.app.RadioStationFragment;
+import de.danoeh.antennapod.smartplay.app.RecordingGaps;
 import de.danoeh.antennapod.smartplay.app.TendRows;
 import de.danoeh.antennapod.ui.screen.playback.VolumeBoostDialog;
 import de.danoeh.antennapod.ui.common.ThemeUtils;
@@ -340,11 +341,17 @@ public class AudioPlayerFragment extends Fragment implements
     private void loadThen(FeedMedia media) {
         long itemId = media.getItemId();
         thenDisposable.clear();
+        final Context appContext = getContext() != null ? getContext().getApplicationContext() : null;
         thenDisposable.add(Single.fromCallable(() -> {
             List<FeedItem> queue = DBReader.getQueue();
             for (int i = 0; i < queue.size() - 1; i++) {
                 if (queue.get(i).getId() == itemId && queue.get(i + 1).getFeed() != null) {
-                    return queue.get(i + 1).getFeed().getTitle();
+                    // 1.0.16: a recording coming next shows its status too.
+                    FeedItem next = queue.get(i + 1);
+                    String name = appContext == null ? next.getFeed().getTitle()
+                            : RecordingGaps.withStatus(appContext, next.getFeed().getTitle(),
+                                    next.getMedia() != null ? next.getMedia().getLocalFileUrl() : null);
+                    return name != null ? name : "";
                 }
             }
             return "";

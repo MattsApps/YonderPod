@@ -137,6 +137,7 @@ public class RadioStationFragment extends Fragment {
         Context app = requireContext().getApplicationContext();
         disposables.add(Single.fromCallable(() -> {
             Loaded loaded = new Loaded();
+            RecordingGaps.warm(app);
             loaded.station = DBReader.getFeedItem(stationId);
             if (loaded.station != null) {
                 loaded.shortName = Radio.shortName(app, loaded.station);
@@ -220,6 +221,9 @@ public class RadioStationFragment extends Fragment {
                     text = getString(R.string.detail_joined, text, Converter.getDurationStringLocalized(
                             getResources(), item.getMedia().getDuration(), false));
                 }
+                // 1.0.16: the recording's status after its length ("… · 3 hours · complete").
+                text = RecordingGaps.withStatus(app, text,
+                        item.getMedia() != null ? item.getMedia().getLocalFileUrl() : null);
                 text = getString(R.string.play_symbol_label, text);
                 TextView recording = line(text, true);
                 TextViewCompat.setTextAppearance(recording, R.style.Widget_WildInk_Link);

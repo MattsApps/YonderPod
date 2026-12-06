@@ -7,8 +7,10 @@ import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import de.danoeh.antennapod.smartplay.radio.RecordingRules;
@@ -16,11 +18,12 @@ import de.danoeh.antennapod.smartplay.radio.ShowTimes;
 
 public class RecordingStore extends SQLiteOpenHelper {
     private static final String DATABASE_NAME = "recordings.db";
-    private static final int DATABASE_VERSION = 8;
+    private static final int DATABASE_VERSION = 9;
     private static final String SHOWS = "shows";
     private static final String PENDING = "pending";
     private static final String FINISHED = "finished";
     private static final String UNFINISHED = "unfinished";
+    private static final String GAPS = "gaps";
 
     private static RecordingStore instance;
 
@@ -128,8 +131,11 @@ public class RecordingStore extends SQLiteOpenHelper {
         }
     }
 
+    private final Context context;
+
     private RecordingStore(Context context) {
         super(context.getApplicationContext(), DATABASE_NAME, null, DATABASE_VERSION);
+        this.context = context.getApplicationContext();
     }
 
     public static synchronized RecordingStore getInstance(Context context) {
@@ -156,6 +162,17 @@ public class RecordingStore extends SQLiteOpenHelper {
         createFinished(db);
         db.execSQL("ALTER TABLE " + FINISHED + " ADD COLUMN covered INTEGER NOT NULL DEFAULT 0");
         createUnfinished(db);
+        createGaps(db);
+    }
+
+    /**
+     * 1.0.15: what each recording missed, by its finished file's path (the same path while it's held and once
+     * it's saved). Written as gaps happen, so a recording cut short keeps what it knew.
+     */
+    private static void createGaps(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE " + GAPS + " (file TEXT PRIMARY KEY, missed INTEGER NOT NULL DEFAULT 0, "
+                + "places INTEGER NOT NULL DEFAULT 0, cut_short INTEGER NOT NULL DEFAULT 0, "
+                + "cut_at INTEGER NOT NULL DEFAULT 0, causes TEXT, stopped_cause TEXT, at INTEGER NOT NULL)");
     }
 
     /** When each saved recording actually finished recording, by its guid. Delete times count from this. */
@@ -203,6 +220,70 @@ public class RecordingStore extends SQLiteOpenHelper {
         if (oldVersion < 8) {
             // 1.0.13: the listener tag is one per station (RadioPreferences); the old per-recording tags go.
             db.execSQL("UPDATE " + SHOWS + " SET listener_tag = NULL");
+        }
+        if (oldVersion < 9) {
+            createGaps(db);
+        }
+    }
+
+    /** A recording's gaps row (1.0.15), or null if it has none (recordings made before 1.0.15). */
+    public synchronized RecordingGaps.Record getGaps(String file) {
+        if (file == null) {
+            return null;
+        }
+        try (Cursor cursor = getReadableDatabase().query(GAPS, null, "file = ?", new String[] {file},
+                null, null, null)) {
+            if (!cursor.moveToFirst()) {
+                return null;
+            }
+            return readGaps(cursor);
+        }
+    }
+
+    private static RecordingGaps.Record readGaps(Cursor cursor) {
+        RecordingGaps.Record record = new RecordingGaps.Record();
+        record.missedMillis = cursor.getLong(cursor.getColumnIndexOrThrow("missed"));
+        record.places = cursor.getInt(cursor.getColumnIndexOrThrow("places"));
+        record.cutShort = cursor.getInt(cursor.getColumnIndexOrThrow("cut_short")) != 0;
+        record.cutAt = cursor.getLong(cursor.getColumnIndexOrThrow("cut_at"));
+        record.readCauses(cursor.getString(cursor.getColumnIndexOrThrow("causes")));
+        record.stoppedCause = RecordingGaps.Cause.parse(
+                cursor.getString(cursor.getColumnIndexOrThrow("stopped_cause")));
+        return record;
+    }
+
+    public synchronized void putGaps(String file, RecordingGaps.Record record) {
+        if (file == null) {
+            return;
+        }
+        ContentValues values = new ContentValues();
+        values.put("file", file);
+        values.put("missed", record.missedMillis);
+        values.put("places", record.places);
+        values.put("cut_short", record.cutShort ? 1 : 0);
+        values.put("cut_at", record.cutAt);
+        values.put("causes", record.writeCauses());
+        values.put("stopped_cause", record.stoppedCause != null ? record.stoppedCause.name() : null);
+        values.put("at", System.currentTimeMillis());
+        getWritableDatabase().insertWithOnConflict(GAPS, null, values, SQLiteDatabase.CONFLICT_REPLACE);
+        RecordingGaps.stored(file, record);
+    }
+
+    /** 1.0.16: every gaps row at once, by file, for the status beside each recording's name. */
+    public synchronized Map<String, RecordingGaps.Record> getAllGaps() {
+        Map<String, RecordingGaps.Record> result = new HashMap<>();
+        try (Cursor cursor = getReadableDatabase().query(GAPS, null, null, null, null, null, null)) {
+            while (cursor.moveToNext()) {
+                result.put(cursor.getString(cursor.getColumnIndexOrThrow("file")), readGaps(cursor));
+            }
+        }
+        return result;
+    }
+
+    /** Drops gaps rows for recordings long gone (every recording goes within 48 hours of ending). */
+    public synchronized void pruneGaps(long before) {
+        if (getWritableDatabase().delete(GAPS, "at < ?", new String[] {String.valueOf(before)}) > 0) {
+            RecordingGaps.reload(context);
         }
     }
 

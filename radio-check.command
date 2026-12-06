@@ -12,9 +12,17 @@ T=$(mktemp -d)
 for f in recordings.db recordings.db-wal recordings.db-shm; do
   adb exec-out run-as $P cat databases/$f > "$T/$f" 2>/dev/null
 done
-for f in androidx.work.workdb androidx.work.workdb-wal androidx.work.workdb-shm; do
-  adb exec-out run-as $P cat files/$f > "$T/$f" 2>/dev/null
-  [ -s "$T/$f" ] || adb exec-out run-as $P cat no_backup/$f > "$T/$f" 2>/dev/null
+# WorkManager's database lives in databases/ (newer WorkManager) or no_backup/ (older); a missing file's error
+# text must not be taken for the database, so the folder whose copy starts "SQLite format 3" is used (1.0.15).
+for d in databases no_backup files; do
+  adb exec-out run-as $P cat $d/androidx.work.workdb > "$T/androidx.work.workdb" 2>/dev/null
+  if [ "$(head -c 15 "$T/androidx.work.workdb")" = "SQLite format 3" ]; then
+    for f in androidx.work.workdb-wal androidx.work.workdb-shm; do
+      adb exec-out run-as $P cat $d/$f > "$T/$f" 2>/dev/null
+      [ "$(head -c 4 "$T/$f")" = "cat:" ] && rm -f "$T/$f"
+    done
+    break
+  fi
 done
 {
   echo "==== Yonder radio check, saved $(date) ===="

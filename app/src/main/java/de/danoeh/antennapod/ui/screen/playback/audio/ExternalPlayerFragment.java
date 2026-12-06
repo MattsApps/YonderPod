@@ -1,5 +1,6 @@
 package de.danoeh.antennapod.ui.screen.playback.audio;
 
+import android.content.Context;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.LayoutInflater;
@@ -13,6 +14,7 @@ import com.bumptech.glide.Glide;
 import com.bumptech.glide.request.RequestOptions;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import de.danoeh.antennapod.R;
+import de.danoeh.antennapod.smartplay.app.RecordingGaps;
 import de.danoeh.antennapod.activity.MainActivity;
 import de.danoeh.antennapod.event.PlayerStatusEvent;
 import de.danoeh.antennapod.event.playback.PlaybackPositionEvent;
@@ -132,8 +134,11 @@ public class ExternalPlayerFragment extends Fragment {
         if (disposable != null) {
             disposable.dispose();
         }
-        disposable = Maybe.fromCallable(
-                        () -> DBReader.getFeedMedia(PlaybackPreferences.getCurrentlyPlayingFeedMediaId()))
+        final Context appContext = getContext() != null ? getContext().getApplicationContext() : null;
+        disposable = Maybe.fromCallable(() -> {
+            RecordingGaps.warm(appContext);
+            return DBReader.getFeedMedia(PlaybackPreferences.getCurrentlyPlayingFeedMediaId());
+        })
                 .subscribeOn(Schedulers.computation())
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(this::updateUi,
@@ -152,7 +157,9 @@ public class ExternalPlayerFragment extends Fragment {
         currentMedia = media;
         ((MainActivity) getActivity()).setPlayerVisible(true);
         txtvTitle.setText(media.getEpisodeTitle());
-        feedName.setText(isLiveRadio(media) ? getString(R.string.radio_live) : media.getFeedTitle());
+        // 1.0.16: a saved radio recording's status beside its show's name ("show · complete").
+        feedName.setText(isLiveRadio(media) ? getString(R.string.radio_live)
+                : RecordingGaps.withStatus(requireContext(), media.getFeedTitle(), media.getLocalFileUrl()));
         progressBar.setVisibility(isLiveRadio(media) ? View.INVISIBLE : View.VISIBLE);
         onPositionObserverUpdate(new PlaybackPositionEvent(media.getPosition(), media.getDuration()));
         boolean isPlaying = Media3PlaybackService.isRunning

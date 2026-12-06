@@ -28,11 +28,14 @@ import de.danoeh.antennapod.smartplay.app.BookPanel;
 import de.danoeh.antennapod.smartplay.app.LocalFolders;
 import de.danoeh.antennapod.smartplay.app.PlayInDialog;
 import de.danoeh.antennapod.smartplay.app.Radio;
+import de.danoeh.antennapod.smartplay.app.RadioSearchFragment;
 import de.danoeh.antennapod.smartplay.app.RadioSurface;
 import de.danoeh.antennapod.smartplay.app.RecordShowDialog;
+import de.danoeh.antennapod.smartplay.app.RecordingGaps;
 import de.danoeh.antennapod.smartplay.app.RecordingStore;
 import de.danoeh.antennapod.smartplay.app.Recordings;
 import de.danoeh.antennapod.smartplay.app.ShowActions;
+import de.danoeh.antennapod.smartplay.app.TendRows;
 import de.danoeh.antennapod.smartplay.app.CategoryChips;
 import de.danoeh.antennapod.smartplay.app.CategoryPrompt;
 import de.danoeh.antennapod.ui.screen.feed.preferences.TagSettingsDialog;
@@ -116,6 +119,10 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
     private volatile String recordingInfo = "";
     private volatile boolean recordingStopped = false;
     private volatile String[] recordingCutShort = null;
+    /** 1.0.15: the live show line, the station's name for "other streams", and the show's id. */
+    private volatile String recordingLiveLine = null;
+    private volatile String recordingStationName = null;
+    private volatile long recordingShowId = -1;
     private long feedID;
     private Feed feed;
     private Disposable disposable;
@@ -669,6 +676,10 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
             recordingInfo = Recordings.isRecordingsFeed(shownFeed) ? Recordings.pageInfo(appContext, show) : "";
             recordingStopped = show != null && show.stopped;
             recordingCutShort = Recordings.cutShortRow(appContext, show);
+            recordingLiveLine = Recordings.liveLine(appContext, show);
+            FeedItem station = show != null ? DBReader.getFeedItem(show.stationItemId) : null;
+            recordingStationName = station != null ? station.getTitle() : null;
+            recordingShowId = show != null ? show.id : -1;
             return waiting.isEmpty() ? -1L : waiting.get(0).id;
         })
                 .subscribeOn(Schedulers.io())
@@ -676,6 +687,17 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
                 .subscribe(pendingId -> {
                     if (viewBinding != null) {
                         updateToolbar();
+                        String liveLine = recordingLiveLine;
+                        viewBinding.header.recordingLiveLine.setText(liveLine);
+                        viewBinding.header.recordingLiveLine.setVisibility(liveLine != null ? View.VISIBLE
+                                : View.GONE);
+                        String stationName = recordingStationName;
+                        long showId = recordingShowId;
+                        boolean other = liveLine != null && stationName != null && showId >= 0;
+                        viewBinding.header.recordingOtherStreams.setVisibility(other ? View.VISIBLE : View.GONE);
+                        viewBinding.header.recordingOtherStreams.setOnClickListener(other
+                                ? v -> TendRows.open(this, RadioSearchFragment.toMoveShow(stationName, showId))
+                                : null);
                         viewBinding.header.recordingInfo.setText(recordingInfo);
                         viewBinding.header.recordingInfo.setVisibility(recordingInfo.isEmpty() ? View.GONE
                                 : View.VISIBLE);
@@ -800,8 +822,10 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
         if (disposable != null) {
             disposable.dispose();
         }
+        final Context appContext = getContext() != null ? getContext().getApplicationContext() : null;
         disposable = Observable.fromCallable(
                 () -> {
+                    RecordingGaps.warm(appContext); // 1.0.16: recordings' statuses, read once, off the main thread
                     feed = DBReader.getFeed(feedID, true, 0, page * EPISODES_PER_PAGE);
                     int count = DBReader.getFeedEpisodeCount(feed.getId(), feed.getItemFilter());
                     return new Pair<>(feed, count);

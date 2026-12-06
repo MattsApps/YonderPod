@@ -715,7 +715,7 @@
     <string name="download_clear_history">clear download history</string>
     <string name="download_clear_history_summary">Start over: episodes downloaded before can be downloaded again</string>
     <string name="download_clear_history_done">Download history cleared</string>
-    <string name="download_summary_latest">Download latest %1$s</string>
+    <string name="download_summary_latest">download latest %1$s</string>
     <string name="download_summary_in_order">Download %1$s at a time in order, oldest unheard first</string>
     <string name="download_summary_backwards">Download %1$s at a time, newest first then older ones</string>
     <string name="download_summary_stream_latest">Stream latest %1$s</string>
@@ -754,12 +754,12 @@
     <string name="schedule_mode_default">use the default schedule</string>
     <string name="schedule_mode_own">its own schedule</string>
     <string name="schedule_mode_manual">manual only</string>
-    <string name="schedule_every_day">Every day</string>
+    <string name="schedule_every_day">every day</string>
     <plurals name="schedule_every_n_days">
-        <item quantity="one">Every %d day</item>
-        <item quantity="other">Every %d days</item>
+        <item quantity="one">every %d day</item>
+        <item quantity="other">every %d days</item>
     </plurals>
-    <string name="schedule_no_days">No days chosen</string>
+    <string name="schedule_no_days">no days chosen</string>
     <string name="schedule_summary">%1$s at %2$s</string>
     <string name="schedule_condition_wifi">Wi-Fi</string>
     <string name="schedule_condition_mobile">Wi-Fi or mobile data</string>
@@ -1384,7 +1384,7 @@
     <string name="radio_rewind_none">Live only: this stream can\'t be rewound.</string>
     <string name="radio_rewind_not_live">This link isn\'t a live stream.</string>
     <string name="radio_rewind_unknown">Couldn\'t tell how far back this stream can be rewound.</string>
-    <string name="radio_live">LIVE</string>
+    <string name="radio_live">live</string>
     <string name="live_pause_paused">PAUSED</string>
     <string name="live_pause_minutes_behind">%1$d MIN BEHIND</string>
     <string name="live_pause_go_live">live</string>
@@ -1548,7 +1548,7 @@
     <string name="world_left">%1$s left</string>
     <string name="world_then_chapter">then chapter %1$d · %2$s</string>
     <string name="world_then_track">then track %1$d · %2$s</string>
-    <string name="world_ready_to_play">Ready to play</string>
+    <string name="world_ready_to_play">ready to play</string>
     <string name="world_today">today</string>
     <string name="world_yesterday">yesterday</string>
     <string name="world_hours_minutes">%1$d h %2$d min</string>
@@ -2287,4 +2287,55 @@
         <item>NZ$12</item>
         <item>NZ$24</item>
     </string-array>
+
+    <!-- 1.0.15: gaps and labels (drafts: Matt polishes these after seeing them on the phone) -->
+    <!-- 1.0.16: a saved recording's status beside its name, and on its own page -->
+    <string name="recording_status_complete">complete</string>
+    <string name="recording_status_cut_short">cut short</string>
+    <plurals name="recording_status_missed">
+        <item quantity="one">%d min missed</item>
+        <item quantity="other">%d mins missed</item>
+    </plurals>
+    <string name="missed_in_places">%1$s, %2$s</string>
+    <string name="missed_and_cut_short">%1$s, and cut short</string>
+    <plurals name="missed_places">
+        <item quantity="one">in %d place</item>
+        <item quantity="other">in %d places</item>
+    </plurals>
+    <string name="missed_cause_battery">Probably the battery settings: Your phone put itself to sleep to save battery.</string>
+    <string name="missed_cause_paused">Your phone probably paused yonder in the background.</string>
+    <string name="missed_cause_connection">Your phone probably lost its internet connection.</string>
+    <string name="missed_cause_android">Android probably stopped yonder.</string>
+    <string name="missed_cause_unknown">I\'m afraid I\'m not sure.</string>
+    <string name="radio_checking_feed_quality">checking feed quality</string>
+    <string name="radio_best_for_recording">best for recording</string>
+    <string name="radio_live_recording_battery">live recording: keep yonder\'s battery unrestricted</string>
+    <string name="live_show_battery_line">This show records live, so your phone stays awake for the whole %1$s and uses more battery.</string>
+    <plurals name="live_show_hours">
+        <item quantity="one">%d hour</item>
+        <item quantity="other">%d hours</item>
+    </plurals>
+    <plurals name="live_show_minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+    <string name="live_show_hours_minutes">%1$s %2$s</string>
+    <string name="live_show_other_streams">other streams may be available</string>
+    <string name="show_moved_to_station">%1$s now records from %2$s</string>
+
+    <!-- 1.0.16: battery help (drafts: Matt polishes these after seeing them on the phone) -->
+    <string name="battery_first_live_message">Live recordings need yonder to keep running with the screen off. Some phones stop apps to save battery, which leaves gaps. Set yonder\'s battery to Unrestricted and it\'ll record the whole show.</string>
+    <string name="battery_open_settings">open battery settings</string>
+    <string name="battery_not_now">not now</string>
+    <string name="battery_help_title">battery settings for recordings</string>
+    <string name="battery_help_intro">Live recordings need yonder to keep running with the screen off. Some phones stop apps to save battery, which leaves gaps. Set yonder\'s battery to Unrestricted (some phones say \"Don\'t optimise\" or \"No restrictions\"). Every phone maker names its menus differently, so these steps are rough.</string>
+    <string name="battery_help_already">yonder\'s battery is already unrestricted on this phone, so it can keep recording with the screen off. Some phones have extra savers too, so these rough steps are worth a look if recordings still have gaps.</string>
+    <string name="battery_help_your_phone">%1$s (your phone)</string>
+    <string name="battery_help_samsung">Samsung: Settings › Apps › yonder › Battery › Unrestricted. Then check Settings › Battery › Background usage limits, and take yonder out of Sleeping apps and Deep sleeping apps.</string>
+    <string name="battery_help_oppo">Oppo, OnePlus and Realme: Settings › Apps › App management › yonder › Battery usage. Turn on Allow background activity (and Allow auto launch if it\'s there), or choose Unrestricted.</string>
+    <string name="battery_help_xiaomi">Xiaomi, Redmi and POCO: Settings › Apps › Manage apps › yonder › Battery saver › No restrictions. Turn on Autostart there too.</string>
+    <string name="battery_help_pixel">Pixel: Settings › Apps › yonder › App battery usage › Unrestricted.</string>
+    <string name="battery_help_others">Other phones: Settings › Apps › yonder › Battery, then choose Unrestricted, Don\'t optimise or No restrictions. If there\'s a list of sleeping or restricted apps, take yonder out of it.</string>
+    <string name="help_topic_battery">Battery settings for recordings</string>
+    <string name="help_about_battery">Keep live recordings whole: where to set yonder\'s battery to Unrestricted on your phone.</string>
 </resources>

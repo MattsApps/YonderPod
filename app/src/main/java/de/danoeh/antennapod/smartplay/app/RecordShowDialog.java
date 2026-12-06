@@ -400,6 +400,14 @@ public final class RecordShowDialog {
     }
 
     private static void afterSave(Context context, RecordingStore.Show show) {
+        // 1.0.16: the first live recording explains the battery once (only if it's restricted); the alarm
+        // question, if needed, comes after it closes.
+        if (!BatteryHelp.maybeExplainFirstLive(context, show, () -> askExactAlarm(context, show))) {
+            askExactAlarm(context, show);
+        }
+    }
+
+    private static void askExactAlarm(Context context, RecordingStore.Show show) {
         if (Recordings.usesLive(show) && !Recordings.canScheduleExact(context) && Build.VERSION.SDK_INT >= 31) {
             new MaterialAlertDialogBuilder(context)
                     .setTitle(R.string.record_alarm_title)

@@ -150,7 +150,23 @@ final class RecordingRecovery {
         }
         if (cutShort) {
             Recordings.note(context, show.id, airing.getStart(), cutShortText(context, stoppedAt, unfinished.pid));
+            RecordingGaps.markCutShort(context, saved.file, stoppedAt,
+                    stoppedAt < bootTime() ? RecordingGaps.Cause.UNKNOWN
+                            : stoppedCause(context, unfinished.pid, stoppedAt - 60_000L, Long.MAX_VALUE));
         }
+    }
+
+    /**
+     * 1.0.15: why Yonder wasn't running, as a gap cause. Only Android's own record (Android 11 and newer) of
+     * ending Yonder's process to free memory or resources counts as "Android stopped it"; the phone turning
+     * off, the listener closing Yonder, a crash or no record at all is "not sure".
+     */
+    static RecordingGaps.Cause stoppedCause(Context context, int pid, long from, long to) {
+        if (bootTime() > from) {
+            return RecordingGaps.Cause.UNKNOWN; // the phone was off
+        }
+        return exitCause(context, pid, from, to) == Cause.ANDROID
+                ? RecordingGaps.Cause.ANDROID : RecordingGaps.Cause.UNKNOWN;
     }
 
     /** "Cut short — recording stopped at 9:42 because …", as plainly as the cause can be known. */

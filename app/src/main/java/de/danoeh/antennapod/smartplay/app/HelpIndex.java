@@ -47,6 +47,8 @@ public final class HelpIndex {
     public static final int OPEN_TOPIC = 13;
     /** Tune › controls › Speed and silences (coding thread 18). */
     public static final int OPEN_SPEED = 14;
+    /** Battery help for live recordings (1.0.16). */
+    public static final int OPEN_BATTERY = 15;
 
     private static final Set<String> HIDDEN_ADVANCED = new HashSet<>(Arrays.asList("searchPreference",
             "prefDocumentation", "prefViewForum", "prefContribute", "prefSendBugReport"));
@@ -522,6 +524,7 @@ public final class HelpIndex {
         Group trouble = group(R.string.help_group_trouble);
         topic(trouble, R.string.help_topic_updates_missed, R.string.help_about_updates_missed, OPEN_SCHEDULE, 0);
         topic(trouble, R.string.help_topic_recording_missed, R.string.help_about_recording_missed, OPEN_TOPIC, 0);
+        topic(trouble, R.string.help_topic_battery, R.string.help_about_battery, OPEN_BATTERY, 0);
         topic(trouble, R.string.help_topic_wont_play, R.string.help_about_wont_play, OPEN_TOPIC, 0);
         topic(trouble, R.string.help_topic_storage, R.string.help_about_storage, OPEN_TUNE, R.string.tune_storage);
     }

@@ -11,6 +11,7 @@ import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.model.playback.Playable;
 import de.danoeh.antennapod.playback.service.PlaybackStatus;
+import de.danoeh.antennapod.smartplay.app.RecordingGaps;
 import de.danoeh.antennapod.ui.common.Converter;
 import de.danoeh.antennapod.ui.common.DateFormatter;
 import de.danoeh.antennapod.ui.episodeslist.EpisodeItemViewHolder;
@@ -27,7 +28,9 @@ final class PlaylistRow {
         View row = holder.itemView;
         Context context = row.getContext();
         TextView show = row.findViewById(R.id.txtvShow);
-        show.setText(item.getFeed().getDisplayTitle());
+        // 1.0.16: a saved radio recording's status beside its show's name ("6 Music Breakfast · complete").
+        show.setText(RecordingGaps.withStatus(context, item.getFeed().getDisplayTitle(),
+                item.getMedia() != null ? item.getMedia().getLocalFileUrl() : null));
         show.setVisibility(View.VISIBLE);
         TextView title = row.findViewById(R.id.txtvTitle);
         title.setTypeface(ResourcesCompat.getFont(context, R.font.bricolage_extrabold));

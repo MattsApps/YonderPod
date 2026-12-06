@@ -660,7 +660,7 @@
         <item name="android:fontFamily">@font/bricolage_semibold</item>
         <item name="android:textSize">13sp</item>
         <item name="android:letterSpacing">0.08</item>
-        <item name="android:textAllCaps">true</item>
+        <item name="android:textAllCaps">false</item>
         <item name="android:textColor">?android:attr/textColorSecondary</item>
     </style>
 

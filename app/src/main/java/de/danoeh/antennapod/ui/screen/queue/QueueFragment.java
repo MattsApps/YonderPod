@@ -46,6 +46,7 @@ import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.actionbutton.PauseActionButton;
 import de.danoeh.antennapod.playback.service.PlaybackStatus;
 import de.danoeh.antennapod.smartplay.app.SmartPlayHours;
+import de.danoeh.antennapod.smartplay.app.RecordingGaps;
 import de.danoeh.antennapod.smartplay.app.SmartPlayQueueManager;
 import de.danoeh.antennapod.smartplay.app.SmartPlayStore;
 import de.danoeh.antennapod.smartplay.app.SmartPlaysFragment;
@@ -628,7 +629,11 @@ public class QueueFragment extends Fragment implements MaterialToolbar.OnMenuIte
         if (queue == null) {
             emptyView.hide();
         }
-        disposable = Observable.fromCallable(DBReader::getQueue)
+        final Context appContext = getContext() != null ? getContext().getApplicationContext() : null;
+        disposable = Observable.fromCallable(() -> {
+                    RecordingGaps.warm(appContext); // 1.0.16: recordings' statuses, read once, off the main thread
+                    return DBReader.getQueue();
+                })
                 .subscribeOn(Schedulers.computation())
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(items -> {

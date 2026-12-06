@@ -60,6 +60,8 @@ public class RecordingService extends Service {
         volatile boolean extra;
         /** The wake lock and Wi-Fi lock held while this recording runs (1.0.14). */
         volatile RecordingLocks locks;
+        /** What this recording has missed so far (1.0.15). */
+        volatile RecordingGaps.Watch watch;
 
         Control(long start, long end, long stopAt) {
             this.start = start;
@@ -93,6 +95,10 @@ public class RecordingService extends Service {
         control.stopAt = newEnd <= now ? now : newEnd + RecordingRules.LIVE_PADDING_MILLIS;
         if (newEnd <= now) {
             control.stoppedByListener = true;
+        }
+        RecordingGaps.Watch watch = control.watch;
+        if (watch != null && !control.extra) {
+            watch.setShowEnd(newEnd);
         }
         RecordingLocks locks = control.locks;
         if (locks != null && control.stopAt > now) {
@@ -290,6 +296,24 @@ public class RecordingService extends Service {
             locks = RecordingLocks.acquire(context, RecordingLocks.LIVE, part,
                     control.stopAt - System.currentTimeMillis());
             control.locks = locks;
+            // 1.0.15: what the recording misses, counted inside the show only (not the padding).
+            RecordingGaps.Watch watch = RecordingGaps.begin(context, part, extra ? extraStart : airing.getStart(),
+                    extra ? extraEnd : control.end);
+            control.watch = watch;
+            if (late != null) {
+                // Yonder wasn't running when the show began.
+                watch.missingBetween(airing.getStart(), began,
+                        RecordingRecovery.stoppedCause(context, -1, airing.getStart(), began));
+            } else if (extra) {
+                // The rest of a show cut short: the time Yonder wasn't running before it picked up again.
+                RecordingGaps.Record main = RecordingGaps.forFile(context,
+                        Recorder.finalFile(folder, Recordings.fileName(show, airing)).getAbsolutePath());
+                if (main != null && main.cutShort && main.cutAt > 0
+                        && extraStart > main.cutAt + RecordingRecovery.SHORT_BY_MILLIS) {
+                    watch.missingBetween(main.cutAt, extraStart,
+                            main.stoppedCause != null ? main.stoppedCause : RecordingGaps.Cause.UNKNOWN);
+                }
+            }
             RecordingHttp.begin(Recordings.userAgent(context, show));
             try {
                 saved = Recorder.recordLive(url, mimeType, part, () -> destroyed || control.discard
@@ -320,6 +344,8 @@ public class RecordingService extends Service {
                 Recordings.saved(context, current, saved, recorded, finished, finished);
             }
             if (!control.stoppedByListener && finished < control.stopAt - RecordingRecovery.SHORT_BY_MILLIS) {
+                RecordingGaps.markCutShort(context, saved.file, finished,
+                        cutShort ? RecordingGaps.Cause.ANDROID : RecordingGaps.Cause.UNKNOWN);
                 String time = ScheduleText.time(context, finished);
                 Recordings.note(context, show.id, airing.getStart(), getString(cutShort
                         ? R.string.recording_cut_short_android : R.string.recording_cut_short_unknown, time));
@@ -343,8 +369,10 @@ public class RecordingService extends Service {
                 Recorder.note(part, "Summary: method live, from " + stats.recordedFrom.replaceAll("\\?.*", "")
                         + ", segments " + stats.segments + ", missed " + stats.missed + ", retried "
                         + stats.retried + ", failed " + stats.failed + ", wake lock "
-                        + RecordingLocks.duration(locks.heldMillis()));
+                        + RecordingLocks.duration(locks.heldMillis())
+                        + (control.watch != null ? ", gaps: " + RecordingGaps.debug(control.watch.record()) : ""));
             }
+            RecordingGaps.end();
             CONTROLS.remove(show.id, control);
             if (part != null) {
                 RecordingRecovery.end(context, part);

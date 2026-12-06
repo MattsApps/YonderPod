@@ -70,6 +70,7 @@ public class PodcastsSurface extends WorldSurface {
         }
         loading = Single.fromCallable(() -> {
             State state = new State();
+            RecordingGaps.warm(app);
             Set<Long> books = WorldOf.filesBooks(app);
             FeedMedia current = DBReader.getFeedMedia(PlaybackPreferences.getCurrentlyPlayingFeedMediaId());
             SmartPlayQueueManager manager = SmartPlayQueueManager.getInstance();
@@ -152,7 +153,8 @@ public class PodcastsSurface extends WorldSurface {
             progressRow.setVisibility(View.INVISIBLE);
         } else {
             show.setVisibility(View.VISIBLE);
-            show.setText(shown.getFeedTitle());
+            // 1.0.16: a recording played from the podcast smart play shows its status beside its name.
+            show.setText(RecordingGaps.withStatus(requireContext(), shown.getFeedTitle(), shown.getLocalFileUrl()));
             String episode = shown.getEpisodeTitle();
             title.setText(episode);
             title.setTextSize(TypedValue.COMPLEX_UNIT_SP, episode != null && episode.length() > 40 ? 34 : 44);
@@ -179,7 +181,9 @@ public class PodcastsSurface extends WorldSurface {
             ((MainActivity) getActivity()).openPlaylist();
         });
         if (state.next != null && state.next.getFeed() != null) {
-            next.setText(getString(R.string.world_then, state.next.getFeed().getDisplayTitle()));
+            next.setText(getString(R.string.world_then, RecordingGaps.withStatus(requireContext(),
+                    state.next.getFeed().getDisplayTitle(),
+                    state.next.getMedia() != null ? state.next.getMedia().getLocalFileUrl() : null)));
             next.setVisibility(View.VISIBLE);
         } else if (shown == null) {
             next.setText(R.string.moving_link);

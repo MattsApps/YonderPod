@@ -6,6 +6,7 @@ import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.ColorFilter;
 import android.graphics.drawable.Drawable;
@@ -30,6 +31,7 @@ import com.bumptech.glide.load.resource.bitmap.FitCenter;
 import com.bumptech.glide.load.resource.bitmap.RoundedCorners;
 import com.bumptech.glide.request.RequestOptions;
 import de.danoeh.antennapod.R;
+import de.danoeh.antennapod.smartplay.app.RecordingGaps;
 import de.danoeh.antennapod.event.MessageEvent;
 import de.danoeh.antennapod.event.PlayerStatusEvent;
 import de.danoeh.antennapod.model.feed.Feed;
@@ -109,7 +111,9 @@ public class CoverFragment extends Fragment {
         if (disposable != null) {
             disposable.dispose();
         }
+        final Context appContext = getContext() != null ? getContext().getApplicationContext() : null;
         disposable = Maybe.<Playable>create(emitter -> {
+            RecordingGaps.warm(appContext);
             Playable media = DBReader.getFeedMedia(PlaybackPreferences.getCurrentlyPlayingFeedMediaId());
             if (media != null) {
                 if (includingChapters) {
@@ -132,11 +136,14 @@ public class CoverFragment extends Fragment {
 
     private void displayMediaInfo(@NonNull Playable media) {
         String pubDateStr = DateFormatter.formatAbbrev(getActivity(), media.getPubDate());
+        // 1.0.16: a saved radio recording's status after the date ("show ・ 6 Dec ・ complete").
+        String status = RecordingGaps.status(requireContext(), media.getLocalFileUrl());
         viewBinding.txtvPodcastTitle.setText(StringUtils.stripToEmpty(media.getFeedTitle())
                 + "\u00A0"
                 + "・"
                 + "\u00A0"
-                + StringUtils.replace(StringUtils.stripToEmpty(pubDateStr), " ", "\u00A0"));
+                + StringUtils.replace(StringUtils.stripToEmpty(pubDateStr), " ", "\u00A0")
+                + (status != null ? "\u00A0" + "・" + "\u00A0" + StringUtils.replace(status, " ", "\u00A0") : ""));
         if (media instanceof FeedMedia) {
             viewBinding.txtvPodcastTitle.setOnClickListener(v -> openFeed(((FeedMedia) media).getItem().getFeed()));
         } else {

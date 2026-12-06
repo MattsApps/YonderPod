@@ -214,6 +214,10 @@ public final class Recorder {
                     playlist = HlsSegments.parse(text(mediaUrl), System.currentTimeMillis());
                 } catch (IOException e) {
                     note(part, "Live: playlist fetch failed, retrying: " + e.getMessage());
+                    RecordingGaps.Watch watch = RecordingGaps.current();
+                    if (watch != null) {
+                        watch.error(e);
+                    }
                     sleep(5000, stop);
                     continue;
                 }
@@ -242,13 +246,25 @@ public final class Recorder {
                             stats.missed += (int) gone;
                             note(part, "Live: " + gone
                                     + " segments had left the playlist before segment " + segment.getSequence());
+                            RecordingGaps.Watch watch = RecordingGaps.current();
+                            if (watch != null) {
+                                // Their own lengths are gone with them: the segments around them stand in.
+                                watch.missingBetween(segment.getStart() - gone * segment.getDurationMillis(),
+                                        segment.getStart());
+                            }
                         }
                         lastSequence = Math.max(lastSequence, segment.getSequence());
                         byte[] audio = fetchSegment(StreamLinks.resolve(mediaUrl, segment.getUri()), part,
                                 segment.getSequence(), stats);
+                        RecordingGaps.Watch watch = RecordingGaps.current();
                         if (audio != null) {
                             out.write(audio);
                             stats.segments++;
+                            if (watch != null) {
+                                watch.received();
+                            }
+                        } else if (watch != null) {
+                            watch.missingBetween(segment.getStart(), segment.getEnd());
                         }
                     }
                 }
@@ -282,6 +298,10 @@ public final class Recorder {
                 }
                 return audio;
             } catch (IOException e) {
+                RecordingGaps.Watch watch = RecordingGaps.current();
+                if (watch != null) {
+                    watch.error(e);
+                }
                 if (attempt >= SEGMENT_RETRIES) {
                     stats.failed++;
                     note(part, "Live: segment " + sequence + " failed after " + (attempt + 1) + " tries: "
@@ -297,6 +317,10 @@ public final class Recorder {
 
     private static Saved recordProgressive(String url, File part, StopSignal stop) throws IOException {
         long written = 0;
+        RecordingGaps.Watch watch = RecordingGaps.current();
+        // 1.0.15: from the last audio before a drop (or stall) to the first audio after it is missed time.
+        long lastAudio = 0;
+        boolean dropped = false;
         try (OutputStream out = encryptedOutput(part)) {
             while (!stop.shouldStop()) {
                 Request request = new Request.Builder().url(url).build();
@@ -310,14 +334,38 @@ public final class Recorder {
                     byte[] buffer = new byte[16 * 1024];
                     int read;
                     while (!stop.shouldStop() && (read = in.read(buffer)) != -1) {
+                        long now = System.currentTimeMillis();
+                        if (dropped && watch != null) {
+                            watch.missingBetween(lastAudio, now);
+                        }
+                        if (dropped || lastAudio == 0) {
+                            if (watch != null) {
+                                watch.received();
+                            }
+                        }
+                        dropped = false;
+                        lastAudio = now;
                         out.write(buffer, 0, read);
                         written += read;
                     }
+                    if (!stop.shouldStop() && lastAudio > 0) {
+                        dropped = true; // the station ended the stream; reconnecting
+                    }
                 } catch (IOException e) {
                     Log.d(TAG, "Stream dropped, reconnecting: " + e.getMessage());
+                    if (lastAudio > 0) {
+                        dropped = true;
+                    }
+                    if (watch != null) {
+                        watch.error(e);
+                    }
                     sleep(3000, stop);
                 }
             }
+        }
+        if (dropped && watch != null) {
+            // Still not back when the recording ended.
+            watch.missingBetween(lastAudio, System.currentTimeMillis());
         }
         if (written == 0) {
             FileUtils.deleteQuietly(part);
@@ -604,7 +652,7 @@ public final class Recorder {
      * must never be read whole). Gives up after 15 seconds and reads at most 512 KB.
      */
     @Nullable
-    private static String playlistText(String url) throws IOException {
+    static String playlistText(String url) throws IOException {
         Request request = new Request.Builder().url(url).build();
         try (Response response = RecordingHttp.client().newBuilder().callTimeout(15, TimeUnit.SECONDS).build()
                 .newCall(request).execute()) {
@@ -713,8 +761,17 @@ public final class Recorder {
     /** Sleeps in one-second steps, so a stopped or deleted recording ends within a second. */
     private static void sleep(long millis, StopSignal stop) {
         long until = System.currentTimeMillis() + millis;
+        RecordingGaps.Watch watch = RecordingGaps.current();
         while (!stop.shouldStop() && System.currentTimeMillis() < until) {
-            sleep(Math.min(1000, until - System.currentTimeMillis()));
+            long asked = Math.min(1000, until - System.currentTimeMillis());
+            long elapsed = android.os.SystemClock.elapsedRealtime();
+            long uptime = android.os.SystemClock.uptimeMillis();
+            sleep(asked);
+            if (watch != null) {
+                // 1.0.15: a phone that slept with the wake lock held, or a Yonder paused while it was awake.
+                watch.slept(asked, android.os.SystemClock.elapsedRealtime() - elapsed,
+                        android.os.SystemClock.uptimeMillis() - uptime);
+            }
         }
     }
 

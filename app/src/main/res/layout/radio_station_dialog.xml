@@ -86,6 +86,15 @@
             android:textAppearance="@style/TextAppearance.WildInk.Detail" />
 
         <TextView
+            android:id="@+id/station_rewind_label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textAppearance="@style/TextAppearance.WildInk.Detail"
+            android:textColor="?android:attr/textColorPrimary"
+            android:visibility="gone" />
+
+        <TextView
             android:id="@+id/station_rewind"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

@@ -1,5 +1,6 @@
 package de.danoeh.antennapod.smartplay.app;
 
+import android.content.Context;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
@@ -103,8 +104,11 @@ public class CarModeActivity extends AppCompatActivity {
         if (disposable != null) {
             disposable.dispose();
         }
-        disposable = Maybe.fromCallable(() ->
-                        DBReader.getFeedMedia(PlaybackPreferences.getCurrentlyPlayingFeedMediaId()))
+        Context app = getApplicationContext();
+        disposable = Maybe.fromCallable(() -> {
+            RecordingGaps.warm(app);
+            return DBReader.getFeedMedia(PlaybackPreferences.getCurrentlyPlayingFeedMediaId());
+        })
                 .subscribeOn(Schedulers.io())
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(this::showMedia, error -> Log.e(TAG, Log.getStackTraceString(error)), () -> {
@@ -121,7 +125,8 @@ public class CarModeActivity extends AppCompatActivity {
         media = loaded;
         title.setText(loaded.getEpisodeTitle());
         boolean live = loaded.isLiveRadio();
-        show.setText(live ? getString(R.string.radio_title) : loaded.getFeedTitle());
+        show.setText(live ? getString(R.string.radio_title)
+                : RecordingGaps.withStatus(this, loaded.getFeedTitle(), loaded.getLocalFileUrl()));
         progress.setVisibility(live ? View.INVISIBLE : View.VISIBLE);
         for (int id : new int[] {R.id.car_back, R.id.car_forward}) {
             View button = findViewById(id);

@@ -255,8 +255,10 @@ public class PodcastsTendFragment extends Fragment {
         if (updating) {
             updated.setText(progressText);
         } else if (state.lastUpdate > 0) {
+            // Android's own wording ("Yesterday") comes capitalised; Yonder's words are lowercase (1.0.15).
             updated.setText(getString(R.string.tend_updated, DateUtils.getRelativeTimeSpanString(
-                    state.lastUpdate, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)));
+                    state.lastUpdate, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
+                    .toString().toLowerCase(Locale.getDefault())));
         } else {
             updated.setText(R.string.tend_never_updated);
         }

@@ -190,6 +190,9 @@ public class HelpFragment extends Fragment {
             case HelpIndex.OPEN_FIND_STATION:
                 openSheet(new RadioSearchFragment(), null);
                 break;
+            case HelpIndex.OPEN_BATTERY:
+                BatteryHelp.show(requireContext());
+                break;
             case HelpIndex.OPEN_WELCOME:
                 WelcomeActivity.show(requireActivity());
                 break;

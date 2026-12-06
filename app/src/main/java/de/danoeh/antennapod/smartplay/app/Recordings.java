@@ -652,6 +652,72 @@ public final class Recordings {
         }
     }
 
+    /**
+     * 1.0.15: the plain line at the top of a live show's page, or null for a show that downloads in one go.
+     * Live means the show's method is live (a show waiting for its rewind recheck at the next airing is live
+     * until it passes); a quick show whose next airing is live only after a failed download doesn't count.
+     */
+    @Nullable
+    public static String liveLine(Context context, @Nullable RecordingStore.Show show) {
+        if (show == null || show.method() != RecordingRules.Method.LIVE) {
+            return null;
+        }
+        long minutes = show.spec().durationMillis() / 60_000L;
+        int hours = (int) (minutes / 60);
+        int rest = (int) (minutes % 60);
+        android.content.res.Resources res = context.getResources();
+        String length;
+        if (hours > 0 && rest > 0) {
+            length = context.getString(R.string.live_show_hours_minutes,
+                    res.getQuantityString(R.plurals.live_show_hours, hours, hours),
+                    res.getQuantityString(R.plurals.live_show_minutes, rest, rest));
+        } else if (hours > 0) {
+            length = res.getQuantityString(R.plurals.live_show_hours, hours, hours);
+        } else {
+            length = res.getQuantityString(R.plurals.live_show_minutes, rest, rest);
+        }
+        return context.getString(R.string.live_show_battery_line, length);
+    }
+
+    /**
+     * 1.0.15: moves a show to another station. The show itself stays (name, days, times, length, padding,
+     * "play in…", its feed and so its place in every smart play's rules and priority feeds, its saved
+     * recordings); only its station, and so its address, change. It gets a fresh rewind check. A recording
+     * running now carries on from the old station and the move applies from the next airing (the recording
+     * schedules the next airing from the show as stored when it finishes). Returns false if nothing moved.
+     * Runs network checks: call it off the main thread.
+     */
+    public static boolean moveShow(Context context, long showId, FeedItem station) {
+        RecordingStore store = RecordingStore.getInstance(context);
+        RecordingStore.Show show = store.getShow(showId);
+        if (show == null || station == null || show.stationItemId == station.getId()) {
+            return false;
+        }
+        long oldStation = show.stationItemId;
+        show.stationItemId = station.getId();
+        show.preferLiveNext = false;
+        prefs(context).edit().remove(KEY_QUICK_UNSUPPORTED + show.id).apply();
+        checkMethod(context, show);
+        // Stored as it is now apart from the moved fields, so nothing changed meanwhile is undone.
+        RecordingStore.Show stored = store.getShow(showId);
+        if (stored == null) {
+            return false;
+        }
+        stored.stationItemId = show.stationItemId;
+        stored.preferLiveNext = false;
+        stored.sourceUrl = show.sourceUrl;
+        stored.rewindSeconds = show.rewindSeconds;
+        stored.method = show.method;
+        store.update(stored);
+        Recorder.noteIn(context.getNoBackupFilesDir(), "Show " + showId + " moved from station " + oldStation
+                + " to station " + station.getId() + "; method " + stored.method);
+        if (RecordingService.recordingStart(showId) <= 0) {
+            schedule(context, stored);
+        }
+        EventBus.getDefault().post(new Radio.ChangedEvent());
+        return true;
+    }
+
     public static boolean usesLive(RecordingStore.Show show) {
         return show.preferLiveNext || show.method() == RecordingRules.Method.LIVE;
     }
@@ -896,6 +962,11 @@ public final class Recordings {
         RecordingStore.getInstance(context).update(show);
         long availableAt = ShowTimes.availableAt(show.spec(), airing, TimeZone.getDefault(), false);
         if (!playNow && RecordingRules.waiting(availableAt, System.currentTimeMillis())) {
+            for (RecordingStore.Pending pending : pendingFor(context, show.id)) {
+                if (pending.file.equals(saved.file.getAbsolutePath())) {
+                    return; // 1.0.15 fix: this file is already held to be published; never hold it twice
+                }
+            }
             long id = RecordingStore.getInstance(context).addPending(show.id, saved.file.getAbsolutePath(),
                     saved.mimeType, airing.getStart(), airing.getEnd(), finished, 0, 0, covered);
             for (RecordingStore.Pending pending : RecordingStore.getInstance(context).getPending()) {
@@ -1040,6 +1111,12 @@ public final class Recordings {
         String guid = guid(show, airing.getStart(), tailStart, tailEnd);
         for (FeedItem existing : feed.getItems()) {
             if (guid.equals(existing.getItemIdentifier())) {
+                FeedMedia existingMedia = existing.getMedia();
+                if (existingMedia != null && file.getAbsolutePath().equals(existingMedia.getLocalFileUrl())) {
+                    // 1.0.15 fix: the "copy" is the recording's own file: deleting it lost the recording.
+                    Log.w(TAG, "Already have " + guid + " in this same file; keeping it");
+                    return;
+                }
                 Log.w(TAG, "Already have " + guid + "; deleting the copy");
                 FileUtils.deleteQuietly(file);
                 return;
@@ -1118,6 +1195,7 @@ public final class Recordings {
         }
         next = Math.min(next, sweepLeftovers(context, store, now));
         store.pruneFinished(now - TimeUnit.DAYS.toMillis(7));
+        store.pruneGaps(now - TimeUnit.DAYS.toMillis(7));
         scheduleSweep(context, next);
     }
 

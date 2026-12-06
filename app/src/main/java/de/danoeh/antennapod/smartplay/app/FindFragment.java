@@ -53,6 +53,7 @@ public abstract class FindFragment extends Fragment {
     private ResultAdapter adapter;
     private EditText query;
     private TextView status;
+    private View checking;
     private LinearLayout tabs;
     private int tab;
 
@@ -75,6 +76,14 @@ public abstract class FindFragment extends Fragment {
 
     protected abstract List<Result> fetch(int tab, String query) throws Exception;
 
+    /**
+     * Whether the page opens on its second tab (fetched at once) when nothing is typed. 1.0.15: the radio
+     * search says no, so opening it fetches nothing until a tab is tapped or a name is typed.
+     */
+    protected boolean openOnSecondTab() {
+        return true;
+    }
+
     protected abstract void act(Result result, Runnable onDone);
 
     protected abstract void open(Result result);
@@ -95,6 +104,7 @@ public abstract class FindFragment extends Fragment {
         query = root.findViewById(R.id.findQuery);
         query.setHint(hint());
         status = root.findViewById(R.id.findStatus);
+        checking = root.findViewById(R.id.findChecking);
         tabs = root.findViewById(R.id.findTabs);
         ListView list = root.findViewById(R.id.findList);
         adapter = new ResultAdapter();
@@ -128,7 +138,7 @@ public abstract class FindFragment extends Fragment {
             query.setText(initial);
             select(0, initial);
         } else {
-            select(labels.length > 1 ? 1 : 0, "");
+            select(labels.length > 1 && openOnSecondTab() ? 1 : 0, "");
         }
         return root;
     }
@@ -162,6 +172,7 @@ public abstract class FindFragment extends Fragment {
         }
         results.clear();
         adapter.notifyDataSetChanged();
+        checking.setVisibility(View.GONE);
         String trimmed = text.trim();
         if (newTab == 0 && trimmed.isEmpty()) {
             status.setText(R.string.find_type_above);
@@ -174,6 +185,7 @@ public abstract class FindFragment extends Fragment {
                 .subscribeOn(Schedulers.io())
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(found -> {
+                    checking.setVisibility(View.GONE);
                     results.addAll(found);
                     adapter.notifyDataSetChanged();
                     if (found.isEmpty()) {
@@ -183,10 +195,26 @@ public abstract class FindFragment extends Fragment {
                     }
                 }, error -> {
                     Log.e(TAG, Log.getStackTraceString(error));
+                    checking.setVisibility(View.GONE);
                     status.setText(R.string.find_error);
                     status.setVisibility(View.VISIBLE);
                 });
     }
+
+    /**
+     * 1.0.15: called from fetch (on its background thread) while it checks the results: the hourglass and
+     * "checking feed quality" show until the list appears.
+     */
+    protected void showChecking() {
+        MAIN.post(() -> {
+            if (checking != null && isAdded() && results.isEmpty()) {
+                status.setVisibility(View.GONE);
+                checking.setVisibility(View.VISIBLE);
+            }
+        });
+    }
+
+    private static final android.os.Handler MAIN = new android.os.Handler(android.os.Looper.getMainLooper());
 
     private void onChoice(Result result) {
         query.setText(result.title);

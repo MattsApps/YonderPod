@@ -99,6 +99,34 @@
             android:textAppearance="@style/TextAppearance.WildInk.Detail"
             android:visibility="gone" />
 
+        <!-- 1.0.15: while search results are checked for rewind, a slightly bigger turning hourglass. -->
+        <LinearLayout
+            android:id="@+id/findChecking"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <ProgressBar
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:indeterminate="true"
+                android:indeterminateDrawable="@drawable/widget_hourglass_turning"
+                android:indeterminateDuration="1600"
+                android:indeterminateTint="?android:attr/textColorPrimary"
+                android:importantForAccessibility="no" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/radio_checking_feed_quality"
+                android:textAppearance="@style/TextAppearance.WildInk.Detail" />
+
+        </LinearLayout>
+
         <ListView
             android:id="@+id/findList"
             android:layout_width="match_parent"

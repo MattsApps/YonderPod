@@ -8,6 +8,8 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.annotation.Nullable;
+
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
@@ -64,6 +66,7 @@ public class RadioSurface extends WorldSurface {
         Context app = requireContext().getApplicationContext();
         disposables.add(Single.fromCallable(() -> {
             State state = new State();
+            RecordingGaps.warm(app);
             state.station = Radio.lastStation(app);
             if (state.station != null) {
                 RadioPreferences.Station details = RadioPreferences.get(state.station.getId());
@@ -102,6 +105,11 @@ public class RadioSurface extends WorldSurface {
                 .subscribeOn(Schedulers.io())
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(this::show, error -> Log.e(TAG, Log.getStackTraceString(error))));
+    }
+
+    @Nullable
+    private static String localFile(FeedItem item) {
+        return item.getMedia() != null ? item.getMedia().getLocalFileUrl() : null;
     }
 
     private static long time(FeedItem item) {
@@ -185,7 +193,9 @@ public class RadioSurface extends WorldSurface {
             View row = inflater.inflate(R.layout.world_ready_row, list, false);
             ((TextView) row.findViewById(R.id.readyTitle))
                     .setText(item.getFeed() != null ? item.getFeed().getTitle() : item.getTitle());
-            ((TextView) row.findViewById(R.id.readyWhen)).setText(when(time(item)));
+            // 1.0.16: each ready recording's status beside it ("yesterday · complete").
+            ((TextView) row.findViewById(R.id.readyWhen)).setText(RecordingGaps.withStatus(app,
+                    when(time(item)), localFile(item)));
             row.setOnClickListener(v -> {
                 if (item.getMedia() != null) {
                     NextUpPreferences.startWorld(item.getMedia().getId(), NextUpPreferences.WORLD_RADIO);
@@ -198,7 +208,8 @@ public class RadioSurface extends WorldSurface {
 
     private void showRecording(FeedItem item, TextView subtitle, TextView title, TextView hint, View live) {
         FeedMedia media = item.getMedia();
-        subtitle.setText(when(time(item)));
+        // 1.0.16: the recording's status on the line above its name ("today · 2 mins missed").
+        subtitle.setText(RecordingGaps.withStatus(requireContext(), when(time(item)), localFile(item)));
         subtitle.setVisibility(View.VISIBLE);
         String name = item.getFeed().getTitle() != null ? item.getFeed().getTitle() : "";
         title.setText(name);

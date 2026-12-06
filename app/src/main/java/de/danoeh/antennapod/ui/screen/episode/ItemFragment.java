@@ -42,7 +42,9 @@ import de.danoeh.antennapod.event.MessageEvent;
 import de.danoeh.antennapod.event.PlayerStatusEvent;
 import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.model.feed.FeedItem;
+import de.danoeh.antennapod.smartplay.app.RecordingGaps;
 import de.danoeh.antennapod.smartplay.app.Recordings;
+import de.danoeh.antennapod.smartplay.app.BatteryHelp;
 import de.danoeh.antennapod.smartplay.app.SmartPlayQueueManager;
 import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.net.download.serviceinterface.DownloadServiceInterface;
@@ -273,6 +275,7 @@ public class ItemFragment extends Fragment {
             viewBinding.nonSubscribedWarningLabel.setVisibility(View.VISIBLE);
             viewBinding.nonSubscribedWarningLabel.setOnClickListener(v -> openPodcast());
         }
+        showMissed();
         float radius = 8 * getResources().getDisplayMetrics().density;
         RequestOptions options = new RequestOptions()
                 .error(ImagePlaceholder.getDrawable(getContext(), radius))
@@ -287,6 +290,35 @@ public class ItemFragment extends Fragment {
                 .apply(options)
                 .into(viewBinding.imgvCover);
         updateButtons();
+    }
+
+    /**
+     * 1.0.15: a saved radio recording's status line ("complete", "2 mins missed, in 3 places", "cut short"; 1.0.16
+     * wording), and under it the most likely cause when something was missed. The battery causes open battery
+     * help (1.0.16). Recordings made before 1.0.15 have no record, so they show nothing.
+     */
+    private void showMissed() {
+        RecordingGaps.Record record = null;
+        if (Recordings.isRecordingsFeed(item.getFeed()) && item.getMedia() != null) {
+            record = RecordingGaps.forFile(requireContext(), item.getMedia().getLocalFileUrl());
+        }
+        if (record == null) {
+            viewBinding.recordingMissed.setVisibility(View.GONE);
+            viewBinding.recordingMissedCause.setVisibility(View.GONE);
+            return;
+        }
+        viewBinding.recordingMissed.setText(RecordingGaps.line(requireContext(), record));
+        viewBinding.recordingMissed.setVisibility(View.VISIBLE);
+        String cause = RecordingGaps.causeLine(requireContext(), record);
+        viewBinding.recordingMissedCause.setVisibility(cause != null ? View.VISIBLE : View.GONE);
+        viewBinding.recordingMissedCause.setText(cause);
+        if (cause != null && record.mainCause().isBattery()) {
+            viewBinding.recordingMissedCause.setOnClickListener(
+                    v -> BatteryHelp.show(getContext())); // 1.0.16: battery help, not the settings page
+        } else {
+            viewBinding.recordingMissedCause.setOnClickListener(null);
+            viewBinding.recordingMissedCause.setClickable(false);
+        }
     }
 
     /**

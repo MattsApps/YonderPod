@@ -16,6 +16,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 
 import de.danoeh.antennapod.R;
+import de.danoeh.antennapod.smartplay.app.RecordingGaps;
 import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.ui.CoverLoader;
 import de.danoeh.antennapod.actionbutton.ItemActionButton;
@@ -97,8 +98,12 @@ public class EpisodeItemViewHolder extends RecyclerView.ViewHolder {
         } else {
             leftPadding.setContentDescription(item.getTitle());
         }
-        pubDate.setText(DateFormatter.formatAbbrev(activity, item.getPubDate()));
-        pubDate.setContentDescription(DateFormatter.formatForAccessibility(item.getPubDate()));
+        // 1.0.16: a saved radio recording's status beside its date ("6 Dec · complete"); nothing for anything else.
+        String localFile = item.getMedia() != null ? item.getMedia().getLocalFileUrl() : null;
+        pubDate.setText(RecordingGaps.withStatus(activity, DateFormatter.formatAbbrev(activity, item.getPubDate()),
+                localFile));
+        pubDate.setContentDescription(RecordingGaps.withStatus(activity,
+                DateFormatter.formatForAccessibility(item.getPubDate()), localFile));
         isFavorite.setVisibility(item.isTagged(FeedItem.TAG_FAVORITE) ? View.VISIBLE : View.GONE);
         isInQueue.setVisibility(item.isTagged(FeedItem.TAG_QUEUE) ? View.VISIBLE : View.GONE);
         container.setAlpha(item.isPlayed() ? 0.5f : 1.0f);

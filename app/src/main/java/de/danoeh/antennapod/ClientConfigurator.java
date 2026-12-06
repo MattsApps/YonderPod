@@ -22,6 +22,7 @@ import de.danoeh.antennapod.net.download.service.feed.FeedUpdateWorker;
 import de.danoeh.antennapod.net.common.NetworkUtils;
 import de.danoeh.antennapod.net.ssl.SslProviderInstaller;
 import de.danoeh.antennapod.smartplay.app.BookTopUpWorker;
+import de.danoeh.antennapod.smartplay.app.RecordingGaps;
 import de.danoeh.antennapod.smartplay.app.SmartPlayQueueManager;
 import de.danoeh.antennapod.smartplay.app.ImportedPlayState;
 import de.danoeh.antennapod.smartplay.app.UpdateScheduler;
@@ -82,6 +83,7 @@ public class ClientConfigurator {
         ColdStart.timed("notification channels", t);
         t = ColdStart.now();
         SmartPlayQueueManager.init(context);
+        RecordingGaps.init(context);
         ColdStart.timed("smart play manager", t);
         t = ColdStart.now();
         BookTopUpWorker.init(context);

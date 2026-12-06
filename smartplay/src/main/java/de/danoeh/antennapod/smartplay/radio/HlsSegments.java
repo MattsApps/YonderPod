@@ -42,6 +42,11 @@ public final class HlsSegments {
         public long getEnd() {
             return start + durationMillis;
         }
+
+        /** The segment's own length (1.0.15: a missed segment counts this). */
+        public long getDurationMillis() {
+            return durationMillis;
+        }
     }
 
     public static final class Playlist {

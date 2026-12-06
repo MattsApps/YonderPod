@@ -25,6 +25,12 @@ public class RecordingBurstWorker extends Worker {
     private static final int MAX_ATTEMPTS = 6;
     /** The locks' safety-net timeout for a quick download (plus 5 minutes): it normally takes a minute or two. */
     private static final long QUICK_LOCK_MILLIS = 25 * 60_000L;
+    /**
+     * 1.0.15 fix: the airings being downloaded right now (show id and airing start). The catch-up at start
+     * (tryNow) and the scheduled download are separate pieces of work, so both could start for one airing and
+     * write into the same file; the second one now steps aside.
+     */
+    private static final java.util.Set<String> RUNNING = new java.util.HashSet<>();
 
     public RecordingBurstWorker(@NonNull Context context, @NonNull WorkerParameters params) {
         super(context, params);
@@ -48,17 +54,43 @@ public class RecordingBurstWorker extends Worker {
         }
         ShowTimes.Airing airing = new ShowTimes.Airing(getInputData().getLong(Recordings.KEY_START, 0),
                 getInputData().getLong(Recordings.KEY_END, 0));
+        File part = Recorder.partFile(Recordings.folder(context, show), Recordings.fileName(show, airing));
+        if (show.lastSavedAiring >= airing.getStart()) {
+            // Already saved (by the other download, or before a retry): saving it again would replace the
+            // recording with itself.
+            Recorder.note(part, "Burst: show " + show.id + " airing already saved, nothing to do");
+            return Result.success();
+        }
+        String key = show.id + ":" + airing.getStart();
+        synchronized (RUNNING) {
+            if (!RUNNING.add(key)) {
+                Recorder.note(part, "Burst: show " + show.id + " airing already downloading, nothing to do");
+                return Result.success();
+            }
+        }
+        try {
+            return download(context, show, airing, part);
+        } finally {
+            synchronized (RUNNING) {
+                RUNNING.remove(key);
+            }
+        }
+    }
+
+    private Result download(Context context, RecordingStore.Show show, ShowTimes.Airing airing, File part) {
+        long showId = show.id;
         try {
             setForegroundAsync(foregroundInfo(context, show));
         } catch (Exception e) {
             Log.d(TAG, "Could not run in the foreground: " + e.getMessage());
         }
-        File part = Recorder.partFile(Recordings.folder(context, show), Recordings.fileName(show, airing));
         RecordingLocks locks = null;
         Recorder.Stats stats = new Recorder.Stats();
         try {
             Recorder.Saved saved;
             RecordingRecovery.begin(context, part, show.id, airing, 0, 0, false);
+            // 1.0.15: a quick save gets the whole airing or nothing, so it misses nothing: "missed: none".
+            RecordingGaps.begin(context, part, airing.getStart(), airing.getEnd());
             RecordingHttp.begin(Recordings.userAgent(context, show));
             locks = RecordingLocks.acquire(context, RecordingLocks.QUICK, part, QUICK_LOCK_MILLIS);
             try {
@@ -96,6 +128,7 @@ public class RecordingBurstWorker extends Worker {
                         + ", segments " + stats.segments + ", missed 0, retried 0, wake lock "
                         + RecordingLocks.duration(locks.heldMillis()));
             }
+            RecordingGaps.end();
             RecordingRecovery.end(context, part);
         }
         RecordingStore.Show latest = RecordingStore.getInstance(context).getShow(showId);
