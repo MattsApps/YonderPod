@@ -7,6 +7,14 @@ public final class Sheets {
     private Sheets() {
     }
 
+    /**
+     * 1.0.17: posted (sticky) by a sheet in another screen (advanced settings) when its grab bar is pulled or
+     * tapped: MainActivity closes every sheet and shows the worlds, so the settings screen slides away onto them.
+     */
+    public static final class HomeEvent {
+        public final long at = android.os.SystemClock.elapsedRealtime();
+    }
+
     public static void skipWindowAnimation(Activity activity) {
         if (Build.VERSION.SDK_INT >= 34) {
             activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_OPEN, 0, 0);

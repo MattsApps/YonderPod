@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.media.AudioManager;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.KeyEvent;
@@ -60,6 +61,8 @@ import de.danoeh.antennapod.smartplay.app.BooksTendFragment;
 import de.danoeh.antennapod.smartplay.app.PodcastsTendFragment;
 import de.danoeh.antennapod.smartplay.app.RadioFragment;
 import de.danoeh.antennapod.smartplay.app.SheetView;
+import de.danoeh.antennapod.smartplay.app.Sheets;
+import de.danoeh.antennapod.actionbutton.DownloadActionButton;
 import de.danoeh.antennapod.smartplay.app.TendRows;
 import de.danoeh.antennapod.smartplay.app.WorldSurface;
 import de.danoeh.antennapod.smartplay.app.MovingFragment;
@@ -599,6 +602,7 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
         childSheets.add(sheet);
         sheet.setPalette(sheetPalette());
         sheet.setListener(sheetListener);
+        sheet.setHomeMoving(mainView);
         sheet.setElevation(8 * getResources().getDisplayMetrics().density);
         sheet.content().setOnHierarchyChangeListener(new ViewGroup.OnHierarchyChangeListener() {
             @Override
@@ -625,7 +629,7 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
         if (closingSheet == sheet) {
             closingSheet = null;
         }
-        if (sheet.isShowing()) {
+        if (sheet.isShowing() && sheetsOpen) {
             sheet.slideOut(() -> sheetStack.removeView(sheet));
         } else {
             sheetStack.removeView(sheet);
@@ -684,13 +688,18 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
 
     private final SheetView.Listener sheetListener = new SheetView.Listener() {
         @Override
-        public void onDragStart(SheetView sheet) {
-            revealBelow(sheet, true);
+        public void onDragStart(SheetView sheet, boolean home) {
+            revealBelow(home ? mainSheet : sheet, true);
         }
 
         @Override
-        public void onDragCancelled(SheetView sheet) {
-            revealBelow(sheet, false);
+        public void onDragCancelled(SheetView sheet, boolean home) {
+            revealBelow(home ? mainSheet : sheet, false);
+        }
+
+        @Override
+        public void onHomeRequested(SheetView sheet) {
+            goHome(true);
         }
 
         @Override
@@ -896,7 +905,38 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
         }
     }
 
+    /**
+     * 1.0.17: the grab bar goes straight home to the worlds from any depth: the whole stack slides away together
+     * (from wherever a pull left it) and every sheet on it is closed.
+     */
+    public void goHome(boolean animate) {
+        closingSheet = null;
+        if (!worldsHidden()) {
+            mainView.animate().cancel();
+            mainView.setTranslationY(0);
+            return;
+        }
+        showWorlds(animate, () -> {
+            FragmentManager fm = getSupportFragmentManager();
+            if (!fm.isStateSaved() && fm.getBackStackEntryCount() > 0) {
+                fm.popBackStack(null, FragmentManager.POP_BACK_STACK_INCLUSIVE);
+            }
+        });
+    }
+
+    @Subscribe(sticky = true, threadMode = ThreadMode.MAIN)
+    public void onHomeRequested(Sheets.HomeEvent event) {
+        EventBus.getDefault().removeStickyEvent(event);
+        if (SystemClock.elapsedRealtime() - event.at < 10_000) {
+            goHome(false);
+        }
+    }
+
     public void showWorlds() {
+        showWorlds(true, null);
+    }
+
+    private void showWorlds(boolean animate, @Nullable Runnable after) {
         refreshWorlds();
         Fragment worlds = getSupportFragmentManager().findFragmentByTag(WorldsFragment.TAG);
         if (worlds instanceof WorldsFragment) {
@@ -904,12 +944,21 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
         }
         sheetsOpen = false;
         worldsContainer.setVisibility(View.VISIBLE);
-        mainSheet.slideOut(() -> {
+        Runnable hidden = () -> {
             if (!sheetsOpen) {
                 mainView.setVisibility(View.INVISIBLE);
                 mainView.setTranslationY(0);
+                if (after != null) {
+                    after.run();
+                }
             }
-        });
+        };
+        if (animate) {
+            mainSheet.slideOut(hidden);
+        } else {
+            mainView.animate().cancel();
+            hidden.run();
+        }
         updateMainBackCallbackEnabledState();
     }
 
@@ -982,19 +1031,16 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onStreamingConfirmation(StreamingConfirmationEvent event) {
+        // 1.0.17: one ask for this tap, with the size, in Yonder's words: "stream now" or "not now".
+        String message = getString(R.string.mobile_stream_question, DownloadActionButton.sizeText(this, event.size));
+        if (NetworkUtils.isNetworkRestricted() && NetworkUtils.isVpnOverWifi()) {
+            message += "\n\n" + getString(R.string.confirm_mobile_download_dialog_message_vpn);
+        }
         new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.stream_label)
-                .setMessage(NetworkUtils.isNetworkRestricted() && NetworkUtils.isVpnOverWifi()
-                        ? getString(R.string.confirm_mobile_streaming_notification_message)
-                                + "\n\n" + getString(R.string.confirm_mobile_download_dialog_message_vpn)
-                        : getString(R.string.confirm_mobile_streaming_notification_message))
-                .setPositiveButton(R.string.confirm_mobile_streaming_button_once, (dialog, which) ->
+                .setMessage(message)
+                .setPositiveButton(R.string.mobile_stream_now, (dialog, which) ->
                         PlaybackController.bindToMedia3Service(this, MediaController::play))
-                .setNegativeButton(R.string.confirm_mobile_streaming_button_always, (dialog, which) -> {
-                    UserPreferences.setAllowMobileStreaming(true);
-                    PlaybackController.bindToMedia3Service(this, MediaController::play);
-                })
-                .setNeutralButton(R.string.cancel_label, null)
+                .setNegativeButton(R.string.mobile_not_now, null)
                 .show();
     }
 

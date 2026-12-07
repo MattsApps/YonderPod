@@ -54,9 +54,13 @@ import de.danoeh.antennapod.event.QueueEvent;
 import de.danoeh.antennapod.event.playback.PlaybackPositionEvent;
 import de.danoeh.antennapod.model.download.DownloadResult;
 import de.danoeh.antennapod.model.feed.Feed;
+import de.danoeh.antennapod.smartplay.app.ScheduleText;
 import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.model.feed.FeedItemFilter;
 import de.danoeh.antennapod.net.download.serviceinterface.FeedUpdateManager;
+import de.danoeh.antennapod.net.download.service.feed.FeedUpdateManagerImpl;
+import androidx.work.WorkInfo;
+import androidx.work.WorkManager;
 import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.storage.database.DBWriter;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
@@ -92,7 +96,11 @@ import org.greenrobot.eventbus.EventBus;
 import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.Locale;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
@@ -116,6 +124,7 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
     private MoreContentListFooterUtil nextPageLoader;
     private boolean displayUpArrow;
     private boolean localFolderRefreshed = false;
+    private boolean staleChecked = false;
     private boolean isBook = false;
     private volatile String recordingInfo = "";
     private volatile boolean recordingStopped = false;
@@ -155,15 +164,17 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
     }
 
     /**
-     * 1.0.16: the page opens with the cover just under the top bar (search, ⋯), as it looks once scrolled.
-     * The header's fixed top margin left a different empty gap on each phone, because the page opens as a
-     * sheet with its own insets, which can arrive after the first layout. So the gap is checked on every
-     * layout and closed to 8 dp; the margin only ever shrinks, so it settles after one change.
+     * 1.0.16: the page opens with the cover just under the top bar. 1.0.17: "the top bar" is the sheet's own strip
+     * (the grab bar, search and ⋯). The page's own toolbar is normally hidden (its icons moved into the strip), so
+     * the cover goes 8 dp below the top of the page itself, wherever the header's margin first put it.
+     * Checked on every layout while the page is scrolled to the top (insets can arrive after the first layout);
+     * it settles after one change.
      */
     private void closeGapUnderToolbar() {
         View header = viewBinding.header.headerContainer;
         header.getViewTreeObserver().addOnGlobalLayoutListener(new ViewTreeObserver.OnGlobalLayoutListener() {
-            private boolean reported;
+            private int changes;
+            private int described;
 
             @Override
             public void onGlobalLayout() {
@@ -172,39 +183,55 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
                     return;
                 }
                 View cover = viewBinding.header.coverHolder;
-                View bar = viewBinding.toolbar;
-                if (bar.getHeight() == 0 || cover.getHeight() == 0 || !header.isAttachedToWindow()) {
+                View top = viewBinding.appBar;
+                if (described < 1 && cover.getHeight() > 0) {
+                    described++;
+                    Log.d(TAG, "Header gap check: " + where("page", viewBinding.getRoot())
+                            + where("appBar", top) + " appBar.top " + top.getTop()
+                            + where("toolbar", viewBinding.toolbar) + " toolbar.visible "
+                            + (viewBinding.toolbar.getVisibility() == View.VISIBLE)
+                            + where("header", header) + " margin "
+                            + ((ViewGroup.MarginLayoutParams) header.getLayoutParams()).topMargin
+                            + " padding " + header.getPaddingTop() + where("cover", cover)
+                            + " density " + getResources().getDisplayMetrics().density);
+                }
+                if (cover.getHeight() == 0 || !header.isAttachedToWindow() || top.getTop() != 0 || changes >= 4) {
                     return;
                 }
-                int[] barAt = new int[2];
+                int[] topAt = new int[2];
                 int[] coverAt = new int[2];
-                bar.getLocationInWindow(barAt);
+                top.getLocationInWindow(topAt);
                 cover.getLocationInWindow(coverAt);
+                // If the page's toolbar is showing (it eats touches), the cover stays below it, as in 1.0.16.
+                View bar = viewBinding.toolbar;
+                boolean barShown = bar.getVisibility() == View.VISIBLE && bar.getHeight() > 0;
+                if (barShown) {
+                    int[] barAt = new int[2];
+                    bar.getLocationInWindow(barAt);
+                    topAt[1] = barAt[1] + bar.getHeight();
+                }
                 float density = getResources().getDisplayMetrics().density;
-                int gap = coverAt[1] - (barAt[1] + bar.getHeight());
+                int gap = coverAt[1] - topAt[1];
                 int wanted = (int) (8 * density);
-                if (gap <= wanted + density) {
+                if (Math.abs(gap - wanted) <= density) {
                     return;
                 }
+                changes++;
                 ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) header.getLayoutParams();
                 int before = params.topMargin;
-                int shrink = Math.min(before, gap - wanted);
-                if (shrink <= 0) {
-                    if (reported) {
-                        return;
-                    }
-                    reported = true;
-                    Log.d(TAG, "Header gap " + gap + " px, but no top margin left to shrink (bar at " + barAt[1]
-                            + ", height " + bar.getHeight() + "; cover at " + coverAt[1] + "; header top "
-                            + header.getTop() + ", padding " + header.getPaddingTop() + ")");
-                    return;
-                }
-                params.topMargin = before - shrink;
+                params.topMargin = before - (gap - wanted);
                 header.setLayoutParams(params);
-                Log.d(TAG, "Header gap " + gap + " px (bar at " + barAt[1] + ", height " + bar.getHeight()
-                        + "; cover at " + coverAt[1] + "), top margin " + before + " -> " + params.topMargin);
+                Log.d(TAG, "Header gap " + gap + " px (" + (barShown ? "toolbar bottom" : "page top") + " at "
+                        + topAt[1] + "; cover at " + coverAt[1] + "), top margin " + before + " -> "
+                        + params.topMargin);
             }
         });
+    }
+
+    private static String where(String name, View view) {
+        int[] at = new int[2];
+        view.getLocationInWindow(at);
+        return "; " + name + " at " + at[1] + " h " + view.getHeight() + " pad " + view.getPaddingTop();
     }
 
     @Nullable
@@ -225,6 +252,9 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
             displayUpArrow = savedInstanceState.getBoolean(KEY_UP_ARROW);
         }
         if (getActivity() instanceof MainActivity) {
+            // 1.0.17: the sheet's strip already makes room for the status bar; without this the page left that
+            // room a second time (34 dp on Matt's phone) above the cover.
+            viewBinding.getRoot().setFitsSystemWindows(false);
             ((MainActivity) getActivity()).setupToolbarToggle(viewBinding.toolbar, displayUpArrow);
         } else {
             viewBinding.toolbar.setNavigationIcon(R.drawable.ic_close);
@@ -270,9 +300,8 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
 
         EventBus.getDefault().register(this);
 
-        viewBinding.swipeRefresh.setDistanceToTriggerSync(getResources().getInteger(R.integer.swipe_refresh_distance));
-        viewBinding.swipeRefresh.setOnRefreshListener(() ->
-                FeedUpdateManager.getInstance().runOnceOrAsk(requireContext(), feed));
+        // 1.0.17: no pull-to-refresh. Pulling down at the top of a page goes up a level.
+        viewBinding.swipeRefresh.setEnabled(false);
 
         loadItems();
 
@@ -635,7 +664,102 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
         if (!event.isFeedUpdateRunning) {
             nextPageLoader.getRoot().setVisibility(View.GONE);
         }
-        viewBinding.swipeRefresh.setRefreshing(event.isFeedUpdateRunning);
+        viewBinding.swipeRefresh.setRefreshing(false);
+        boolean ended = refreshRunning && !event.isFeedUpdateRunning;
+        refreshRunning = event.isFeedUpdateRunning;
+        showRefreshing();
+        if (ended) {
+            loadItems(); // the new "refreshed" time
+        }
+    }
+
+    private boolean refreshRunning;
+    private boolean quietRunning;
+
+    /**
+     * 1.0.17: a followed podcast's page has a refresh line under the title: the turning hourglass and
+     * "refreshing…" while it's checked (opening the page, or a refresh asked for), then "refreshed 5:45 pm"
+     * ("refreshed Sun 9:10 pm", "refreshed 30 Nov" when older). Not on Yonder's own shows or folders.
+     */
+    private void showRefreshing() {
+        if (viewBinding == null) {
+            return;
+        }
+        boolean followed = feed != null && !feed.isAppManaged() && !feed.isLocalFeed()
+                && feed.getState() == Feed.STATE_SUBSCRIBED;
+        boolean running = refreshRunning || quietRunning;
+        String text = !followed ? "" : running ? getString(R.string.tend_updating)
+                : feed.getLastRefreshAttempt() > 0
+                ? getString(R.string.show_refreshed, refreshedWhen(feed.getLastRefreshAttempt())) : "";
+        viewBinding.header.refreshingRow.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
+        viewBinding.header.refreshingIcon.setVisibility(running ? View.VISIBLE : View.GONE);
+        viewBinding.header.refreshingText.setText(text);
+    }
+
+    private String refreshedWhen(long millis) {
+        Calendar then = Calendar.getInstance();
+        then.setTimeInMillis(millis);
+        Calendar today = Calendar.getInstance();
+        if (then.get(Calendar.YEAR) == today.get(Calendar.YEAR)
+                && then.get(Calendar.DAY_OF_YEAR) == today.get(Calendar.DAY_OF_YEAR)) {
+            return ScheduleText.time(requireContext(), millis);
+        }
+        if (System.currentTimeMillis() - millis < 6L * 24 * 60 * 60 * 1000) {
+            return ScheduleText.shortDay(then.get(Calendar.DAY_OF_WEEK)) + " "
+                    + ScheduleText.time(requireContext(), millis);
+        }
+        return new SimpleDateFormat("d MMM", Locale.getDefault()).format(new Date(millis));
+    }
+
+    private void watchQuietRefresh() {
+        WorkManager.getInstance(requireContext())
+                .getWorkInfosForUniqueWorkLiveData(FeedUpdateManagerImpl.quietWorkName(feed.getId()))
+                .observe(getViewLifecycleOwner(), infos -> {
+                    boolean running = false;
+                    for (WorkInfo info : infos) {
+                        running |= !info.getState().isFinished();
+                    }
+                    boolean ended = quietRunning && !running;
+                    quietRunning = running;
+                    showRefreshing();
+                    if (ended) {
+                        loadItems(); // new episodes and the new "refreshed" time
+                    }
+                });
+    }
+
+    private boolean compactHeader;
+
+    /**
+     * 1.0.17: a recorded show's page fits its header and at least the first recording on a small phone
+     * (360 x 640 dp): an 88 dp cover (was 124), the title at most 2 lines and the times 1 line beside it, and
+     * tighter spacing between the lines under it. The block has no fixed height on any show page (see the layout).
+     */
+    private void compactRecordingHeader() {
+        if (compactHeader) {
+            return;
+        }
+        compactHeader = true;
+        float density = getResources().getDisplayMetrics().density;
+        View cover = viewBinding.header.coverHolder;
+        ViewGroup.LayoutParams coverParams = cover.getLayoutParams();
+        coverParams.width = (int) (88 * density);
+        coverParams.height = (int) (88 * density);
+        cover.setLayoutParams(coverParams);
+        View spacer = viewBinding.header.buttonContainer.getChildAt(0);
+        ViewGroup.LayoutParams spacerParams = spacer.getLayoutParams();
+        spacerParams.width = (int) (112 * density);
+        spacer.setLayoutParams(spacerParams);
+        viewBinding.header.txtvTitle.setMaxLines(2);
+        viewBinding.header.txtvAuthor.setMaxLines(1);
+        tighten(viewBinding.header.recordingLiveLine, 4, 0, density);
+        tighten(viewBinding.header.smartplayIncludedIn, 2, 2, density);
+        tighten(viewBinding.header.recordingInfo, 2, 2, density);
+    }
+
+    private static void tighten(View view, int topDp, int bottomDp, float density) {
+        view.setPadding(view.getPaddingLeft(), (int) (topDp * density), view.getPaddingRight(),
+                (int) (bottomDp * density));
     }
 
     private void refreshHeaderView() {
@@ -644,6 +768,10 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
             return;
         }
         loadFeedImage();
+        if (Recordings.isRecordingsFeed(feed)) {
+            compactRecordingHeader();
+        }
+        showRefreshing();
         if (feed.hasLastUpdateFailed()) {
             viewBinding.header.txtvFailure.setVisibility(View.VISIBLE);
         } else {
@@ -902,6 +1030,11 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
                         if (!localFolderRefreshed && feed.isLocalFeed() && !LocalFolders.isAddedFiles(feed)) {
                             localFolderRefreshed = true;
                             FeedUpdateManager.getInstance().runOnce(getContext(), feed);
+                        }
+                        if (!staleChecked) {
+                            staleChecked = true; // 1.0.17: once per opening, checked quietly, never downloads
+                            ShowActions.refreshIfStale(requireContext(), feed);
+                            watchQuietRefresh();
                         }
                     }, error -> {
                         feed = null;

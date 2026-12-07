@@ -31,6 +31,10 @@ import de.danoeh.antennapod.net.common.NetworkUtils;
 import de.danoeh.antennapod.model.download.DownloadError;
 import de.danoeh.antennapod.model.download.DownloadResult;
 import de.danoeh.antennapod.model.feed.Feed;
+import de.danoeh.antennapod.model.feed.FeedItem;
+import de.danoeh.antennapod.model.feed.FeedItemFilter;
+import de.danoeh.antennapod.model.feed.SortOrder;
+import de.danoeh.antennapod.event.MessageEvent;
 import de.danoeh.antennapod.model.download.DownloadRequest;
 
 import de.danoeh.antennapod.net.download.serviceinterface.DownloadRequestBuilder;
@@ -40,11 +44,14 @@ import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.ui.notifications.NotificationUtils;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.Iterator;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Predicate;
+import org.greenrobot.eventbus.EventBus;
 
 public class FeedUpdateWorker extends Worker {
     private static final String TAG = "FeedUpdateWorker";
@@ -53,6 +60,7 @@ public class FeedUpdateWorker extends Worker {
 
     private static Predicate<Feed> refreshesWithAll = feed -> true;
 
+    private boolean quiet;
     private final NewEpisodesNotification newEpisodesNotification;
     private final NotificationManagerCompat notificationManager;
 
@@ -78,6 +86,11 @@ public class FeedUpdateWorker extends Worker {
         boolean isAutomaticRefresh = !getInputData().getBoolean(FeedUpdateManagerImpl.EXTRA_MANUAL, false);
         boolean isAutomaticRefreshEnabled = !UserPreferences.isAutoUpdateDisabled();
         long[] scheduledFeedIds = getInputData().getLongArray(FeedUpdateManagerImpl.EXTRA_FEED_IDS);
+        boolean noDownloads = getInputData().getBoolean(FeedUpdateManagerImpl.EXTRA_NO_DOWNLOADS, false);
+        quiet = getInputData().getBoolean(FeedUpdateManagerImpl.EXTRA_QUIET, false);
+        // 1.0.17: shows checked just before a scheduled run (opening a show's page checks it, downloading
+        // nothing) aren't checked again, but still get their downloads in that run.
+        List<Feed> checkedRecently = new ArrayList<>();
         if (scheduledFeedIds != null) {
             toUpdate = new ArrayList<>();
             for (Feed feed : DBReader.getFeedList()) {
@@ -86,8 +99,11 @@ public class FeedUpdateWorker extends Worker {
                     inRun |= id == feed.getId();
                 }
                 if (!inRun || !feed.getPreferences().getKeepUpdated() || !refreshesWithAll.test(feed)
-                        || feed.getState() != Feed.STATE_SUBSCRIBED
-                        || feed.getLastRefreshAttempt() > System.currentTimeMillis() - SCHEDULED_SKIP_RECENT) {
+                        || feed.getState() != Feed.STATE_SUBSCRIBED) {
+                    continue;
+                }
+                if (feed.getLastRefreshAttempt() > System.currentTimeMillis() - SCHEDULED_SKIP_RECENT) {
+                    checkedRecently.add(feed);
                     continue;
                 }
                 toUpdate.add(feed);
@@ -137,18 +153,59 @@ public class FeedUpdateWorker extends Worker {
                 return Result.retry();
             }
         }
+        Set<Long> before = noDownloads && !quiet && feedId != -1 ? itemIds(feedId) : null;
         refreshFeeds(toUpdate,  force);
 
         NonSubscribedFeedsCleaner.deleteOldNonSubscribedFeeds(getApplicationContext());
-        long[] refreshedFeedIds = new long[toUpdate.size()];
+        if (noDownloads) {
+            if (before != null) {
+                reportNew(feedId, before);
+            }
+            notificationManager.cancel(R.id.notification_updating_feeds);
+            return Result.success();
+        }
+        long[] refreshedFeedIds = new long[toUpdate.size() + checkedRecently.size()];
         for (int i = 0; i < toUpdate.size(); i++) {
             refreshedFeedIds[i] = toUpdate.get(i).getId();
+        }
+        for (int i = 0; i < checkedRecently.size(); i++) {
+            refreshedFeedIds[toUpdate.size() + i] = checkedRecently.get(i).getId();
         }
         AutoDownloadManager.getInstance().autodownloadAfterRefresh(getApplicationContext(), refreshedFeedIds,
                 scheduledFeedIds != null, feedId == -1,
                 getInputData().getBoolean(FeedUpdateManagerImpl.EXTRA_ALLOW_MOBILE, false));
         notificationManager.cancel(R.id.notification_updating_feeds);
         return Result.success();
+    }
+
+    private static Set<Long> itemIds(long feedId) {
+        Set<Long> ids = new HashSet<>();
+        Feed feed = DBReader.getFeed(feedId, false, 0, Integer.MAX_VALUE);
+        if (feed != null) {
+            for (FeedItem item : DBReader.getFeedItemList(feed, FeedItemFilter.unfiltered(),
+                    SortOrder.DATE_NEW_OLD, 0, Integer.MAX_VALUE)) {
+                ids.add(item.getId());
+            }
+        }
+        return ids;
+    }
+
+    /** 1.0.17: "2 new episodes. you're on mobile data, so nothing was downloaded.", or "nothing new". */
+    private void reportNew(long feedId, Set<Long> before) {
+        Feed feed = DBReader.getFeed(feedId, false, 0, 0);
+        if (feed == null || feed.hasLastUpdateFailed()) {
+            return; // the show's page says the refresh failed
+        }
+        int count = 0;
+        for (long id : itemIds(feedId)) {
+            if (!before.contains(id)) {
+                count++;
+            }
+        }
+        Context context = getApplicationContext();
+        String text = count == 0 ? context.getString(R.string.refresh_mobile_nothing_new)
+                : context.getResources().getQuantityString(R.plurals.refresh_mobile_new, count, count);
+        EventBus.getDefault().post(new MessageEvent(text));
     }
 
     @NonNull
@@ -178,6 +235,9 @@ public class FeedUpdateWorker extends Worker {
     }
 
     private void updateNotification(List<Feed> toUpdate) {
+        if (quiet) {
+            return; // 1.0.17: opening a show's page checks it without a notification
+        }
         if (ContextCompat.checkSelfPermission(getApplicationContext(), Manifest.permission.POST_NOTIFICATIONS)
                 == PackageManager.PERMISSION_GRANTED) {
             notificationManager.notify(R.id.notification_updating_feeds, createNotification(toUpdate));

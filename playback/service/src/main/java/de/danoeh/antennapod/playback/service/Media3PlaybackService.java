@@ -1795,7 +1795,7 @@ public class Media3PlaybackService extends MediaLibraryService {
         player.setPlayWhenReady(false);
         player.prepare();
         isRunning = false;
-        EventBus.getDefault().post(new StreamingConfirmationEvent());
+        EventBus.getDefault().post(new StreamingConfirmationEvent(media.getSize()));
         EventBus.getDefault().post(new PlayerStatusEvent());
     }
 

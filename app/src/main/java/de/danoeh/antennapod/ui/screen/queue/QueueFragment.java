@@ -291,7 +291,7 @@ public class QueueFragment extends Fragment implements MaterialToolbar.OnMenuIte
 
     @Subscribe(sticky = true, threadMode = ThreadMode.MAIN)
     public void onEventMainThread(FeedUpdateRunningEvent event) {
-        swipeRefreshLayout.setRefreshing(event.isFeedUpdateRunning);
+        swipeRefreshLayout.setRefreshing(false);
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
@@ -498,8 +498,8 @@ public class QueueFragment extends Fragment implements MaterialToolbar.OnMenuIte
         recyclerView.setAdapter(recyclerAdapter);
 
         swipeRefreshLayout = root.findViewById(R.id.swipeRefresh);
-        swipeRefreshLayout.setDistanceToTriggerSync(getResources().getInteger(R.integer.swipe_refresh_distance));
-        swipeRefreshLayout.setOnRefreshListener(() -> FeedUpdateManager.getInstance().runOnceOrAsk(requireContext()));
+        // 1.0.17: no pull-to-refresh. Pulling down at the top of a page goes up a level.
+        swipeRefreshLayout.setEnabled(false);
 
         emptyView = new EmptyViewHandler(getContext());
         emptyView.attachToRecyclerView(recyclerView);

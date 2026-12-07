@@ -27,4 +27,11 @@ public abstract class FeedUpdateManager {
     public abstract void runOnceOrAsk(@NonNull Context context);
 
     public abstract void runOnceOrAsk(@NonNull Context context, @Nullable Feed feed);
+
+    /**
+     * 1.0.17: checks one show and downloads nothing. Quietly (opening the show's page): no notification, no
+     * message, and it never replaces a refresh already running. Otherwise (a refresh asked for on mobile data
+     * while refreshing on mobile data is off) a short message says how many new episodes it found.
+     */
+    public abstract void runWithoutDownloads(@NonNull Context context, @NonNull Feed feed, boolean quietly);
 }

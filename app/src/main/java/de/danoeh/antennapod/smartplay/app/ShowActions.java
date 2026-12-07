@@ -115,8 +115,30 @@ public final class ShowActions {
         }
         Toast.makeText(context, context.getString(R.string.show_refreshing, feed.getTitle()),
                 Toast.LENGTH_SHORT).show();
-        FeedUpdateManager.getInstance().runOnce(context, feed);
+        if (!feed.isLocalFeed() && !NetworkUtils.isFeedRefreshAllowed()) {
+            // 1.0.17: on mobile data with refreshing on mobile data off, it still checks (they asked), downloads
+            // nothing, and says what's new.
+            FeedUpdateManager.getInstance().runWithoutDownloads(context, feed, false);
+        } else {
+            FeedUpdateManager.getInstance().runOnce(context, feed);
+        }
         return true;
+    }
+
+    private static final long QUIET_REFRESH_AFTER_MILLIS = 55 * 60 * 1000L;
+
+    /**
+     * 1.0.17: opening a show's page checks it quietly if it hasn't been checked for about an hour, following the
+     * mobile-data refresh setting. It never downloads: new episodes show marked new, with download (or stream).
+     */
+    public static void refreshIfStale(Context context, @Nullable Feed feed) {
+        if (feed == null || feed.getState() != Feed.STATE_SUBSCRIBED || feed.isLocalFeed() || feed.isAppManaged()
+                || feed.getPreferences() == null || !feed.getPreferences().getKeepUpdated()
+                || feed.getLastRefreshAttempt() > System.currentTimeMillis() - QUIET_REFRESH_AFTER_MILLIS
+                || !NetworkUtils.networkAvailable() || !NetworkUtils.isFeedRefreshAllowed()) {
+            return;
+        }
+        FeedUpdateManager.getInstance().runWithoutDownloads(context.getApplicationContext(), feed, true);
     }
 
     private static void confirmDelete(Context context, Feed feed, Listener listener) {

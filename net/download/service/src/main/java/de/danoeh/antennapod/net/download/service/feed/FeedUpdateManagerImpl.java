@@ -35,6 +35,9 @@ public class FeedUpdateManagerImpl extends FeedUpdateManager {
     public static final String EXTRA_MANUAL = "manual";
     public static final String EXTRA_FEED_IDS = "feed_ids";
     public static final String EXTRA_ALLOW_MOBILE = "allow_mobile";
+    public static final String EXTRA_NO_DOWNLOADS = "no_downloads";
+    public static final String EXTRA_QUIET = "quiet";
+    private static final String WORK_ID_FEED_UPDATE_QUIET = "feedUpdateQuiet";
     private static final String TAG = "AutoUpdateManager";
     private static long lastManualRefreshTime = 0;
     private static long lastManualRefreshFeedId = -1;
@@ -89,6 +92,33 @@ public class FeedUpdateManagerImpl extends FeedUpdateManager {
         workRequest.setInputData(builder.build());
         WorkManager.getInstance(context).enqueueUniqueWork(WORK_ID_FEED_UPDATE_MANUAL,
                 ExistingWorkPolicy.REPLACE, workRequest.build());
+    }
+
+    /** The unique work name of one show's quiet check, so its page can show "refreshing…" while it runs. */
+    public static String quietWorkName(long feedId) {
+        return WORK_ID_FEED_UPDATE_QUIET + feedId;
+    }
+
+    @Override
+    public void runWithoutDownloads(@NonNull Context context, @NonNull Feed feed, boolean quietly) {
+        OneTimeWorkRequest.Builder workRequest = new OneTimeWorkRequest.Builder(FeedUpdateWorker.class)
+                .setConstraints(new Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build());
+        if (!quietly) {
+            lastManualRefreshTime = System.currentTimeMillis();
+            lastManualRefreshFeedId = feed.getId();
+            workRequest.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                    .addTag(WORK_TAG_FEED_UPDATE);
+        }
+        workRequest.setInputData(new Data.Builder()
+                .putBoolean(EXTRA_EVEN_ON_MOBILE, true)
+                .putBoolean(EXTRA_MANUAL, true)
+                .putLong(EXTRA_FEED_ID, feed.getId())
+                .putBoolean(EXTRA_NO_DOWNLOADS, true)
+                .putBoolean(EXTRA_QUIET, quietly)
+                .build());
+        WorkManager.getInstance(context).enqueueUniqueWork(
+                quietly ? quietWorkName(feed.getId()) : WORK_ID_FEED_UPDATE_MANUAL,
+                quietly ? ExistingWorkPolicy.KEEP : ExistingWorkPolicy.REPLACE, workRequest.build());
     }
 
     public void runOnceOrAsk(@NonNull Context context) {

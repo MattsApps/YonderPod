@@ -70,9 +70,8 @@ public class HomeFragment extends Fragment implements Toolbar.OnMenuItemClickLis
         populateSectionList();
         updateWelcomeScreenVisibility();
 
-        viewBinding.swipeRefresh.setDistanceToTriggerSync(getResources().getInteger(R.integer.swipe_refresh_distance));
-        viewBinding.swipeRefresh.setOnRefreshListener(() ->
-                FeedUpdateManager.getInstance().runOnceOrAsk(requireContext()));
+        // 1.0.17: no pull-to-refresh. Pulling down at the top of a page goes up a level.
+        viewBinding.swipeRefresh.setEnabled(false);
 
         return viewBinding.getRoot();
     }
@@ -125,7 +124,7 @@ public class HomeFragment extends Fragment implements Toolbar.OnMenuItemClickLis
 
     @Subscribe(sticky = true, threadMode = ThreadMode.MAIN)
     public void onEventMainThread(FeedUpdateRunningEvent event) {
-        viewBinding.swipeRefresh.setRefreshing(event.isFeedUpdateRunning);
+        viewBinding.swipeRefresh.setRefreshing(false);
     }
 
     @Override

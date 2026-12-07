@@ -1925,6 +1925,23 @@
     <string name="sheet_more">More options</string>
     <string name="sheet_close">Close</string>
     <string name="sheet_to_top">Go to the top</string>
+    <string name="sheet_home">Go home</string>
+    <!-- 1.0.17: a refresh asked for on mobile data while refreshing on mobile data is off. Draft words. -->
+    <plurals name="refresh_mobile_new">
+        <item quantity="one">%d new episode. you\'re on mobile data, so nothing was downloaded.</item>
+        <item quantity="other">%d new episodes. you\'re on mobile data, so nothing was downloaded.</item>
+    </plurals>
+    <string name="refresh_mobile_nothing_new">nothing new</string>
+    <!-- 1.0.17: a show page's refresh line once its check is done: "refreshed 5:45 pm", "refreshed Sun 9:10 pm". -->
+    <string name="show_refreshed">refreshed %1$s</string>
+    <!-- 1.0.17: one tap on download or stream on mobile data while that's off. %1$s is " (about 48 MB)" or empty. -->
+    <string name="mobile_download_question">you\'re on mobile data. download now%1$s?</string>
+    <string name="mobile_stream_question">you\'re on mobile data. stream now%1$s?</string>
+    <string name="mobile_size">\u0020(about %1$s)</string>
+    <string name="mobile_download_now">download now</string>
+    <string name="mobile_wait_for_wifi">wait for wifi</string>
+    <string name="mobile_stream_now">stream now</string>
+    <string name="mobile_not_now">not now</string>
     <string name="symbol_remove" translatable="false">×</string>
     <string name="symbol_drag" translatable="false">≡</string>
     <string name="widget_rewind_seconds">−%1$d</string>

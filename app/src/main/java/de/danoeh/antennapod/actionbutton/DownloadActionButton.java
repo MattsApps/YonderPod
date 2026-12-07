@@ -1,8 +1,8 @@
 package de.danoeh.antennapod.actionbutton;
 
 import android.content.Context;
+import android.text.format.Formatter;
 import android.view.View;
-import android.widget.Toast;
 
 import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
@@ -17,12 +17,6 @@ import de.danoeh.antennapod.storage.preferences.UsageStatistics;
 import de.danoeh.antennapod.net.common.NetworkUtils;
 
 public class DownloadActionButton extends ItemActionButton {
-    private static final int TIMEOUT_NETWORK_WARN_SECONDS = 300;
-    private static final int BYPASS_TYPE_NOW = 1;
-    private static final int BYPASS_TYPE_LATER = 2;
-
-    private static int bypassCellularNetworkType = 0;
-    private static long bypassCellularNetworkWarningTimer = 0;
 
     public DownloadActionButton(FeedItem item) {
         super(item);
@@ -45,6 +39,10 @@ public class DownloadActionButton extends ItemActionButton {
         return item.getFeed().isLocalFeed() ? View.INVISIBLE : View.VISIBLE;
     }
 
+    /**
+     * 1.0.17: on mobile data with mobile downloads off, asks once for this tap, with the size: "download now"
+     * downloads at once; "wait for wifi" queues it to download on Wi-Fi. No "don't ask for 5 minutes" any more.
+     */
     @Override
     public void onClick(Context context) {
         final FeedMedia media = item.getMedia();
@@ -54,39 +52,29 @@ public class DownloadActionButton extends ItemActionButton {
 
         UsageStatistics.logAction(UsageStatistics.ACTION_DOWNLOAD);
 
-        long timeSinceBypass = System.currentTimeMillis() / 1000 - bypassCellularNetworkWarningTimer;
-        boolean shouldBypass = timeSinceBypass < TIMEOUT_NETWORK_WARN_SECONDS;
-        if (shouldBypass && bypassCellularNetworkType == BYPASS_TYPE_NOW) {
-            Toast.makeText(context, context.getResources().getQuantityString(R.plurals.mobile_download_notice,
-                    TIMEOUT_NETWORK_WARN_SECONDS / 60, TIMEOUT_NETWORK_WARN_SECONDS / 60), Toast.LENGTH_LONG).show();
+        if (NetworkUtils.isEpisodeDownloadAllowed()) {
+            DownloadServiceInterface.get().downloadNow(context, item, false);
+            return;
         }
-        if (NetworkUtils.isEpisodeDownloadAllowed() || shouldBypass) {
-            DownloadServiceInterface.get().downloadNow(context, item, bypassCellularNetworkType == BYPASS_TYPE_NOW);
-        } else {
-            MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(context)
-                    .setTitle(R.string.confirm_mobile_download_dialog_title)
-                    .setPositiveButton(R.string.confirm_mobile_download_dialog_download_later,
-                            (d, w) -> {
-                                bypassCellularNetworkType = BYPASS_TYPE_LATER;
-                                bypassCellularNetworkWarningTimer = System.currentTimeMillis() / 1000;
-                                DownloadServiceInterface.get().downloadNow(context, item, false);
-                            })
-                    .setNeutralButton(R.string.confirm_mobile_download_dialog_allow_this_time,
-                            (d, w) -> {
-                                bypassCellularNetworkType = BYPASS_TYPE_NOW;
-                                bypassCellularNetworkWarningTimer = System.currentTimeMillis() / 1000;
-                                DownloadServiceInterface.get().downloadNow(context, item, true);
-                            })
-                    .setNegativeButton(R.string.cancel_label, null);
-            if (NetworkUtils.isNetworkRestricted() && NetworkUtils.isVpnOverWifi()) {
-                builder.setMessage(context.getString(R.string.confirm_mobile_download_dialog_message)
-                        + "\n\n" + context.getString(R.string.confirm_mobile_download_dialog_message_vpn));
-            } else {
-                builder.setMessage(R.string.confirm_mobile_download_dialog_message);
-            }
+        String message = context.getString(R.string.mobile_download_question, sizeText(context, media.getSize()));
+        if (NetworkUtils.isNetworkRestricted() && NetworkUtils.isVpnOverWifi()) {
+            message += "\n\n" + context.getString(R.string.confirm_mobile_download_dialog_message_vpn);
+        }
+        new MaterialAlertDialogBuilder(context)
+                .setMessage(message)
+                .setPositiveButton(R.string.mobile_download_now,
+                        (d, w) -> DownloadServiceInterface.get().downloadNow(context, item, true))
+                .setNegativeButton(R.string.mobile_wait_for_wifi,
+                        (d, w) -> DownloadServiceInterface.get().downloadNow(context, item, false))
+                .show();
+    }
 
-            builder.show();
+    /** " (about 48 MB)", or "" when the size isn't known. */
+    public static String sizeText(Context context, long bytes) {
+        if (bytes <= 0) {
+            return "";
         }
+        return context.getString(R.string.mobile_size, Formatter.formatShortFileSize(context, bytes));
     }
 
     private boolean shouldNotDownload(@NonNull FeedMedia media) {

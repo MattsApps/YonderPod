@@ -102,8 +102,8 @@ public class CompletedDownloadsFragment extends Fragment
         ((MainActivity) getActivity()).setupToolbarToggle(toolbar, displayUpArrow);
 
         swipeRefreshLayout = root.findViewById(R.id.swipeRefresh);
-        swipeRefreshLayout.setDistanceToTriggerSync(getResources().getInteger(R.integer.swipe_refresh_distance));
-        swipeRefreshLayout.setOnRefreshListener(() -> FeedUpdateManager.getInstance().runOnceOrAsk(requireContext()));
+        // 1.0.17: no pull-to-refresh. Pulling down at the top of a page goes up a level.
+        swipeRefreshLayout.setEnabled(false);
 
         recyclerView = root.findViewById(R.id.recyclerView);
         adapter = new CompletedDownloadsListAdapter(getActivity());
@@ -300,7 +300,7 @@ public class CompletedDownloadsFragment extends Fragment
 
     @Subscribe(sticky = true, threadMode = ThreadMode.MAIN)
     public void onEventMainThread(FeedUpdateRunningEvent event) {
-        swipeRefreshLayout.setRefreshing(event.isFeedUpdateRunning);
+        swipeRefreshLayout.setRefreshing(false);
     }
 
     private void loadItems() {

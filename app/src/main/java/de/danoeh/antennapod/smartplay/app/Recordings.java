@@ -1611,11 +1611,12 @@ public final class Recordings {
         return TextUtils.join(context.getString(R.string.detail_separator), parts);
     }
 
+    /**
+     * The show page's info lines. 1.0.17: the newest airing's note ("Recording stopped early, at 2:36 pm") isn't
+     * repeated here: the status line just above (SmartPlayCoverage, from {@link #summary}) already shows it.
+     */
     public static String pageInfo(Context context, RecordingStore.Show show) {
         List<String> lines = new ArrayList<>();
-        if (show != null && currentNote(show) != null) {
-            lines.add(currentNote(show));
-        }
         RecordingStore.Pending held = null;
         for (RecordingStore.Pending pending : show != null ? pendingFor(context, show.id)
                 : new ArrayList<RecordingStore.Pending>()) {

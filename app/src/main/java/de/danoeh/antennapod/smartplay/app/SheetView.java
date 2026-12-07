@@ -52,12 +52,20 @@ public class SheetView extends LinearLayout {
     private static final float BIG_TITLE_SP = 24;
     private static final int GRAB_AREA_DP = 48;
 
+    /**
+     * 1.0.17: a pull or a tap on the grab bar goes home, closing every sheet at once ({@code home} true, moving
+     * {@link #setHomeMoving}). Its touch area is a slice in line with the bar, as wide as the bar (at least 48 dp,
+     * a fingertip) and as tall as the strip it sits in; the rest of the strip (the name, search, ⋯) isn't. A pull on
+     * the page goes up one level, and only when the pull starts with the page already at the top and still.
+     */
     public interface Listener {
-        void onDragStart(SheetView sheet);
+        void onDragStart(SheetView sheet, boolean home);
 
-        void onDragCancelled(SheetView sheet);
+        void onDragCancelled(SheetView sheet, boolean home);
 
         void onCloseRequested(SheetView sheet);
+
+        void onHomeRequested(SheetView sheet);
     }
 
     private final int slop;
@@ -69,6 +77,10 @@ public class SheetView extends LinearLayout {
     private final TextView more;
     private ViewGroup content;
     private View moving = this;
+    @Nullable
+    private View homeMoving;
+    private View dragged = this;
+    private boolean atTopAtStart;
     private Listener listener;
     private Palette palette;
     private View fragmentView;
@@ -98,7 +110,6 @@ public class SheetView extends LinearLayout {
         nameRow = header.findViewById(R.id.sheetNameRow);
         actions = header.findViewById(R.id.sheetActions);
         more = header.findViewById(R.id.sheetMore);
-        header.setOnClickListener(v -> scrollToTop());
         more.setOnClickListener(v -> showMenu());
         ViewCompat.addAccessibilityAction(header, context.getString(R.string.sheet_close), (view, arguments) -> {
             if (listener != null) {
@@ -108,7 +119,12 @@ public class SheetView extends LinearLayout {
         });
         ViewCompat.replaceAccessibilityAction(header,
                 AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK,
-                context.getString(R.string.sheet_to_top), null);
+                context.getString(R.string.sheet_home), (view, arguments) -> {
+                    if (listener != null) {
+                        listener.onHomeRequested(this);
+                    }
+                    return true;
+                });
         ViewCompat.setOnApplyWindowInsetsListener(this, (v, insets) -> {
             Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars()
                     | WindowInsetsCompat.Type.displayCutout());
@@ -170,6 +186,15 @@ public class SheetView extends LinearLayout {
 
     public View moving() {
         return moving;
+    }
+
+    /** What a pull on the grab bar moves: the whole stack of sheets (1.0.17). Unset, it's {@link #moving}. */
+    public void setHomeMoving(@Nullable View homeMoving) {
+        this.homeMoving = homeMoving;
+    }
+
+    private View homeMoving() {
+        return homeMoving != null ? homeMoving : moving;
     }
 
     public void setListener(Listener listener) {
@@ -472,10 +497,20 @@ public class SheetView extends LinearLayout {
             case MotionEvent.ACTION_DOWN:
                 startRawX = event.getRawX();
                 startRawY = event.getRawY();
-                fromHeader = event.getY() < header.getBottom();
+                fromHeader = event.getY() < header.getBottom() && inGrabSlice(event.getX());
+                // 1.0.17: a pull on the page goes up a level only if the page was already at the top, and still,
+                // when the finger came down. A fling or scroll that reaches the top never carries on into it.
+                atTopAtStart = !fromHeader && content != null && !contentCanScrollUp(startRawX, startRawY)
+                        && !stillMoving(content);
                 decided = false;
                 dragging = false;
                 track(event, true);
+                return false;
+            case MotionEvent.ACTION_UP:
+                // A tap on the grab bar's slice (no pull) goes home too.
+                if (fromHeader && !decided && !dragging && listener != null) {
+                    listener.onHomeRequested(this);
+                }
                 return false;
             case MotionEvent.ACTION_MOVE:
                 track(event, false);
@@ -490,14 +525,15 @@ public class SheetView extends LinearLayout {
                 }
                 decided = true;
                 if (direction == SwipeDirection.VERTICAL && dy > 0
-                        && (fromHeader || !contentCanScrollUp(startRawX, startRawY))) {
+                        && (fromHeader || (atTopAtStart && !contentCanScrollUp(startRawX, startRawY)))) {
                     dragging = true;
                     startRawY = event.getRawY();
                     if (getParent() != null) {
                         getParent().requestDisallowInterceptTouchEvent(true);
                     }
-                    moving.animate().cancel();
-                    listener.onDragStart(this);
+                    dragged = fromHeader ? homeMoving() : moving;
+                    dragged.animate().cancel();
+                    listener.onDragStart(this, fromHeader);
                     return true;
                 }
                 return false;
@@ -510,7 +546,7 @@ public class SheetView extends LinearLayout {
         track(event, false);
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_MOVE:
-                moving.setTranslationY(Math.max(0, event.getRawY() - startRawY));
+                dragged.setTranslationY(Math.max(0, event.getRawY() - startRawY));
                 return true;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
@@ -521,12 +557,17 @@ public class SheetView extends LinearLayout {
                     speed = velocity.getYVelocity();
                 }
                 boolean close = event.getActionMasked() == MotionEvent.ACTION_UP
-                        && SwipeFeel.isEnough(moving.getTranslationY(), speed, travel(),
+                        && SwipeFeel.isEnough(dragged.getTranslationY(), speed, travel(),
                         getResources().getDisplayMetrics().density);
+                boolean home = fromHeader;
                 if (close && listener != null) {
-                    listener.onCloseRequested(this);
+                    if (home) {
+                        listener.onHomeRequested(this);
+                    } else {
+                        listener.onCloseRequested(this);
+                    }
                 } else {
-                    springBack();
+                    springBack(dragged, home);
                 }
                 return true;
             default:
@@ -549,6 +590,31 @@ public class SheetView extends LinearLayout {
 
     private boolean contentCanScrollUp(float rawX, float rawY) {
         return content != null && (collapsedBar(content) || scrollsUpAt(content, (int) rawX, (int) rawY));
+    }
+
+    private boolean inGrabSlice(float x) {
+        float center = header.getLeft() + grab.getLeft() + grab.getWidth() / 2f;
+        float half = Math.max(grab.getWidth(), 48 * getResources().getDisplayMetrics().density) / 2f;
+        return Math.abs(x - center) <= half;
+    }
+
+    /** True while a list under the sheet is still scrolling by itself (a fling that hasn't settled). */
+    private static boolean stillMoving(View view) {
+        if (view.getVisibility() != View.VISIBLE) {
+            return false;
+        }
+        if (view instanceof RecyclerView && ((RecyclerView) view).getScrollState() != RecyclerView.SCROLL_STATE_IDLE) {
+            return true;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                if (stillMoving(group.getChildAt(i))) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static boolean collapsedBar(View view) {
@@ -603,10 +669,14 @@ public class SheetView extends LinearLayout {
     }
 
     public void springBack() {
-        moving.animate().cancel();
-        moving.animate().translationY(0).setDuration(SwipeFeel.SPRING_BACK_MS).withEndAction(() -> {
+        springBack(moving, false);
+    }
+
+    private void springBack(View view, boolean home) {
+        view.animate().cancel();
+        view.animate().translationY(0).setDuration(SwipeFeel.SPRING_BACK_MS).withEndAction(() -> {
             if (listener != null) {
-                listener.onDragCancelled(this);
+                listener.onDragCancelled(this, home);
             }
         }).start();
     }

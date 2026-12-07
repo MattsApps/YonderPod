@@ -144,16 +144,25 @@ public class PreferenceActivity extends ToolbarActivity implements SearchPrefere
         getOnBackPressedDispatcher().addCallback(this, back);
         sheet.setListener(new SheetView.Listener() {
             @Override
-            public void onDragStart(SheetView view) {
+            public void onDragStart(SheetView view, boolean home) {
             }
 
             @Override
-            public void onDragCancelled(SheetView view) {
+            public void onDragCancelled(SheetView view, boolean home) {
             }
 
             @Override
             public void onCloseRequested(SheetView view) {
                 getOnBackPressedDispatcher().onBackPressed();
+            }
+
+            @Override
+            public void onHomeRequested(SheetView view) {
+                // 1.0.17: the grab bar goes home: the screens underneath close to the worlds, and this one
+                // slides away onto them.
+                Keyboard.hide(PreferenceActivity.this);
+                EventBus.getDefault().postSticky(new Sheets.HomeEvent());
+                sheet.slideOut(() -> Sheets.finishQuietly(PreferenceActivity.this));
             }
         });
     }
