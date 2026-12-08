@@ -24,7 +24,6 @@ import de.danoeh.antennapod.ui.common.CustomColours;
 import de.danoeh.antennapod.ui.common.Palette;
 import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 import de.danoeh.antennapod.ui.screen.PlaybackHistoryFragment;
-import de.danoeh.antennapod.ui.screen.download.CompletedDownloadsFragment;
 
 public final class TendRows {
     private TendRows() {
@@ -37,8 +36,6 @@ public final class TendRows {
         root.findViewById(R.id.tendHandle).setVisibility(View.GONE);
         root.findViewById(R.id.tendHistory).setOnClickListener(v ->
                 open(fragment, new PlaybackHistoryFragment()));
-        root.findViewById(R.id.tendDownloads).setOnClickListener(v ->
-                open(fragment, new CompletedDownloadsFragment()));
         root.findViewById(R.id.tendTune).setOnClickListener(v -> open(fragment, new TuneFragment()));
         root.findViewById(R.id.tendHelp).setOnClickListener(v -> open(fragment, new HelpFragment()));
         return root;

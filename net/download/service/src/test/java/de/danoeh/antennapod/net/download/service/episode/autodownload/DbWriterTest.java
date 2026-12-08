@@ -156,8 +156,8 @@ public class DbWriterTest {
     }
 
     @Test
-    public void testDeleteFeedMediaOfItemRemoveFromQueue() throws Exception {
-        assertTrue(UserPreferences.shouldDeleteRemoveFromQueue());
+    public void testDeleteFeedMediaOfItemKeepsQueue() throws Exception {
+        // 1.0.18: DBWriter deletes only the file; the app's EpisodeDelete handles the playlist.
 
         File dest = new File(context.getExternalFilesDir(TEST_FOLDER), "testFile");
 
@@ -193,7 +193,7 @@ public class DbWriterTest {
         assertFalse(dest.exists());
         assertFalse(media.isDownloaded());
         assertNull(media.getLocalFileUrl());
-        Awaitility.await().timeout(2, TimeUnit.SECONDS).until(() -> DBReader.getQueue().isEmpty());
+        assertFalse(DBReader.getQueue().isEmpty());
     }
 
     @Test

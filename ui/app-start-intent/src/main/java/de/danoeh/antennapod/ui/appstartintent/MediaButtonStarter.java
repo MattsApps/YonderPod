@@ -20,6 +20,11 @@ public abstract class MediaButtonStarter {
     public static final String EXTRA_MEDIA_BUTTON_SOURCE = "media_button_source";
     public static final String MEDIA_BUTTON_SOURCE_WIDGET = "widget";
     public static final String MEDIA_BUTTON_SOURCE_APP = "app";
+    /**
+     * 1.0.18: on the app's skip to next, the playing episode was deleted. The player moves on through the
+     * "what plays next" rule with the playlist as it was, then takes the episode out and marks it played.
+     */
+    public static final String EXTRA_DELETED = "yonder_deleted";
 
     public static Intent createIntent(Context context, int eventCode) {
         KeyEvent event = new KeyEvent(KeyEvent.ACTION_DOWN, eventCode);
@@ -28,6 +33,13 @@ public abstract class MediaButtonStarter {
         startingIntent.putExtra(Intent.EXTRA_KEY_EVENT, event);
         startingIntent.putExtra(EXTRA_MEDIA_BUTTON_SOURCE, MEDIA_BUTTON_SOURCE_APP);
         return startingIntent;
+    }
+
+    /** 1.0.18: skip to next because the playing episode was deleted (see EXTRA_DELETED). */
+    public static Intent createDeletedNextIntent(Context context) {
+        Intent intent = createIntent(context, KeyEvent.KEYCODE_MEDIA_NEXT);
+        intent.putExtra(EXTRA_DELETED, true);
+        return intent;
     }
 
     /**

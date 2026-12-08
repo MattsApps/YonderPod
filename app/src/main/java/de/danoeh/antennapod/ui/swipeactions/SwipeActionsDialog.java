@@ -22,8 +22,6 @@ import de.danoeh.antennapod.databinding.SwipeactionsDialogBinding;
 import de.danoeh.antennapod.databinding.SwipeactionsPickerBinding;
 import de.danoeh.antennapod.databinding.SwipeactionsPickerItemBinding;
 import de.danoeh.antennapod.databinding.SwipeactionsRowBinding;
-import de.danoeh.antennapod.ui.screen.AllEpisodesFragment;
-import de.danoeh.antennapod.ui.screen.download.CompletedDownloadsFragment;
 import de.danoeh.antennapod.ui.screen.FavoritesFragment;
 import de.danoeh.antennapod.ui.screen.feed.FeedItemlistFragment;
 import de.danoeh.antennapod.ui.screen.PlaybackHistoryFragment;
@@ -53,48 +51,33 @@ public class SwipeActionsDialog {
 
         final MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(context);
 
+        // 1.0.18: the same picker everywhere (remove from history only for history).
         keys = new ArrayList<>();
-        if (tag.equals(QueueFragment.TAG)) {
-            keys.add(new MoveToTopSwipeAction());
-            keys.add(new MoveToBottomSwipeAction());
-            keys.add(new RemoveFromQueueSwipeAction());
-        } else {
-            keys.add(new AddToQueueSwipeAction());
-        }
-        if (!tag.equals(CompletedDownloadsFragment.TAG)) {
-            keys.add(new StartDownloadSwipeAction());
-        }
+        keys.add(new PlayNextSwipeAction());
+        keys.add(new PlayNowSwipeAction());
+        keys.add(new StartDownloadSwipeAction());
         keys.add(new DeleteSwipeAction());
-        if (tag.equals(FavoritesFragment.TAG)) {
-            keys.add(new RemoveFromFavoritesSwipeAction());
-        } else {
-            keys.add(new MarkFavoriteSwipeAction());
-        }
+        keys.add(new RemoveFromQueueSwipeAction());
+        keys.add(new TogglePlaybackStateSwipeAction());
+        keys.add(new MarkFavoriteSwipeAction());
+        keys.add(new RemoveFromFavoritesSwipeAction());
         if (tag.equals(PlaybackHistoryFragment.TAG)) {
             keys.add(new RemoveFromHistorySwipeAction());
         }
-        keys.add(new TogglePlaybackStateSwipeAction());
-        keys.add(new ShareSwipeAction());
 
         String forFragment = "";
         switch (tag) {
-            case AllEpisodesFragment.TAG:
-                forFragment = context.getString(R.string.episodes_label);
-                break;
-            case CompletedDownloadsFragment.TAG:
-                forFragment = context.getString(R.string.downloads_label);
+            case QueueFragment.TAG:
+                forFragment = context.getString(R.string.swipe_list_smart_play);
                 break;
             case FeedItemlistFragment.TAG:
-                forFragment = context.getString(R.string.individual_subscription);
-                break;
-            case QueueFragment.TAG:
-                forFragment = context.getString(R.string.queue_label);
+                forFragment = context.getString(R.string.swipe_list_show_pages);
                 break;
             case PlaybackHistoryFragment.TAG:
-                forFragment = context.getString(R.string.playback_history_label);
+                forFragment = context.getString(R.string.swipe_list_history);
                 break;
             case FavoritesFragment.TAG:
-                forFragment = context.getString(R.string.favorite_episodes_label);
+                forFragment = context.getString(R.string.swipe_list_favourites);
                 break;
             default: break;
         }
@@ -159,7 +142,8 @@ public class SwipeActionsDialog {
             Drawable icon = DrawableCompat.wrap(AppCompatResources.getDrawable(context, action.getActionIcon()));
             icon.mutate();
             icon.setTintMode(PorterDuff.Mode.SRC_ATOP);
-            if ((direction == LEFT && leftAction == action) || (direction == RIGHT && rightAction == action)) {
+            SwipeAction chosen = direction == LEFT ? leftAction : rightAction;
+            if (chosen != null && chosen.getId().equals(action.getId())) {
                 icon.setTint(ThemeUtils.getColorFromAttr(context, action.getActionColor()));
                 item.swipeActionLabel.setTextColor(ThemeUtils.getColorFromAttr(context, action.getActionColor()));
             } else {

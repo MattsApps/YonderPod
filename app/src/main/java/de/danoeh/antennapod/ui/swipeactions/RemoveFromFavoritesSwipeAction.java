@@ -28,7 +28,7 @@ public class RemoveFromFavoritesSwipeAction implements SwipeAction {
 
     @Override
     public String getTitle(Context context) {
-        return context.getString(R.string.remove_from_favorite_label);
+        return context.getString(R.string.swipe_remove_from_favourites);
     }
 
     @Override

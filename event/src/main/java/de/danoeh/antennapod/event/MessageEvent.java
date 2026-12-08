@@ -19,9 +19,18 @@ public class MessageEvent {
         this(message, null, null);
     }
 
+    /** 1.0.18: runs once the message has gone without its action being tapped (or never shows). */
+    @Nullable
+    public final Runnable onGone;
+
     public MessageEvent(String message, Consumer<Context> action, String actionText) {
+        this(message, action, actionText, null);
+    }
+
+    public MessageEvent(String message, Consumer<Context> action, String actionText, @Nullable Runnable onGone) {
         this.message = message;
         this.action = action;
         this.actionText = actionText;
+        this.onGone = onGone;
     }
 }

@@ -28,7 +28,7 @@ public class MarkFavoriteSwipeAction implements SwipeAction {
 
     @Override
     public String getTitle(Context context) {
-        return context.getString(R.string.add_to_favorite_label);
+        return context.getString(R.string.swipe_add_to_favourites);
     }
 
     @Override

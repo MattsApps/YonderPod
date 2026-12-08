@@ -570,8 +570,8 @@
     <string name="pref_back_button_opens_drawer">back button opens drawer</string>
     <string name="pref_back_button_opens_drawer_summary">Pressing the back button on the default page opens the navigation drawer</string>
     <string name="remember_last_page">Remember last page</string>
-    <string name="pref_delete_removes_from_queue_title">delete removes from queue</string>
-    <string name="pref_delete_removes_from_queue_sum">Automatically remove an episode from the queue when it is deleted</string>
+    <string name="pref_delete_removes_from_queue_title">delete removes from playlist and marks played</string>
+    <string name="pref_delete_removes_from_queue_sum">Deleting an episode also takes it out of the playlist and marks it played. Off: delete only removes the file.</string>
     <string name="pref_downloads_button_action_title">play from downloads screen</string>
     <string name="pref_downloads_button_action_sum">Display play button instead of delete button on downloads screen</string>
     <string name="subscriptions_counter_greater_zero">counter greater than zero</string>
@@ -2353,4 +2353,28 @@
     <string name="battery_help_others">Other phones: Settings › Apps › yonder › Battery, then choose Unrestricted, Don\'t optimise or No restrictions. If there\'s a list of sleeping or restricted apps, take yonder out of it.</string>
     <string name="help_topic_battery">Battery settings for recordings</string>
     <string name="help_about_battery">Keep live recordings whole: where to set yonder\'s battery to Unrestricted on your phone.</string>
+    <!-- 1.0.18 swipe actions (draft words, Matt polishes on the phone) -->
+    <string name="swipe_play_next">play next</string>
+    <string name="swipe_play_now">play now</string>
+    <string name="swipe_remove_from_playlist">remove from playlist</string>
+    <string name="swipe_mark_played">mark played</string>
+    <string name="swipe_mark_unplayed">mark unplayed</string>
+    <string name="swipe_mark_played_or_unplayed">mark played or unplayed</string>
+    <string name="swipe_add_to_favourites">add to favourites</string>
+    <string name="swipe_remove_from_favourites">remove from favourites</string>
+    <string name="swipe_list_smart_play">smart play list</string>
+    <string name="swipe_list_show_pages">show pages</string>
+    <string name="swipe_list_history">history</string>
+    <string name="swipe_list_favourites">favourites</string>
+    <plurals name="yonder_deleted_message">
+        <item quantity="one">deleted</item>
+        <item quantity="other">%d deleted</item>
+    </plurals>
+    <plurals name="yonder_removed_from_playlist_message">
+        <item quantity="one">removed from playlist</item>
+        <item quantity="other">%d removed from playlist</item>
+    </plurals>
+    <string name="help_topic_swipes">Swipes</string>
+    <string name="help_about_swipes">Swipe right on an episode to play it next. Swipe left to delete it: it leaves the playlist and is marked played, and undo is offered for a moment. If it isn\'t downloaded, a left swipe takes it out of the playlist instead (on a show page, it marks it played). Change what each swipe does in Tune › advanced › user interface › swipe actions.</string>
+    <string name="help_words_swipes">swipe swipes swiping left right delete play next gesture</string>
 </resources>

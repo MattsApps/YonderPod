@@ -11,9 +11,8 @@ import de.danoeh.antennapod.model.feed.FeedItemFilter;
 
 public interface SwipeAction {
 
-    String MOVE_TO_TOP = "MOVE_TO_TOP";
-    String MOVE_TO_BOTTOM = "MOVE_TO_BOTTOM";
-    String ADD_TO_QUEUE = "ADD_TO_QUEUE";
+    String PLAY_NEXT = "PLAY_NEXT";
+    String PLAY_NOW = "PLAY_NOW";
     String START_DOWNLOAD = "START_DOWNLOAD";
     String MARK_FAV = "MARK_FAV";
     String REMOVE_FROM_FAVORITES = "REMOVE_FROM_FAVORITES";
@@ -21,10 +20,10 @@ public interface SwipeAction {
     String REMOVE_FROM_QUEUE = "REMOVE_FROM_QUEUE";
     String DELETE = "DELETE";
     String REMOVE_FROM_HISTORY = "REMOVE_FROM_HISTORY";
-    String SHARE = "SHARE";
 
     String getId();
 
+    /** The action's name in the picker. */
     String getTitle(Context context);
 
     @DrawableRes
@@ -36,4 +35,30 @@ public interface SwipeAction {
     void performAction(FeedItem item, Fragment fragment, FeedItemFilter filter);
 
     boolean willRemove(FeedItemFilter filter, FeedItem item);
+
+    /**
+     * 1.0.18: the word shown as this row is swiped, in this list (a fragment TAG). It always matches what
+     * the swipe will do.
+     */
+    default String getRevealTitle(Context context, FeedItem item, String list) {
+        return getTitle(context);
+    }
+
+    @DrawableRes
+    default int getRevealIcon(FeedItem item, String list) {
+        return getActionIcon();
+    }
+
+    @AttrRes
+    default int getRevealColor(FeedItem item, String list) {
+        return getActionColor();
+    }
+
+    default void performAction(FeedItem item, Fragment fragment, FeedItemFilter filter, String list) {
+        performAction(item, fragment, filter);
+    }
+
+    default boolean willRemove(FeedItemFilter filter, FeedItem item, String list) {
+        return willRemove(filter, item);
+    }
 }

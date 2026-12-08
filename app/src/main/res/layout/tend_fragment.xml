@@ -163,14 +163,6 @@
                 android:layout_height="wrap_content"
                 android:text="@string/tend_history" />
 
-            <TextView
-                android:id="@+id/tendDownloads"
-                style="@style/Widget.WildInk.Link"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="20dp"
-                android:text="@string/tend_downloads" />
-
             <Space
                 android:layout_width="0dp"
                 android:layout_height="0dp"

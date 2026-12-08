@@ -193,8 +193,8 @@ public class FeedItemMenuHandler {
         } else if (menuItemId == R.id.remove_item && LocalFolders.isAddedFiles(selectedItem.getFeed())) {
             AddedFiles.confirmRemove(context, selectedItem);
         } else if (menuItemId == R.id.remove_item) {
-            LocalDeleteModal.showLocalFeedDeleteWarningIfNecessary(context, Arrays.asList(selectedItem),
-                    () -> DBWriter.deleteFeedMediaOfItem(context, selectedItem.getMedia()));
+            // 1.0.18: one delete everywhere (out of the playlist and marked played when the setting is on).
+            EpisodeDelete.delete(context, selectedItem);
         } else if (menuItemId == R.id.mark_read_item) {
             new EpisodeMultiSelectActionHandler(fragment.getActivity(), R.id.mark_read_item)
                     .handleAction(Collections.singletonList(selectedItem));

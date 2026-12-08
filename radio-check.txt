@@ -1,0 +1,105 @@
+==== Yonder radio check, saved Sat  5 Dec 2026 07:35:36 NZDT ====
+    versionCode=4010016 minSdk=24 targetSdk=36
+    versionName=1.0.15
+
+==== Recorded shows ====
+id  name                                                                                             zone                    weekdays  start_minute  end_minute  method  rewind  live_next  stopped  mobile  source                                                                                                                               status                               last_saved           last_missed          created            
+--  -----------------------------------------------------------------------------------------------  ----------------------  --------  ------------  ----------  ------  ------  ---------  -------  ------  -----------------------------------------------------------------------------------------------------------------------------------  -----------------------------------  -------------------  -------------------  -------------------
+35  George FM · Mon–Sat 1:10 pm                                                                      Pacific/Auckland        126       790           800         LIVE    0       0          0        0       https://digitalstreams.mediaworks.nz/george_net/playlist.m3u8                                                                                                             2026-12-04 13:10:00  2026-12-02 13:10:00  2026-11-28 13:09:04
+38  BBC Radio 4 · Mon–Fri 6:29 pm                                                                    Europe/London           62        1109          1141        QUICK   21600   0          0        0       http://as-hls-ww-live.akamaized.net/pool_55057080/live/ww/bbc_radio_fourfm/bbc_radio_fourfm.isml/bbc_radio_fourfm-audio=320000.m3u8                                       2026-12-04 07:29:00  1970-01-01 12:00:00  2026-11-28 13:38:44
+39  George FM · Every day 7:00 am                                                                    Pacific/Auckland        127       420           490         LIVE    0       0          0        0       https://digitalstreams.mediaworks.nz/george_net/playlist.m3u8                                                                        Recording stopped early, at 7:30 am  2026-12-05 07:00:00  2026-12-05 07:00:00  2026-11-29 12:43:58
+40  BBC 6 Music · Mon–Fri 9:00 am                                                                    Europe/London           62        540           600         QUICK   21600   0          0        0       http://as-hls-ww-live.akamaized.net/pool_81827798/live/ww/bbc_6music/bbc_6music.isml/bbc_6music-audio%3d96000.m3u8                                                        2026-12-04 22:00:00  1970-01-01 12:00:00  2026-11-30 21:52:18
+41  BBC RADIO 1 UK: The biggest new pop and all-day vibes. Londres, Inglaterra · Every day 10:20 pm  America/Bahia_Banderas  127       1340          1360        QUICK   21600   0          0        0       http://as-hls-ww.live.cf.md.bbci.co.uk/pool_01505109/live/ww/bbc_radio_one/bbc_radio_one.isml/bbc_radio_one-audio%3d96000.m3u8                                            2026-12-04 17:20:00  1970-01-01 12:00:00  2026-12-04 11:13:12
+42  George FM · Every day 1:40 pm                                                                    Pacific/Auckland        127       820           880         LIVE    0       0          0        0       https://mediaworks.streamguys1.com/george_net_icy                                                                                    Not recorded                         2026-12-04 11:40:00  2026-12-04 13:40:00  2026-12-04 11:14:22
+43  George FM · Sat 10:00 am                                                                         Pacific/Auckland        64        600           721         LIVE    0       0          0        0       https://mediaworks.streamguys1.com/george_net_icy                                                                                                                         1970-01-01 12:00:00  1970-01-01 12:00:00  2026-12-04 16:49:02
+
+==== Waiting to be published ====
+id  show  airing             
+--  ----  -------------------
+9   39    2026-12-05 07:00:00
+
+==== Recording downloads (WorkManager) ====
+id                                    name                state  tries  enqueued             delay_min  network
+------------------------------------  ------------------  -----  -----  -------------------  ---------  -------
+acd307d8-e8b9-4145-8cf3-3c01ad594ad6  recordingPublish-9  0      0      2026-12-05 07:30:42  39         0      
+06d03cec-18ca-4169-8843-87d0aea61382  recordingBurst-41   0      0      2026-12-05 07:30:42  611        2      
+4fccbc43-7a18-4282-b11e-128e85bcbbcb  recordingBurst-40   0      0      2026-12-05 07:30:42  3811       2      
+4633c44e-dcec-4024-9630-491d12c77f0f  recordingBurst-38   0      0      2026-12-05 07:30:42  32         2      
+dcef776f-cf51-41fe-8abb-7af9253862c2  recordingFirst-40   2      2      2026-12-04 23:03:24  0          2      
+
+==== Recording alarms ====
+
+==== Recording settings flags ====
+    <boolean name="recheckMethod_40" value="false" />
+    <boolean name="recheckMethod_41" value="false" />
+    <boolean name="recheckMethod_31" value="false" />
+    <boolean name="recheckMethod_42" value="false" />
+    <boolean name="recheckMethod_43" value="false" />
+    <boolean name="recheckMethod_35" value="false" />
+    <boolean name="recheckMethod_36" value="false" />
+    <boolean name="methodsRechecked1014" value="true" />
+    <boolean name="recheckMethod_37" value="false" />
+    <boolean name="recheckMethod_39" value="false" />
+    <boolean name="recheckMethod_0" value="false" />
+
+==== Recording check log (last 60 lines) ====
+12-04 14:54:07 Gaps: fetch failed (UnknownHostException), points to CONNECTION
+12-04 14:54:10 Gaps: fetch failed (UnknownHostException), points to CONNECTION
+12-04 14:54:13 Gaps: fetch failed (UnknownHostException), points to CONNECTION
+12-04 14:54:16 Gaps: fetch failed (UnknownHostException), points to CONNECTION
+12-04 14:54:19 Gaps: fetch failed (UnknownHostException), points to CONNECTION
+12-04 14:54:22 Gaps: fetch failed (UnknownHostException), points to CONNECTION
+12-04 14:54:25 Gaps: fetch failed (UnknownHostException), points to CONNECTION
+12-04 14:54:28 Gaps: fetch failed (UnknownHostException), points to CONNECTION
+12-04 14:54:31 Gaps: fetch failed (UnknownHostException), points to CONNECTION
+12-04 14:54:34 Gaps: fetch failed (UnknownHostException), points to CONNECTION
+12-04 14:54:37 Gaps: fetch failed (UnknownHostException), points to CONNECTION
+12-04 14:54:40 Gaps: fetch failed (UnknownHostException), points to CONNECTION
+12-04 14:54:43 Gaps: fetch failed (UnknownHostException), points to CONNECTION
+12-04 14:54:46 Gaps: fetch failed (UnknownHostException), points to CONNECTION
+12-04 14:54:51 Gaps: missing 858 s, cause CONNECTION; missed 858 s in 1 places (CONNECTION:858020)
+12-04 14:54:54 Gaps: fetch failed (SocketException), points to CONNECTION
+12-04 14:54:59 Gaps: missing 5 s, cause CONNECTION; missed 863 s in 2 places (CONNECTION:863532)
+12-04 15:01:02 Remux check for 2026-12-04_1400.part.yrec
+12-04 15:01:07 Remux check: 135236 frames, 0 samples kept whole, 0 time jumps
+12-04 15:01:33 Locks: yonder:liveRecording released after 1h 02m 33s
+12-04 15:01:34 Summary: method live, from https://mediaworks.streamguys1.com/george_net_icy, segments 0, missed 0, retried 0, failed 0, wake lock 1h 02m 33s, gaps: missed 863 s in 2 places (CONNECTION:863532), main cause CONNECTION
+12-04 16:43:08 Rewind check for show 35: tried 1 address(es), best LIVE_ONLY 24 s from https://digitalstreams.mediaworks.nz/george_net/playlist.m3u8; method LIVE
+12-04 16:43:08 Show 35 moved from station 16798 to station 20837; method LIVE
+12-04 16:48:03 Rewind check for show 39: tried 1 address(es), best LIVE_ONLY 0 s from https://mediaworks.streamguys1.com/george_net_icy; method LIVE
+12-04 16:48:23 Rewind check for show 39: tried 1 address(es), best LIVE_ONLY 0 s from https://mediaworks.streamguys1.com/george_net_icy; method LIVE
+12-04 16:49:02 Rewind check for show 0: tried 1 address(es), best LIVE_ONLY 0 s from https://mediaworks.streamguys1.com/george_net_icy; method LIVE
+12-04 16:49:36 Rewind check for show 42: tried 1 address(es), best LIVE_ONLY 0 s from https://mediaworks.streamguys1.com/george_net_icy; method LIVE
+12-04 16:50:05 Rewind check for show 42: tried 1 address(es), best LIVE_ONLY 0 s from https://mediaworks.streamguys1.com/george_net_icy; method LIVE
+12-04 16:51:34 Rewind check for show 43: tried 1 address(es), best LIVE_ONLY 0 s from https://mediaworks.streamguys1.com/george_net_icy; method LIVE
+12-04 17:43:05 Locks: yonder:quickRecording acquired (wake lock yes, Wi-Fi lock yes), timeout 0h 30m 00s
+12-04 17:43:06 Burst: 207 segments
+12-04 17:43:15 Remux check for 2026-12-03_2220.part.yrec
+12-04 17:43:15 Remux check: 31050 frames, 0 samples kept whole, 0 time jumps
+12-04 17:43:17 Locks: yonder:quickRecording released after 0h 00m 11s
+12-04 17:43:18 Summary: method quick, from http://as-hls-ww.live.cf.md.bbci.co.uk/pool_01505109/live/ww/bbc_radio_one/bbc_radio_one.isml/bbc_radio_one-audio%3d96000.m3u8, segments 207, missed 0, retried 0, wake lock 0h 00m 11s
+12-04 18:20:17 Rewind check for show 39: tried 1 address(es), best LIVE_ONLY 23 s from https://digitalstreams.mediaworks.nz/george_net/playlist.m3u8; method LIVE
+12-04 18:20:17 Show 39 moved from station 16798 to station 20837; method LIVE
+12-04 23:02:35 Locks: yonder:quickRecording acquired (wake lock yes, Wi-Fi lock yes), timeout 0h 30m 00s
+12-04 23:02:35 Show 40: an ended airing isn't saved yet, so it downloads now (or once on Wi-Fi)
+12-04 23:02:36 Locks: yonder:quickRecording acquired (wake lock yes, Wi-Fi lock yes), timeout 0h 30m 00s
+12-04 23:02:39 Burst: 582 segments
+12-04 23:02:39 Burst: 582 segments
+12-04 23:03:24 Locks: yonder:quickRecording released after 0h 00m 49s
+12-04 23:03:24 Locks: yonder:quickRecording released after 0h 00m 48s
+12-04 23:03:24 Summary: method quick, from http://as-hls-ww-live.akamaized.net/pool_81827798/live/ww/bbc_6music/bbc_6music.isml/bbc_6music-audio%3d96000.m3u8, segments 582, missed 0, retried 0, wake lock 0h 00m 48s
+12-04 23:03:25 Summary: method quick, from http://as-hls-ww-live.akamaized.net/pool_81827798/live/ww/bbc_6music/bbc_6music.isml/bbc_6music-audio%3d96000.m3u8, segments 582, missed 0, retried 0, wake lock 0h 00m 49s
+12-04 23:09:42 Locks: yonder:quickRecording acquired (wake lock yes, Wi-Fi lock yes), timeout 0h 30m 00s
+12-04 23:09:44 Burst: 582 segments
+12-04 23:10:25 Remux check for 2026-12-04_0900.part.yrec
+12-04 23:10:26 Remux check: 87300 frames, 0 samples kept whole, 0 time jumps
+12-04 23:10:29 Locks: yonder:quickRecording released after 0h 00m 47s
+12-04 23:10:29 Summary: method quick, from http://as-hls-ww-live.akamaized.net/pool_81827798/live/ww/bbc_6music/bbc_6music.isml/bbc_6music-audio%3d96000.m3u8, segments 582, missed 0, retried 0, wake lock 0h 00m 47s
+12-05 06:59:00 Locks: yonder:liveRecording acquired (wake lock yes, Wi-Fi lock yes), timeout 1h 16m 59s
+12-05 06:59:02 Live: recording HLS from https://mediaworks.streamguys1.com:443/george_net/playlist.m3u8
+12-05 06:59:03 Live: the playlist holds 3 segments, 24 s
+12-05 07:30:39 Remux check for 2026-12-05_0700.part.yrec
+12-05 07:30:39 Remux check: 375 frames, 0 samples kept whole, 0 time jumps
+12-05 07:30:42 Locks: yonder:liveRecording acquired (wake lock yes, Wi-Fi lock yes), timeout 0h 45m 18s
+12-05 07:30:43 Live: recording HLS from https://mediaworks.streamguys1.com:443/george_net/playlist.m3u8
+12-05 07:30:44 Live: the playlist holds 3 segments, 24 s

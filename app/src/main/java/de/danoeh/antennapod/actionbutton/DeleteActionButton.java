@@ -8,6 +8,7 @@ import androidx.annotation.StringRes;
 import java.util.Collections;
 
 import de.danoeh.antennapod.R;
+import de.danoeh.antennapod.ui.episodeslist.EpisodeDelete;
 import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.storage.database.DBWriter;
@@ -38,8 +39,8 @@ public class DeleteActionButton extends ItemActionButton {
             return;
         }
 
-        LocalDeleteModal.showLocalFeedDeleteWarningIfNecessary(context, Collections.singletonList(item),
-                () -> DBWriter.deleteFeedMediaOfItem(context, media));
+        // 1.0.18: one delete everywhere (out of the playlist and marked played when the setting is on).
+        EpisodeDelete.delete(context, item);
     }
 
     @Override

@@ -249,7 +249,8 @@ public class EpisodeDownloadWorker extends Worker {
     }
 
     private PendingIntent getDownloadsIntent(Context context) {
-        Intent intent = new MainActivityStarter(context).withFragmentLoaded("DownloadsFragment").getIntent();
+        // 1.0.18: Tend's downloads page went; the download notification opens the download log instead.
+        Intent intent = new MainActivityStarter(context).withDownloadLogsOpen().getIntent();
         return PendingIntent.getActivity(context, R.id.pending_intent_download_service_notification, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }

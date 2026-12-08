@@ -106,9 +106,9 @@ public class DBWriter {
             deleteFeedMediaSynchronous(context, media);
             EventBus.getDefault().post(new FeedItemEvent(media.getItem() != null
                     ? Collections.singletonList(media.getItem()) : Collections.emptyList(), false));
-            if (UserPreferences.shouldDeleteRemoveFromQueue()) {
-                DBWriter.removeQueueItemSynchronous(context, false, media.getItemId());
-            }
+            // 1.0.18: only the file. A delete someone asks for (EpisodeDelete in the app) also takes it out
+            // of the playlist and marks it played when "delete removes from playlist" is on; tidy-ups,
+            // cancelled downloads and auto-delete after playing don't.
         });
     }
 

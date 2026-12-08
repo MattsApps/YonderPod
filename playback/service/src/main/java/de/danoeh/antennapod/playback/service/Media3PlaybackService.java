@@ -582,7 +582,7 @@ public class Media3PlaybackService extends MediaLibraryService {
                 }
             } else if (keyEvent != null && MediaButtonStarter.MEDIA_BUTTON_SOURCE_APP.equals(source)) {
                 if (keyEvent.getKeyCode() == KeyEvent.KEYCODE_MEDIA_NEXT) {
-                    skipToNextEpisode();
+                    skipToNextEpisode(intent.getBooleanExtra(MediaButtonStarter.EXTRA_DELETED, false));
                     return true;
                 }
             } else if (keyEvent != null && source == null
@@ -1944,6 +1944,10 @@ public class Media3PlaybackService extends MediaLibraryService {
      */
     @UnstableApi
     private void startNextInQueue(FeedMedia media, boolean wasSkipped, boolean ended) {
+        startNextInQueue(media, wasSkipped, ended, false);
+    }
+
+    private void startNextInQueue(FeedMedia media, boolean wasSkipped, boolean ended, boolean deleted) {
         if (queueLoaderDisposable != null) {
             queueLoaderDisposable.dispose();
         }
@@ -1963,8 +1967,17 @@ public class Media3PlaybackService extends MediaLibraryService {
                 }
             }
             List<FeedItem> queue = DBReader.getQueue();
-            // Marks it played and takes it out of the playlist before any Smart Play rebuild, as before.
-            updateDatabaseAfterPlayback(media, startPosition, ended, wasSkipped, false);
+            if (deleted) {
+                // 1.0.18: deleted while playing. The rule below still sees the playlist as it was, so the
+                // next in line plays; the episode leaves the playlist and is marked played. The app deletes
+                // the file once its "deleted" message has gone (it can be undone until then).
+                EpisodeEndLog.note(this, "Deleted while playing: " + media.getEpisodeTitle());
+                DBWriter.markItemsPlayed(FeedItem.PLAYED, true, Collections.singletonList(item));
+                DBWriter.removeQueueItem(this, false, item);
+            } else {
+                // Marks it played and takes it out of the playlist before any Smart Play rebuild, as before.
+                updateDatabaseAfterPlayback(media, startPosition, ended, wasSkipped, false);
+            }
             NextUpRule.Choice choice = NextUpRule.afterEpisode(item, ended, wasSkipped, queue,
                     Media3PlaybackService::rebuiltQueue);
             NextUpPreferences.setNothingNew(choice.nothingNewShow);
@@ -2179,13 +2192,18 @@ public class Media3PlaybackService extends MediaLibraryService {
 
     @OptIn(markerClass = UnstableApi.class)
     private void skipToNextEpisode() {
+        skipToNextEpisode(false);
+    }
+
+    /** deleted (1.0.18): the playing episode was deleted; see MediaButtonStarter.EXTRA_DELETED. */
+    private void skipToNextEpisode(boolean deleted) {
         if (liveBuffer != null) {
             goLive();
             return;
         }
         if (currentPlayable != null) {
             saveCurrentPosition();
-            startNextInQueue(currentPlayable, true, false);
+            startNextInQueue(currentPlayable, true, false, deleted);
         }
     }
 

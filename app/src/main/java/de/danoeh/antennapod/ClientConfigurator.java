@@ -26,6 +26,7 @@ import de.danoeh.antennapod.smartplay.app.RecordingGaps;
 import de.danoeh.antennapod.smartplay.app.SmartPlayQueueManager;
 import de.danoeh.antennapod.smartplay.app.ImportedPlayState;
 import de.danoeh.antennapod.smartplay.app.UpdateScheduler;
+import de.danoeh.antennapod.ui.episodeslist.EpisodeDelete;
 import de.danoeh.antennapod.smartplay.app.YonderAutoDownloadManager;
 import de.danoeh.antennapod.smartplay.app.YonderFeedUpdateManager;
 import de.danoeh.antennapod.storage.database.PodDBAdapter;
@@ -88,6 +89,7 @@ public class ClientConfigurator {
         t = ColdStart.now();
         BookTopUpWorker.init(context);
         UpdateScheduler.init(context);
+        EpisodeDelete.finishLeftovers(context);
         ColdStart.timed("background jobs (book top-up, refresh schedule)", t);
         t = ColdStart.now();
         ImportedPlayState.init(context);

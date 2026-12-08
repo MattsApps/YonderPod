@@ -9,6 +9,7 @@ import de.danoeh.antennapod.ui.episodeslist.FeedItemMenuHandler;
 import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.model.feed.FeedItemFilter;
 
+/** Mark played / mark unplayed: one toggle; the row's word shows what it will do (1.0.18). */
 public class TogglePlaybackStateSwipeAction implements SwipeAction {
 
     @Override
@@ -28,7 +29,17 @@ public class TogglePlaybackStateSwipeAction implements SwipeAction {
 
     @Override
     public String getTitle(Context context) {
-        return context.getString(R.string.toggle_played_label);
+        return context.getString(R.string.swipe_mark_played_or_unplayed);
+    }
+
+    @Override
+    public String getRevealTitle(Context context, FeedItem item, String list) {
+        return context.getString(item.isPlayed() ? R.string.swipe_mark_unplayed : R.string.swipe_mark_played);
+    }
+
+    @Override
+    public int getRevealIcon(FeedItem item, String list) {
+        return item.isPlayed() ? R.drawable.ic_mark_unplayed : R.drawable.ic_mark_played;
     }
 
     @Override

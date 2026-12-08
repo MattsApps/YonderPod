@@ -1,0 +1,1079 @@
+diff --git a/app/build.gradle b/app/build.gradle
+index cd4a4d691..ee2b59754 100644
+--- a/app/build.gradle
++++ b/app/build.gradle
+@@ -12,8 +12,8 @@ android {
+         applicationId "com.mattsapps.yonderpod"
+         // Version code schema (kept above AntennaPod's 3120395 so test builds install over it):
+         // "0.9.0" -> 4000900, "0.9.1" -> 4000901, "1.0.0" -> 4010000
+-        versionCode 4010015
+-        versionName "1.0.14"
++        versionCode 4010016
++        versionName "1.0.15"
+     }
+ 
+     signingConfigs {
+diff --git a/app/src/main/java/de/danoeh/antennapod/smartplay/app/FindFragment.java b/app/src/main/java/de/danoeh/antennapod/smartplay/app/FindFragment.java
+index 1d7c5d5ea..43d049164 100644
+--- a/app/src/main/java/de/danoeh/antennapod/smartplay/app/FindFragment.java
++++ b/app/src/main/java/de/danoeh/antennapod/smartplay/app/FindFragment.java
+@@ -53,6 +53,7 @@ public abstract class FindFragment extends Fragment {
+     private ResultAdapter adapter;
+     private EditText query;
+     private TextView status;
++    private View checking;
+     private LinearLayout tabs;
+     private int tab;
+ 
+@@ -95,6 +96,7 @@ public abstract class FindFragment extends Fragment {
+         query = root.findViewById(R.id.findQuery);
+         query.setHint(hint());
+         status = root.findViewById(R.id.findStatus);
++        checking = root.findViewById(R.id.findChecking);
+         tabs = root.findViewById(R.id.findTabs);
+         ListView list = root.findViewById(R.id.findList);
+         adapter = new ResultAdapter();
+@@ -162,6 +164,7 @@ public abstract class FindFragment extends Fragment {
+         }
+         results.clear();
+         adapter.notifyDataSetChanged();
++        checking.setVisibility(View.GONE);
+         String trimmed = text.trim();
+         if (newTab == 0 && trimmed.isEmpty()) {
+             status.setText(R.string.find_type_above);
+@@ -174,6 +177,7 @@ public abstract class FindFragment extends Fragment {
+                 .subscribeOn(Schedulers.io())
+                 .observeOn(AndroidSchedulers.mainThread())
+                 .subscribe(found -> {
++                    checking.setVisibility(View.GONE);
+                     results.addAll(found);
+                     adapter.notifyDataSetChanged();
+                     if (found.isEmpty()) {
+@@ -183,11 +187,27 @@ public abstract class FindFragment extends Fragment {
+                     }
+                 }, error -> {
+                     Log.e(TAG, Log.getStackTraceString(error));
++                    checking.setVisibility(View.GONE);
+                     status.setText(R.string.find_error);
+                     status.setVisibility(View.VISIBLE);
+                 });
+     }
+ 
++    /**
++     * 1.0.15: called from fetch (on its background thread) while it checks the results: the hourglass and
++     * "checking feed quality" show until the list appears.
++     */
++    protected void showChecking() {
++        MAIN.post(() -> {
++            if (checking != null && isAdded() && results.isEmpty()) {
++                status.setVisibility(View.GONE);
++                checking.setVisibility(View.VISIBLE);
++            }
++        });
++    }
++
++    private static final android.os.Handler MAIN = new android.os.Handler(android.os.Looper.getMainLooper());
++
+     private void onChoice(Result result) {
+         query.setText(result.title);
+         tab = 0;
+diff --git a/app/src/main/java/de/danoeh/antennapod/smartplay/app/RadioSearchFragment.java b/app/src/main/java/de/danoeh/antennapod/smartplay/app/RadioSearchFragment.java
+index 48126a106..7e1363dbd 100644
+--- a/app/src/main/java/de/danoeh/antennapod/smartplay/app/RadioSearchFragment.java
++++ b/app/src/main/java/de/danoeh/antennapod/smartplay/app/RadioSearchFragment.java
+@@ -1,6 +1,7 @@
+ package de.danoeh.antennapod.smartplay.app;
+ 
+ import android.content.Context;
++import android.os.Bundle;
+ import android.text.TextUtils;
+ import android.util.Log;
+ import android.widget.Toast;
+@@ -10,6 +11,10 @@ import java.util.HashSet;
+ import java.util.List;
+ import java.util.Locale;
+ import java.util.Set;
++import java.util.concurrent.ExecutorService;
++import java.util.concurrent.Executors;
++import java.util.concurrent.Future;
++import java.util.concurrent.TimeUnit;
+ 
+ import de.danoeh.antennapod.R;
+ import de.danoeh.antennapod.model.feed.FeedItem;
+@@ -23,6 +28,31 @@ public class RadioSearchFragment extends FindFragment {
+     private static final String TAG = "RadioSearch";
+     private static final String COUNTRY = "country:";
+     private static final String TAG_PREFIX = "tag:";
++    private static final String ARG_MOVE_SHOW = "moveShow";
++    /** 1.0.15: the list appears when the rewind checks finish, or after this at most. */
++    private static final long CHECK_LIMIT_MILLIS = 3000;
++    private static final ExecutorService CHECKS = Executors.newFixedThreadPool(8, runnable -> {
++        Thread thread = new Thread(runnable, "RadioSearchCheck");
++        thread.setDaemon(true);
++        return thread;
++    });
++
++    /**
++     * 1.0.15: "other streams may be available" on a live show's page: a station search with the station's
++     * name typed in. Picking a result follows it as a new station in the usual way and moves the show to it.
++     */
++    public static RadioSearchFragment toMoveShow(String stationName, long showId) {
++        RadioSearchFragment fragment = new RadioSearchFragment();
++        Bundle args = new Bundle();
++        args.putString(ARG_QUERY, stationName);
++        args.putLong(ARG_MOVE_SHOW, showId);
++        fragment.setArguments(args);
++        return fragment;
++    }
++
++    private long moveShowId() {
++        return getArguments() != null ? getArguments().getLong(ARG_MOVE_SHOW, -1) : -1;
++    }
+ 
+     @Override
+     protected int world() {
+@@ -125,7 +155,76 @@ public class RadioSearchFragment extends FindFragment {
+             result.done = added.contains(station.streamUrl) || names.contains(station.name);
+             results.add(result);
+         }
+-        return results;
++        return bestForRecordingFirst(app, results);
++    }
++
++    /**
++     * 1.0.15: only results that stream in chunks (HLS) are checked for rewind: a quick look at the playlist,
++     * no audio, sent with the plain Yonder User-Agent and no listener tag (these threads never set one), the
++     * same way recording checks a station (Recorder.rewindCandidates, so a ".norewind" address or a stream
++     * inside a master playlist counts). Results that can rewind are labelled "best for recording" and come
++     * first, otherwise in the directory's order. Checks still running after 3 seconds are dropped: those
++     * results get no label, and the list never changes once it's shown.
++     */
++    private List<Result> bestForRecordingFirst(Context app, List<Result> results) {
++        List<Result> chunked = new ArrayList<>();
++        for (Result result : results) {
++            RadioBrowser.Station station = (RadioBrowser.Station) result.payload;
++            if (station != null && (station.hls
++                    || station.streamUrl.toLowerCase(Locale.ROOT).contains(".m3u8"))) {
++                chunked.add(result);
++            }
++        }
++        if (chunked.isEmpty()) {
++            return results;
++        }
++        showChecking();
++        List<Future<Boolean>> checks = new ArrayList<>();
++        for (Result result : chunked) {
++            String url = ((RadioBrowser.Station) result.payload).streamUrl;
++            checks.add(CHECKS.submit(() -> canRewind(url)));
++        }
++        long deadline = System.currentTimeMillis() + CHECK_LIMIT_MILLIS;
++        Set<Result> rewinds = new HashSet<>();
++        for (int i = 0; i < checks.size(); i++) {
++            Future<Boolean> check = checks.get(i);
++            try {
++                long left = deadline - System.currentTimeMillis();
++                Boolean rewind = left > 0 ? check.get(left, TimeUnit.MILLISECONDS)
++                        : check.isDone() ? check.get() : null;
++                if (Boolean.TRUE.equals(rewind)) {
++                    rewinds.add(chunked.get(i));
++                }
++            } catch (Exception e) {
++                // not checked in time, or the check failed: no label
++            }
++        }
++        for (Future<Boolean> check : checks) {
++            check.cancel(true);
++        }
++        Log.d(TAG, "Checked " + chunked.size() + " chunked results, " + rewinds.size() + " can rewind");
++        List<Result> ordered = new ArrayList<>();
++        for (Result result : results) {
++            if (rewinds.contains(result)) {
++                String label = app.getString(R.string.radio_best_for_recording);
++                result.meta = TextUtils.isEmpty(result.meta) ? label
++                        : label + app.getString(R.string.detail_separator) + result.meta;
++                ordered.add(result);
++            }
++        }
++        for (Result result : results) {
++            if (!rewinds.contains(result)) {
++                ordered.add(result);
++            }
++        }
++        return ordered;
++    }
++
++    private static boolean canRewind(String url) {
++        String[] chosen = {url};
++        de.danoeh.antennapod.smartplay.radio.RewindWindow window = Recorder.bestWindow(
++                Recorder.rewindCandidates(url, Integer.MAX_VALUE), chosen);
++        return window != null && window.getKind() == de.danoeh.antennapod.smartplay.radio.RewindWindow.Kind.REWIND;
+     }
+ 
+     @Override
+@@ -138,12 +237,14 @@ public class RadioSearchFragment extends FindFragment {
+         RadioBrowser.Station station = (RadioBrowser.Station) result.payload;
+         add(station, () -> {
+             result.done = true;
+-        }, true);
++        }, moveShowId() < 0);
+     }
+ 
+     private void add(RadioBrowser.Station found, Runnable onDone, boolean play) {
+         Context app = requireContext().getApplicationContext();
+         Toast.makeText(app, getString(R.string.radio_adding, found.name), Toast.LENGTH_SHORT).show();
++        long moveShow = moveShowId();
++        String[] moved = {null};
+         disposables.add(Single.fromCallable(() -> {
+             String mimeType = found.hls ? MediaItemAdapter.MIME_HLS : null;
+             String streamUrl = found.streamUrl;
+@@ -155,14 +256,27 @@ public class RadioSearchFragment extends FindFragment {
+                 Log.d(TAG, "Could not check " + found.streamUrl);
+             }
+             RadioBrowser.countClick(found.id);
+-            return Radio.add(app, found.name, streamUrl, mimeType, found.homepage, found.logoUrl,
++            FeedItem station = Radio.add(app, found.name, streamUrl, mimeType, found.homepage, found.logoUrl,
+                     new RadioPreferences.Station(found.country, found.countryCode, found.codec, found.bitrate,
+                             found.id, RadioPreferences.Quality.STANDARD));
++            if (moveShow >= 0 && Recordings.moveShow(app, moveShow, station)) {
++                RecordingStore.Show show = RecordingStore.getInstance(app).getShow(moveShow);
++                moved[0] = app.getString(R.string.show_moved_to_station, show != null ? show.name : "",
++                        station.getTitle());
++            }
++            return station;
+         })
+                 .subscribeOn(Schedulers.io())
+                 .observeOn(AndroidSchedulers.mainThread())
+                 .subscribe(station -> {
+                     onDone.run();
++                    if (moved[0] != null) {
++                        Toast.makeText(app, moved[0], Toast.LENGTH_LONG).show();
++                        if (isAdded()) {
++                            getParentFragmentManager().popBackStack();
++                        }
++                        return;
++                    }
+                     if (play) {
+                         RadioFragment.play(app, station);
+                     }
+diff --git a/app/src/main/java/de/danoeh/antennapod/smartplay/app/RadioStationDialog.java b/app/src/main/java/de/danoeh/antennapod/smartplay/app/RadioStationDialog.java
+index 5041b529a..3e96752fa 100644
+--- a/app/src/main/java/de/danoeh/antennapod/smartplay/app/RadioStationDialog.java
++++ b/app/src/main/java/de/danoeh/antennapod/smartplay/app/RadioStationDialog.java
+@@ -8,6 +8,8 @@ import android.widget.EditText;
+ import android.widget.RadioGroup;
+ import android.widget.TextView;
+ 
++import androidx.annotation.Nullable;
++
+ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+ 
+ import java.util.List;
+@@ -38,6 +40,7 @@ public final class RadioStationDialog {
+         RadioGroup quality = view.findViewById(R.id.station_quality);
+         TextView details = view.findViewById(R.id.station_details);
+         TextView rewind = view.findViewById(R.id.station_rewind);
++        TextView rewindLabel = view.findViewById(R.id.station_rewind_label);
+         RadioPreferences.Station saved = RadioPreferences.get(station.getId());
+         name.setText(station.getTitle());
+         String currentShort = Radio.shortName(context, station);
+@@ -64,7 +67,8 @@ public final class RadioStationDialog {
+         Disposable check = streamUrl == null ? null : Single.fromCallable(() -> rewindReport(context, streamUrl))
+                 .subscribeOn(Schedulers.io())
+                 .observeOn(AndroidSchedulers.mainThread())
+-                .subscribe(rewind::setText, error -> rewind.setText(R.string.radio_rewind_unknown));
++                .subscribe(report -> showReport(context, report, rewindLabel, rewind),
++                        error -> rewind.setText(R.string.radio_rewind_unknown));
+         Context app = context.getApplicationContext();
+         new MaterialAlertDialogBuilder(context)
+                 .setTitle(R.string.radio_edit)
+@@ -98,16 +102,59 @@ public final class RadioStationDialog {
+                 .show();
+     }
+ 
+-    static String rewindReport(Context context, String url) {
++    /** What the station settings say about rewinding: a label (1.0.15), and the address details under it. */
++    static final class RewindReport {
++        /** "best for recording", "live recording: keep yonder's battery unrestricted", or null. */
++        @Nullable
++        final String label;
++        final boolean liveOnly;
++        /** The address details (1.0.14's wording), or null when the label says it all. */
++        @Nullable
++        final String detail;
++
++        RewindReport(@Nullable String label, boolean liveOnly, @Nullable String detail) {
++            this.label = label;
++            this.liveOnly = liveOnly;
++            this.detail = detail;
++        }
++    }
++
++    static RewindReport rewindReport(Context context, String url) {
+         RewindWindow own = checkQuietly(url);
+         // Includes the rewindable version of the stream inside a master playlist (1.0.14).
+         List<String> versions = Recorder.rewindCandidates(url, Integer.MAX_VALUE);
+         versions.remove(url);
++        RewindWindow other = versions.isEmpty() ? null : checkQuietly(versions.get(0));
++        boolean rewinds = isKind(own, RewindWindow.Kind.REWIND) || isKind(other, RewindWindow.Kind.REWIND);
++        boolean liveOnly = !rewinds && (isKind(own, RewindWindow.Kind.LIVE_ONLY)
++                || isKind(other, RewindWindow.Kind.LIVE_ONLY));
++        String detail;
+         if (versions.isEmpty()) {
+-            return own != null ? rewindText(context, own) : context.getString(R.string.radio_rewind_unknown);
++            // 1.0.15: the live-only line is replaced by the label; the rest stay as details.
++            detail = liveOnly ? null : own != null ? rewindText(context, own)
++                    : context.getString(R.string.radio_rewind_unknown);
++        } else {
++            detail = context.getString(R.string.radio_rewind_both, rewindShort(context, own),
++                    rewindShort(context, other));
++        }
++        String label = rewinds ? context.getString(R.string.radio_best_for_recording)
++                : liveOnly ? context.getString(R.string.radio_live_recording_battery) : null;
++        return new RewindReport(label, liveOnly, detail);
++    }
++
++    private static boolean isKind(@Nullable RewindWindow window, RewindWindow.Kind kind) {
++        return window != null && window.getKind() == kind;
++    }
++
++    private static void showReport(Context context, RewindReport report, TextView label, TextView detail) {
++        label.setVisibility(report.label != null ? View.VISIBLE : View.GONE);
++        label.setText(report.label);
++        if (report.liveOnly) {
++            // Yonder's own battery settings page (never the one-tap ignore-optimisation request).
++            label.setOnClickListener(v -> UpdateScheduleFragment.fixBatteryOptimisation(context));
+         }
+-        return context.getString(R.string.radio_rewind_both, rewindShort(context, own),
+-                rewindShort(context, checkQuietly(versions.get(0))));
++        detail.setVisibility(report.detail != null ? View.VISIBLE : View.GONE);
++        detail.setText(report.detail);
+     }
+ 
+     private static RewindWindow checkQuietly(String url) {
+diff --git a/app/src/main/java/de/danoeh/antennapod/smartplay/app/Recorder.java b/app/src/main/java/de/danoeh/antennapod/smartplay/app/Recorder.java
+index f92a7430c..8be456837 100644
+--- a/app/src/main/java/de/danoeh/antennapod/smartplay/app/Recorder.java
++++ b/app/src/main/java/de/danoeh/antennapod/smartplay/app/Recorder.java
+@@ -214,6 +214,10 @@ public final class Recorder {
+                     playlist = HlsSegments.parse(text(mediaUrl), System.currentTimeMillis());
+                 } catch (IOException e) {
+                     note(part, "Live: playlist fetch failed, retrying: " + e.getMessage());
++                    RecordingGaps.Watch watch = RecordingGaps.current();
++                    if (watch != null) {
++                        watch.error(e);
++                    }
+                     sleep(5000, stop);
+                     continue;
+                 }
+@@ -242,13 +246,25 @@ public final class Recorder {
+                             stats.missed += (int) gone;
+                             note(part, "Live: " + gone
+                                     + " segments had left the playlist before segment " + segment.getSequence());
++                            RecordingGaps.Watch watch = RecordingGaps.current();
++                            if (watch != null) {
++                                // Their own lengths are gone with them: the segments around them stand in.
++                                watch.missingBetween(segment.getStart() - gone * segment.getDurationMillis(),
++                                        segment.getStart());
++                            }
+                         }
+                         lastSequence = Math.max(lastSequence, segment.getSequence());
+                         byte[] audio = fetchSegment(StreamLinks.resolve(mediaUrl, segment.getUri()), part,
+                                 segment.getSequence(), stats);
++                        RecordingGaps.Watch watch = RecordingGaps.current();
+                         if (audio != null) {
+                             out.write(audio);
+                             stats.segments++;
++                            if (watch != null) {
++                                watch.received();
++                            }
++                        } else if (watch != null) {
++                            watch.missingBetween(segment.getStart(), segment.getEnd());
+                         }
+                     }
+                 }
+@@ -282,6 +298,10 @@ public final class Recorder {
+                 }
+                 return audio;
+             } catch (IOException e) {
++                RecordingGaps.Watch watch = RecordingGaps.current();
++                if (watch != null) {
++                    watch.error(e);
++                }
+                 if (attempt >= SEGMENT_RETRIES) {
+                     stats.failed++;
+                     note(part, "Live: segment " + sequence + " failed after " + (attempt + 1) + " tries: "
+@@ -297,6 +317,10 @@ public final class Recorder {
+ 
+     private static Saved recordProgressive(String url, File part, StopSignal stop) throws IOException {
+         long written = 0;
++        RecordingGaps.Watch watch = RecordingGaps.current();
++        // 1.0.15: from the last audio before a drop (or stall) to the first audio after it is missed time.
++        long lastAudio = 0;
++        boolean dropped = false;
+         try (OutputStream out = encryptedOutput(part)) {
+             while (!stop.shouldStop()) {
+                 Request request = new Request.Builder().url(url).build();
+@@ -310,15 +334,39 @@ public final class Recorder {
+                     byte[] buffer = new byte[16 * 1024];
+                     int read;
+                     while (!stop.shouldStop() && (read = in.read(buffer)) != -1) {
++                        long now = System.currentTimeMillis();
++                        if (dropped && watch != null) {
++                            watch.missingBetween(lastAudio, now);
++                        }
++                        if (dropped || lastAudio == 0) {
++                            if (watch != null) {
++                                watch.received();
++                            }
++                        }
++                        dropped = false;
++                        lastAudio = now;
+                         out.write(buffer, 0, read);
+                         written += read;
+                     }
++                    if (!stop.shouldStop() && lastAudio > 0) {
++                        dropped = true; // the station ended the stream; reconnecting
++                    }
+                 } catch (IOException e) {
+                     Log.d(TAG, "Stream dropped, reconnecting: " + e.getMessage());
++                    if (lastAudio > 0) {
++                        dropped = true;
++                    }
++                    if (watch != null) {
++                        watch.error(e);
++                    }
+                     sleep(3000, stop);
+                 }
+             }
+         }
++        if (dropped && watch != null) {
++            // Still not back when the recording ended.
++            watch.missingBetween(lastAudio, System.currentTimeMillis());
++        }
+         if (written == 0) {
+             FileUtils.deleteQuietly(part);
+             throw new IOException("Nothing was recorded");
+@@ -604,7 +652,7 @@ public final class Recorder {
+      * must never be read whole). Gives up after 15 seconds and reads at most 512 KB.
+      */
+     @Nullable
+-    private static String playlistText(String url) throws IOException {
++    static String playlistText(String url) throws IOException {
+         Request request = new Request.Builder().url(url).build();
+         try (Response response = RecordingHttp.client().newBuilder().callTimeout(15, TimeUnit.SECONDS).build()
+                 .newCall(request).execute()) {
+@@ -713,8 +761,17 @@ public final class Recorder {
+     /** Sleeps in one-second steps, so a stopped or deleted recording ends within a second. */
+     private static void sleep(long millis, StopSignal stop) {
+         long until = System.currentTimeMillis() + millis;
++        RecordingGaps.Watch watch = RecordingGaps.current();
+         while (!stop.shouldStop() && System.currentTimeMillis() < until) {
+-            sleep(Math.min(1000, until - System.currentTimeMillis()));
++            long asked = Math.min(1000, until - System.currentTimeMillis());
++            long elapsed = android.os.SystemClock.elapsedRealtime();
++            long uptime = android.os.SystemClock.uptimeMillis();
++            sleep(asked);
++            if (watch != null) {
++                // 1.0.15: a phone that slept with the wake lock held, or a Yonder paused while it was awake.
++                watch.slept(asked, android.os.SystemClock.elapsedRealtime() - elapsed,
++                        android.os.SystemClock.uptimeMillis() - uptime);
++            }
+         }
+     }
+ 
+diff --git a/app/src/main/java/de/danoeh/antennapod/smartplay/app/RecordingBurstWorker.java b/app/src/main/java/de/danoeh/antennapod/smartplay/app/RecordingBurstWorker.java
+index e0ea82483..bf5b78a10 100644
+--- a/app/src/main/java/de/danoeh/antennapod/smartplay/app/RecordingBurstWorker.java
++++ b/app/src/main/java/de/danoeh/antennapod/smartplay/app/RecordingBurstWorker.java
+@@ -59,6 +59,8 @@ public class RecordingBurstWorker extends Worker {
+         try {
+             Recorder.Saved saved;
+             RecordingRecovery.begin(context, part, show.id, airing, 0, 0, false);
++            // 1.0.15: a quick save gets the whole airing or nothing, so it misses nothing: "missed: none".
++            RecordingGaps.begin(context, part, airing.getStart(), airing.getEnd());
+             RecordingHttp.begin(Recordings.userAgent(context, show));
+             locks = RecordingLocks.acquire(context, RecordingLocks.QUICK, part, QUICK_LOCK_MILLIS);
+             try {
+@@ -96,6 +98,7 @@ public class RecordingBurstWorker extends Worker {
+                         + ", segments " + stats.segments + ", missed 0, retried 0, wake lock "
+                         + RecordingLocks.duration(locks.heldMillis()));
+             }
++            RecordingGaps.end();
+             RecordingRecovery.end(context, part);
+         }
+         RecordingStore.Show latest = RecordingStore.getInstance(context).getShow(showId);
+diff --git a/app/src/main/java/de/danoeh/antennapod/smartplay/app/RecordingRecovery.java b/app/src/main/java/de/danoeh/antennapod/smartplay/app/RecordingRecovery.java
+index 66a9c4f3d..ba17872c8 100644
+--- a/app/src/main/java/de/danoeh/antennapod/smartplay/app/RecordingRecovery.java
++++ b/app/src/main/java/de/danoeh/antennapod/smartplay/app/RecordingRecovery.java
+@@ -150,9 +150,25 @@ final class RecordingRecovery {
+         }
+         if (cutShort) {
+             Recordings.note(context, show.id, airing.getStart(), cutShortText(context, stoppedAt, unfinished.pid));
++            RecordingGaps.markCutShort(context, saved.file, stoppedAt,
++                    stoppedAt < bootTime() ? RecordingGaps.Cause.UNKNOWN
++                            : stoppedCause(context, unfinished.pid, stoppedAt - 60_000L, Long.MAX_VALUE));
+         }
+     }
+ 
++    /**
++     * 1.0.15: why Yonder wasn't running, as a gap cause. Only Android's own record (Android 11 and newer) of
++     * ending Yonder's process to free memory or resources counts as "Android stopped it"; the phone turning
++     * off, the listener closing Yonder, a crash or no record at all is "not sure".
++     */
++    static RecordingGaps.Cause stoppedCause(Context context, int pid, long from, long to) {
++        if (bootTime() > from) {
++            return RecordingGaps.Cause.UNKNOWN; // the phone was off
++        }
++        return exitCause(context, pid, from, to) == Cause.ANDROID
++                ? RecordingGaps.Cause.ANDROID : RecordingGaps.Cause.UNKNOWN;
++    }
++
+     /** "Cut short — recording stopped at 9:42 because …", as plainly as the cause can be known. */
+     static String cutShortText(Context context, long stoppedAt, int pid) {
+         String time = ScheduleText.time(context, stoppedAt);
+diff --git a/app/src/main/java/de/danoeh/antennapod/smartplay/app/RecordingService.java b/app/src/main/java/de/danoeh/antennapod/smartplay/app/RecordingService.java
+index ff7fbef8f..df94eca10 100644
+--- a/app/src/main/java/de/danoeh/antennapod/smartplay/app/RecordingService.java
++++ b/app/src/main/java/de/danoeh/antennapod/smartplay/app/RecordingService.java
+@@ -60,6 +60,8 @@ public class RecordingService extends Service {
+         volatile boolean extra;
+         /** The wake lock and Wi-Fi lock held while this recording runs (1.0.14). */
+         volatile RecordingLocks locks;
++        /** What this recording has missed so far (1.0.15). */
++        volatile RecordingGaps.Watch watch;
+ 
+         Control(long start, long end, long stopAt) {
+             this.start = start;
+@@ -94,6 +96,10 @@ public class RecordingService extends Service {
+         if (newEnd <= now) {
+             control.stoppedByListener = true;
+         }
++        RecordingGaps.Watch watch = control.watch;
++        if (watch != null && !control.extra) {
++            watch.setShowEnd(newEnd);
++        }
+         RecordingLocks locks = control.locks;
+         if (locks != null && control.stopAt > now) {
+             locks.renew(control.stopAt - now);
+@@ -290,6 +296,24 @@ public class RecordingService extends Service {
+             locks = RecordingLocks.acquire(context, RecordingLocks.LIVE, part,
+                     control.stopAt - System.currentTimeMillis());
+             control.locks = locks;
++            // 1.0.15: what the recording misses, counted inside the show only (not the padding).
++            RecordingGaps.Watch watch = RecordingGaps.begin(context, part, extra ? extraStart : airing.getStart(),
++                    extra ? extraEnd : control.end);
++            control.watch = watch;
++            if (late != null) {
++                // Yonder wasn't running when the show began.
++                watch.missingBetween(airing.getStart(), began,
++                        RecordingRecovery.stoppedCause(context, -1, airing.getStart(), began));
++            } else if (extra) {
++                // The rest of a show cut short: the time Yonder wasn't running before it picked up again.
++                RecordingGaps.Record main = RecordingGaps.forFile(context,
++                        Recorder.finalFile(folder, Recordings.fileName(show, airing)).getAbsolutePath());
++                if (main != null && main.cutShort && main.cutAt > 0
++                        && extraStart > main.cutAt + RecordingRecovery.SHORT_BY_MILLIS) {
++                    watch.missingBetween(main.cutAt, extraStart,
++                            main.stoppedCause != null ? main.stoppedCause : RecordingGaps.Cause.UNKNOWN);
++                }
++            }
+             RecordingHttp.begin(Recordings.userAgent(context, show));
+             try {
+                 saved = Recorder.recordLive(url, mimeType, part, () -> destroyed || control.discard
+@@ -320,6 +344,8 @@ public class RecordingService extends Service {
+                 Recordings.saved(context, current, saved, recorded, finished, finished);
+             }
+             if (!control.stoppedByListener && finished < control.stopAt - RecordingRecovery.SHORT_BY_MILLIS) {
++                RecordingGaps.markCutShort(context, saved.file, finished,
++                        cutShort ? RecordingGaps.Cause.ANDROID : RecordingGaps.Cause.UNKNOWN);
+                 String time = ScheduleText.time(context, finished);
+                 Recordings.note(context, show.id, airing.getStart(), getString(cutShort
+                         ? R.string.recording_cut_short_android : R.string.recording_cut_short_unknown, time));
+@@ -343,8 +369,10 @@ public class RecordingService extends Service {
+                 Recorder.note(part, "Summary: method live, from " + stats.recordedFrom.replaceAll("\\?.*", "")
+                         + ", segments " + stats.segments + ", missed " + stats.missed + ", retried "
+                         + stats.retried + ", failed " + stats.failed + ", wake lock "
+-                        + RecordingLocks.duration(locks.heldMillis()));
++                        + RecordingLocks.duration(locks.heldMillis())
++                        + (control.watch != null ? ", gaps: " + RecordingGaps.debug(control.watch.record()) : ""));
+             }
++            RecordingGaps.end();
+             CONTROLS.remove(show.id, control);
+             if (part != null) {
+                 RecordingRecovery.end(context, part);
+diff --git a/app/src/main/java/de/danoeh/antennapod/smartplay/app/RecordingStore.java b/app/src/main/java/de/danoeh/antennapod/smartplay/app/RecordingStore.java
+index fb02afe7a..319ff915a 100644
+--- a/app/src/main/java/de/danoeh/antennapod/smartplay/app/RecordingStore.java
++++ b/app/src/main/java/de/danoeh/antennapod/smartplay/app/RecordingStore.java
+@@ -16,11 +16,12 @@ import de.danoeh.antennapod.smartplay.radio.ShowTimes;
+ 
+ public class RecordingStore extends SQLiteOpenHelper {
+     private static final String DATABASE_NAME = "recordings.db";
+-    private static final int DATABASE_VERSION = 8;
++    private static final int DATABASE_VERSION = 9;
+     private static final String SHOWS = "shows";
+     private static final String PENDING = "pending";
+     private static final String FINISHED = "finished";
+     private static final String UNFINISHED = "unfinished";
++    private static final String GAPS = "gaps";
+ 
+     private static RecordingStore instance;
+ 
+@@ -156,6 +157,17 @@ public class RecordingStore extends SQLiteOpenHelper {
+         createFinished(db);
+         db.execSQL("ALTER TABLE " + FINISHED + " ADD COLUMN covered INTEGER NOT NULL DEFAULT 0");
+         createUnfinished(db);
++        createGaps(db);
++    }
++
++    /**
++     * 1.0.15: what each recording missed, by its finished file's path (the same path while it's held and once
++     * it's saved). Written as gaps happen, so a recording cut short keeps what it knew.
++     */
++    private static void createGaps(SQLiteDatabase db) {
++        db.execSQL("CREATE TABLE " + GAPS + " (file TEXT PRIMARY KEY, missed INTEGER NOT NULL DEFAULT 0, "
++                + "places INTEGER NOT NULL DEFAULT 0, cut_short INTEGER NOT NULL DEFAULT 0, "
++                + "cut_at INTEGER NOT NULL DEFAULT 0, causes TEXT, stopped_cause TEXT, at INTEGER NOT NULL)");
+     }
+ 
+     /** When each saved recording actually finished recording, by its guid. Delete times count from this. */
+@@ -204,6 +216,52 @@ public class RecordingStore extends SQLiteOpenHelper {
+             // 1.0.13: the listener tag is one per station (RadioPreferences); the old per-recording tags go.
+             db.execSQL("UPDATE " + SHOWS + " SET listener_tag = NULL");
+         }
++        if (oldVersion < 9) {
++            createGaps(db);
++        }
++    }
++
++    /** A recording's gaps row (1.0.15), or null if it has none (recordings made before 1.0.15). */
++    public synchronized RecordingGaps.Record getGaps(String file) {
++        if (file == null) {
++            return null;
++        }
++        try (Cursor cursor = getReadableDatabase().query(GAPS, null, "file = ?", new String[] {file},
++                null, null, null)) {
++            if (!cursor.moveToFirst()) {
++                return null;
++            }
++            RecordingGaps.Record record = new RecordingGaps.Record();
++            record.missedMillis = cursor.getLong(cursor.getColumnIndexOrThrow("missed"));
++            record.places = cursor.getInt(cursor.getColumnIndexOrThrow("places"));
++            record.cutShort = cursor.getInt(cursor.getColumnIndexOrThrow("cut_short")) != 0;
++            record.cutAt = cursor.getLong(cursor.getColumnIndexOrThrow("cut_at"));
++            record.readCauses(cursor.getString(cursor.getColumnIndexOrThrow("causes")));
++            record.stoppedCause = RecordingGaps.Cause.parse(
++                    cursor.getString(cursor.getColumnIndexOrThrow("stopped_cause")));
++            return record;
++        }
++    }
++
++    public synchronized void putGaps(String file, RecordingGaps.Record record) {
++        if (file == null) {
++            return;
++        }
++        ContentValues values = new ContentValues();
++        values.put("file", file);
++        values.put("missed", record.missedMillis);
++        values.put("places", record.places);
++        values.put("cut_short", record.cutShort ? 1 : 0);
++        values.put("cut_at", record.cutAt);
++        values.put("causes", record.writeCauses());
++        values.put("stopped_cause", record.stoppedCause != null ? record.stoppedCause.name() : null);
++        values.put("at", System.currentTimeMillis());
++        getWritableDatabase().insertWithOnConflict(GAPS, null, values, SQLiteDatabase.CONFLICT_REPLACE);
++    }
++
++    /** Drops gaps rows for recordings long gone (every recording goes within 48 hours of ending). */
++    public synchronized void pruneGaps(long before) {
++        getWritableDatabase().delete(GAPS, "at < ?", new String[] {String.valueOf(before)});
+     }
+ 
+     public synchronized List<Show> getShows() {
+diff --git a/app/src/main/java/de/danoeh/antennapod/smartplay/app/Recordings.java b/app/src/main/java/de/danoeh/antennapod/smartplay/app/Recordings.java
+index bb727f5e8..e378d826f 100644
+--- a/app/src/main/java/de/danoeh/antennapod/smartplay/app/Recordings.java
++++ b/app/src/main/java/de/danoeh/antennapod/smartplay/app/Recordings.java
+@@ -652,6 +652,72 @@ public final class Recordings {
+         }
+     }
+ 
++    /**
++     * 1.0.15: the plain line at the top of a live show's page, or null for a show that downloads in one go.
++     * Live means the show's method is live (a show waiting for its rewind recheck at the next airing is live
++     * until it passes); a quick show whose next airing is live only after a failed download doesn't count.
++     */
++    @Nullable
++    public static String liveLine(Context context, @Nullable RecordingStore.Show show) {
++        if (show == null || show.method() != RecordingRules.Method.LIVE) {
++            return null;
++        }
++        long minutes = show.spec().durationMillis() / 60_000L;
++        int hours = (int) (minutes / 60);
++        int rest = (int) (minutes % 60);
++        android.content.res.Resources res = context.getResources();
++        String length;
++        if (hours > 0 && rest > 0) {
++            length = context.getString(R.string.live_show_hours_minutes,
++                    res.getQuantityString(R.plurals.live_show_hours, hours, hours),
++                    res.getQuantityString(R.plurals.live_show_minutes, rest, rest));
++        } else if (hours > 0) {
++            length = res.getQuantityString(R.plurals.live_show_hours, hours, hours);
++        } else {
++            length = res.getQuantityString(R.plurals.live_show_minutes, rest, rest);
++        }
++        return context.getString(R.string.live_show_battery_line, length);
++    }
++
++    /**
++     * 1.0.15: moves a show to another station. The show itself stays (name, days, times, length, padding,
++     * "play in…", its feed and so its place in every smart play's rules and priority feeds, its saved
++     * recordings); only its station, and so its address, change. It gets a fresh rewind check. A recording
++     * running now carries on from the old station and the move applies from the next airing (the recording
++     * schedules the next airing from the show as stored when it finishes). Returns false if nothing moved.
++     * Runs network checks: call it off the main thread.
++     */
++    public static boolean moveShow(Context context, long showId, FeedItem station) {
++        RecordingStore store = RecordingStore.getInstance(context);
++        RecordingStore.Show show = store.getShow(showId);
++        if (show == null || station == null || show.stationItemId == station.getId()) {
++            return false;
++        }
++        long oldStation = show.stationItemId;
++        show.stationItemId = station.getId();
++        show.preferLiveNext = false;
++        prefs(context).edit().remove(KEY_QUICK_UNSUPPORTED + show.id).apply();
++        checkMethod(context, show);
++        // Stored as it is now apart from the moved fields, so nothing changed meanwhile is undone.
++        RecordingStore.Show stored = store.getShow(showId);
++        if (stored == null) {
++            return false;
++        }
++        stored.stationItemId = show.stationItemId;
++        stored.preferLiveNext = false;
++        stored.sourceUrl = show.sourceUrl;
++        stored.rewindSeconds = show.rewindSeconds;
++        stored.method = show.method;
++        store.update(stored);
++        Recorder.noteIn(context.getNoBackupFilesDir(), "Show " + showId + " moved from station " + oldStation
++                + " to station " + station.getId() + "; method " + stored.method);
++        if (RecordingService.recordingStart(showId) <= 0) {
++            schedule(context, stored);
++        }
++        EventBus.getDefault().post(new Radio.ChangedEvent());
++        return true;
++    }
++
+     public static boolean usesLive(RecordingStore.Show show) {
+         return show.preferLiveNext || show.method() == RecordingRules.Method.LIVE;
+     }
+@@ -1118,6 +1184,7 @@ public final class Recordings {
+         }
+         next = Math.min(next, sweepLeftovers(context, store, now));
+         store.pruneFinished(now - TimeUnit.DAYS.toMillis(7));
++        store.pruneGaps(now - TimeUnit.DAYS.toMillis(7));
+         scheduleSweep(context, next);
+     }
+ 
+diff --git a/app/src/main/java/de/danoeh/antennapod/ui/screen/episode/ItemFragment.java b/app/src/main/java/de/danoeh/antennapod/ui/screen/episode/ItemFragment.java
+index ea344b5d7..c2687d585 100644
+--- a/app/src/main/java/de/danoeh/antennapod/ui/screen/episode/ItemFragment.java
++++ b/app/src/main/java/de/danoeh/antennapod/ui/screen/episode/ItemFragment.java
+@@ -42,7 +42,9 @@ import de.danoeh.antennapod.event.MessageEvent;
+ import de.danoeh.antennapod.event.PlayerStatusEvent;
+ import de.danoeh.antennapod.model.feed.Feed;
+ import de.danoeh.antennapod.model.feed.FeedItem;
++import de.danoeh.antennapod.smartplay.app.RecordingGaps;
+ import de.danoeh.antennapod.smartplay.app.Recordings;
++import de.danoeh.antennapod.smartplay.app.UpdateScheduleFragment;
+ import de.danoeh.antennapod.smartplay.app.SmartPlayQueueManager;
+ import de.danoeh.antennapod.model.feed.FeedMedia;
+ import de.danoeh.antennapod.net.download.serviceinterface.DownloadServiceInterface;
+@@ -273,6 +275,7 @@ public class ItemFragment extends Fragment {
+             viewBinding.nonSubscribedWarningLabel.setVisibility(View.VISIBLE);
+             viewBinding.nonSubscribedWarningLabel.setOnClickListener(v -> openPodcast());
+         }
++        showMissed();
+         float radius = 8 * getResources().getDisplayMetrics().density;
+         RequestOptions options = new RequestOptions()
+                 .error(ImagePlaceholder.getDrawable(getContext(), radius))
+@@ -289,6 +292,35 @@ public class ItemFragment extends Fragment {
+         updateButtons();
+     }
+ 
++    /**
++     * 1.0.15: a saved radio recording's "missed:" line, and under it the most likely cause when something was
++     * missed. The battery causes open Yonder's own battery settings page. Recordings made before 1.0.15 have
++     * no record, so they show nothing.
++     */
++    private void showMissed() {
++        RecordingGaps.Record record = null;
++        if (Recordings.isRecordingsFeed(item.getFeed()) && item.getMedia() != null) {
++            record = RecordingGaps.forFile(requireContext(), item.getMedia().getLocalFileUrl());
++        }
++        if (record == null) {
++            viewBinding.recordingMissed.setVisibility(View.GONE);
++            viewBinding.recordingMissedCause.setVisibility(View.GONE);
++            return;
++        }
++        viewBinding.recordingMissed.setText(RecordingGaps.line(requireContext(), record));
++        viewBinding.recordingMissed.setVisibility(View.VISIBLE);
++        String cause = RecordingGaps.causeLine(requireContext(), record);
++        viewBinding.recordingMissedCause.setVisibility(cause != null ? View.VISIBLE : View.GONE);
++        viewBinding.recordingMissedCause.setText(cause);
++        if (cause != null && record.mainCause().isBattery()) {
++            viewBinding.recordingMissedCause.setOnClickListener(
++                    v -> UpdateScheduleFragment.fixBatteryOptimisation(getContext()));
++        } else {
++            viewBinding.recordingMissedCause.setOnClickListener(null);
++            viewBinding.recordingMissedCause.setClickable(false);
++        }
++    }
++
+     /**
+      * 1.0.8: a radio recording whose page was opened from a smart play's list, still in that list: play counts
+      * as part of the list (a podcast), and the list carries on after it. Opened any other way, play is Radio's.
+diff --git a/app/src/main/java/de/danoeh/antennapod/ui/screen/feed/FeedItemlistFragment.java b/app/src/main/java/de/danoeh/antennapod/ui/screen/feed/FeedItemlistFragment.java
+index e3b4e6a3c..0ec376f37 100644
+--- a/app/src/main/java/de/danoeh/antennapod/ui/screen/feed/FeedItemlistFragment.java
++++ b/app/src/main/java/de/danoeh/antennapod/ui/screen/feed/FeedItemlistFragment.java
+@@ -28,11 +28,13 @@ import de.danoeh.antennapod.smartplay.app.BookPanel;
+ import de.danoeh.antennapod.smartplay.app.LocalFolders;
+ import de.danoeh.antennapod.smartplay.app.PlayInDialog;
+ import de.danoeh.antennapod.smartplay.app.Radio;
++import de.danoeh.antennapod.smartplay.app.RadioSearchFragment;
+ import de.danoeh.antennapod.smartplay.app.RadioSurface;
+ import de.danoeh.antennapod.smartplay.app.RecordShowDialog;
+ import de.danoeh.antennapod.smartplay.app.RecordingStore;
+ import de.danoeh.antennapod.smartplay.app.Recordings;
+ import de.danoeh.antennapod.smartplay.app.ShowActions;
++import de.danoeh.antennapod.smartplay.app.TendRows;
+ import de.danoeh.antennapod.smartplay.app.CategoryChips;
+ import de.danoeh.antennapod.smartplay.app.CategoryPrompt;
+ import de.danoeh.antennapod.ui.screen.feed.preferences.TagSettingsDialog;
+@@ -116,6 +118,10 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
+     private volatile String recordingInfo = "";
+     private volatile boolean recordingStopped = false;
+     private volatile String[] recordingCutShort = null;
++    /** 1.0.15: the live show line, the station's name for "other streams", and the show's id. */
++    private volatile String recordingLiveLine = null;
++    private volatile String recordingStationName = null;
++    private volatile long recordingShowId = -1;
+     private long feedID;
+     private Feed feed;
+     private Disposable disposable;
+@@ -669,6 +675,10 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
+             recordingInfo = Recordings.isRecordingsFeed(shownFeed) ? Recordings.pageInfo(appContext, show) : "";
+             recordingStopped = show != null && show.stopped;
+             recordingCutShort = Recordings.cutShortRow(appContext, show);
++            recordingLiveLine = Recordings.liveLine(appContext, show);
++            FeedItem station = show != null ? DBReader.getFeedItem(show.stationItemId) : null;
++            recordingStationName = station != null ? station.getTitle() : null;
++            recordingShowId = show != null ? show.id : -1;
+             return waiting.isEmpty() ? -1L : waiting.get(0).id;
+         })
+                 .subscribeOn(Schedulers.io())
+@@ -676,6 +686,17 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
+                 .subscribe(pendingId -> {
+                     if (viewBinding != null) {
+                         updateToolbar();
++                        String liveLine = recordingLiveLine;
++                        viewBinding.header.recordingLiveLine.setText(liveLine);
++                        viewBinding.header.recordingLiveLine.setVisibility(liveLine != null ? View.VISIBLE
++                                : View.GONE);
++                        String stationName = recordingStationName;
++                        long showId = recordingShowId;
++                        boolean other = liveLine != null && stationName != null && showId >= 0;
++                        viewBinding.header.recordingOtherStreams.setVisibility(other ? View.VISIBLE : View.GONE);
++                        viewBinding.header.recordingOtherStreams.setOnClickListener(other
++                                ? v -> TendRows.open(this, RadioSearchFragment.toMoveShow(stationName, showId))
++                                : null);
+                         viewBinding.header.recordingInfo.setText(recordingInfo);
+                         viewBinding.header.recordingInfo.setVisibility(recordingInfo.isEmpty() ? View.GONE
+                                 : View.VISIBLE);
+diff --git a/app/src/main/res/layout/feeditem_fragment.xml b/app/src/main/res/layout/feeditem_fragment.xml
+index 02f19e116..7070f409e 100644
+--- a/app/src/main/res/layout/feeditem_fragment.xml
++++ b/app/src/main/res/layout/feeditem_fragment.xml
+@@ -188,6 +188,26 @@
+             android:foreground="?attr/selectableItemBackground"
+             android:text="@string/state_deleted_not_subscribed" />
+ 
++        <TextView
++            android:id="@+id/recordingMissed"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:layout_marginTop="8dp"
++            android:textAppearance="?android:attr/textAppearanceSmall"
++            android:textColor="?android:attr/textColorPrimary"
++            android:visibility="gone"
++            tools:text="missed: 40 seconds, in 2 places" />
++
++        <TextView
++            android:id="@+id/recordingMissedCause"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:layout_marginBottom="8dp"
++            android:textAppearance="?android:attr/textAppearanceSmall"
++            android:textColor="?android:attr/textColorSecondary"
++            android:visibility="gone"
++            tools:text="Your phone probably lost its internet connection." />
++
+         <TextView
+             android:id="@+id/noMediaLabel"
+             android:layout_width="match_parent"
+diff --git a/app/src/main/res/layout/feeditemlist_header.xml b/app/src/main/res/layout/feeditemlist_header.xml
+index ea0abd49d..f3ccbc0ce 100644
+--- a/app/src/main/res/layout/feeditemlist_header.xml
++++ b/app/src/main/res/layout/feeditemlist_header.xml
+@@ -167,6 +167,27 @@
+         android:orientation="vertical"
+         android:background="?android:attr/colorBackground">
+ 
++        <!-- 1.0.15: at the top of every live show's page, a plain line with nothing to tap past. -->
++        <TextView
++            android:id="@+id/recordingLiveLine"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:paddingHorizontal="16dp"
++            android:paddingTop="8dp"
++            android:paddingBottom="2dp"
++            android:textColor="?android:attr/textColorPrimary"
++            android:visibility="gone" />
++
++        <TextView
++            android:id="@+id/recordingOtherStreams"
++            style="@style/Widget.WildInk.Link"
++            android:layout_width="wrap_content"
++            android:layout_height="wrap_content"
++            android:paddingHorizontal="16dp"
++            android:text="@string/live_show_other_streams"
++            android:textColor="?attr/colorPrimary"
++            android:visibility="gone" />
++
+         <TextView
+             android:id="@+id/txtvFailure"
+             android:layout_width="match_parent"
+diff --git a/app/src/main/res/layout/find_fragment.xml b/app/src/main/res/layout/find_fragment.xml
+index 54bc3cf3e..2a74d6158 100644
+--- a/app/src/main/res/layout/find_fragment.xml
++++ b/app/src/main/res/layout/find_fragment.xml
+@@ -99,6 +99,34 @@
+             android:textAppearance="@style/TextAppearance.WildInk.Detail"
+             android:visibility="gone" />
+ 
++        <!-- 1.0.15: while search results are checked for rewind, a slightly bigger turning hourglass. -->
++        <LinearLayout
++            android:id="@+id/findChecking"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:layout_marginTop="24dp"
++            android:gravity="center_horizontal"
++            android:orientation="vertical"
++            android:visibility="gone">
++
++            <ProgressBar
++                android:layout_width="56dp"
++                android:layout_height="56dp"
++                android:indeterminate="true"
++                android:indeterminateDrawable="@drawable/widget_hourglass_turning"
++                android:indeterminateDuration="1600"
++                android:indeterminateTint="?android:attr/textColorPrimary"
++                android:importantForAccessibility="no" />
++
++            <TextView
++                android:layout_width="wrap_content"
++                android:layout_height="wrap_content"
++                android:layout_marginTop="8dp"
++                android:text="@string/radio_checking_feed_quality"
++                android:textAppearance="@style/TextAppearance.WildInk.Detail" />
++
++        </LinearLayout>
++
+         <ListView
+             android:id="@+id/findList"
+             android:layout_width="match_parent"
+diff --git a/app/src/main/res/layout/radio_station_dialog.xml b/app/src/main/res/layout/radio_station_dialog.xml
+index 6dfb21e81..c21dd0a6a 100644
+--- a/app/src/main/res/layout/radio_station_dialog.xml
++++ b/app/src/main/res/layout/radio_station_dialog.xml
+@@ -85,6 +85,15 @@
+             android:layout_marginTop="8dp"
+             android:textAppearance="@style/TextAppearance.WildInk.Detail" />
+ 
++        <TextView
++            android:id="@+id/station_rewind_label"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:layout_marginTop="4dp"
++            android:textAppearance="@style/TextAppearance.WildInk.Detail"
++            android:textColor="?android:attr/textColorPrimary"
++            android:visibility="gone" />
++
+         <TextView
+             android:id="@+id/station_rewind"
+             android:layout_width="match_parent"
+diff --git a/smartplay/src/main/java/de/danoeh/antennapod/smartplay/radio/HlsSegments.java b/smartplay/src/main/java/de/danoeh/antennapod/smartplay/radio/HlsSegments.java
+index 2ceb481ca..cfad8910e 100644
+--- a/smartplay/src/main/java/de/danoeh/antennapod/smartplay/radio/HlsSegments.java
++++ b/smartplay/src/main/java/de/danoeh/antennapod/smartplay/radio/HlsSegments.java
+@@ -42,6 +42,11 @@ public final class HlsSegments {
+         public long getEnd() {
+             return start + durationMillis;
+         }
++
++        /** The segment's own length (1.0.15: a missed segment counts this). */
++        public long getDurationMillis() {
++            return durationMillis;
++        }
+     }
+ 
+     public static final class Playlist {
+diff --git a/ui/i18n/src/main/res/values/strings.xml b/ui/i18n/src/main/res/values/strings.xml
+index c04c3ef04..599812019 100644
+--- a/ui/i18n/src/main/res/values/strings.xml
++++ b/ui/i18n/src/main/res/values/strings.xml
+@@ -2287,4 +2287,42 @@
+         <item>NZ$12</item>
+         <item>NZ$24</item>
+     </string-array>
++
++    <!-- 1.0.15: gaps and labels (drafts: Matt polishes these after seeing them on the phone) -->
++    <string name="missed_none">missed: none</string>
++    <string name="missed_cut_short">missed: cut short</string>
++    <string name="missed_line">missed: %1$s, %2$s</string>
++    <string name="missed_line_cut_short">missed: %1$s, %2$s, and cut short</string>
++    <plurals name="missed_seconds">
++        <item quantity="one">%d second</item>
++        <item quantity="other">%d seconds</item>
++    </plurals>
++    <plurals name="missed_minutes">
++        <item quantity="one">about %d minute</item>
++        <item quantity="other">about %d minutes</item>
++    </plurals>
++    <plurals name="missed_places">
++        <item quantity="one">in %d place</item>
++        <item quantity="other">in %d places</item>
++    </plurals>
++    <string name="missed_cause_battery">Probably the battery settings: Your phone put itself to sleep to save battery.</string>
++    <string name="missed_cause_paused">Your phone probably paused yonder in the background.</string>
++    <string name="missed_cause_connection">Your phone probably lost its internet connection.</string>
++    <string name="missed_cause_android">Android probably stopped yonder.</string>
++    <string name="missed_cause_unknown">I\'m afraid I\'m not sure.</string>
++    <string name="radio_checking_feed_quality">checking feed quality</string>
++    <string name="radio_best_for_recording">best for recording</string>
++    <string name="radio_live_recording_battery">live recording: keep yonder\'s battery unrestricted</string>
++    <string name="live_show_battery_line">This show records live, so your phone stays awake for the whole %1$s and uses more battery.</string>
++    <plurals name="live_show_hours">
++        <item quantity="one">%d hour</item>
++        <item quantity="other">%d hours</item>
++    </plurals>
++    <plurals name="live_show_minutes">
++        <item quantity="one">%d minute</item>
++        <item quantity="other">%d minutes</item>
++    </plurals>
++    <string name="live_show_hours_minutes">%1$s %2$s</string>
++    <string name="live_show_other_streams">other streams may be available</string>
++    <string name="show_moved_to_station">%1$s now records from %2$s</string>
+ </resources>

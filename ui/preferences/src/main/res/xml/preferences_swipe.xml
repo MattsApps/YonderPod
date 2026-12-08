@@ -3,26 +3,18 @@
 
     <Preference
         android:key="prefSwipeQueue"
-        android:title="@string/queue_label"/>
-
-    <Preference
-        android:key="prefSwipeEpisodes"
-        android:title="@string/episodes_label"/>
-
-    <Preference
-        android:key="prefSwipeDownloads"
-        android:title="@string/downloads_label"/>
-
-    <Preference
-        android:key="prefSwipeHistory"
-        android:title="@string/playback_history_label"/>
-
-    <Preference
-        android:key="prefSwipeFavorites"
-        android:title="@string/favorite_episodes_label"/>
+        android:title="@string/swipe_list_smart_play"/>
 
     <Preference
         android:key="prefSwipeFeed"
-        android:title="@string/individual_subscription"/>
+        android:title="@string/swipe_list_show_pages"/>
+
+    <Preference
+        android:key="prefSwipeHistory"
+        android:title="@string/swipe_list_history"/>
+
+    <Preference
+        android:key="prefSwipeFavorites"
+        android:title="@string/swipe_list_favourites"/>
 
 </PreferenceScreen>

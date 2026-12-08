@@ -554,8 +554,13 @@ public abstract class UserPreferences {
         return Integer.parseInt(prefs.getString(PREF_SMART_MARK_AS_PLAYED_SECS, "30"));
     }
 
+    /**
+     * 1.0.18: "delete removes from playlist and marks played", on unless someone turned it off. Same key as
+     * AntennaPod's "delete removes from queue", so a saved choice is kept; nothing writes the default, so
+     * anyone who never touched it gets on.
+     */
     public static boolean shouldDeleteRemoveFromQueue() {
-        return prefs.getBoolean(PREF_DELETE_REMOVES_FROM_QUEUE, false);
+        return prefs.getBoolean(PREF_DELETE_REMOVES_FROM_QUEUE, true);
     }
 
     public static boolean shouldDownloadsButtonActionPlay() {

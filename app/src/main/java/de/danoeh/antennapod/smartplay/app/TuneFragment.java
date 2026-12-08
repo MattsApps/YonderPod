@@ -32,7 +32,6 @@ import de.danoeh.antennapod.storage.preferences.SleepTimerPreferences;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.storage.preferences.NextUpPreferences;
 import de.danoeh.antennapod.ui.common.Palette;
-import de.danoeh.antennapod.ui.screen.AllEpisodesFragment;
 import de.danoeh.antennapod.ui.screen.FavoritesFragment;
 import de.danoeh.antennapod.ui.screen.preferences.PreferenceActivity;
 import de.danoeh.antennapod.ui.statistics.StatisticsFragment;
@@ -57,7 +56,6 @@ public class TuneFragment extends Fragment {
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
         root = inflater.inflate(R.layout.tune_fragment, container, false);
-        root.findViewById(R.id.tuneEpisodes).setOnClickListener(v -> TendRows.open(this, new AllEpisodesFragment()));
         root.findViewById(R.id.tuneFavourites).setOnClickListener(v -> TendRows.open(this, new FavoritesFragment()));
         root.findViewById(R.id.tuneStatistics).setOnClickListener(v -> TendRows.open(this, new StatisticsFragment()));
         root.findViewById(R.id.tuneAdvanced).setOnClickListener(v ->

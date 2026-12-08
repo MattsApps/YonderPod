@@ -48,7 +48,8 @@ public class EpisodeMultiSelectActionHandler {
         } else if (actionId == R.id.download_item) {
             downloadChecked(items);
         } else if (actionId == R.id.remove_item) {
-            LocalDeleteModal.showLocalFeedDeleteWarningIfNecessary(activity, items, () -> deleteChecked(items));
+            // 1.0.18: one delete everywhere (EpisodeDelete shows its own message, with undo).
+            EpisodeDelete.delete(activity, items);
         } else if (actionId == R.id.add_to_favorites_item) {
             addToFavoritesChecked(items);
         } else if (actionId == R.id.remove_from_favorites_item) {
@@ -110,23 +111,6 @@ public class EpisodeMultiSelectActionHandler {
             }
         }
         showMessage(R.plurals.downloading_episodes_message, downloaded);
-    }
-
-    private void deleteChecked(List<FeedItem> items) {
-        int countHasMedia = 0;
-        for (FeedItem feedItem : items) {
-            if (!feedItem.hasMedia()) {
-                continue;
-            }
-            if (feedItem.getMedia().isDownloaded()) {
-                countHasMedia++;
-                DBWriter.deleteFeedMediaOfItem(activity, feedItem.getMedia());
-            } else if (DownloadServiceInterface.get().isDownloadingEpisode(feedItem.getMedia().getDownloadUrl())) {
-                countHasMedia++;
-                DownloadServiceInterface.get().cancel(activity, feedItem.getMedia());
-            }
-        }
-        showMessage(R.plurals.deleted_episode_message, countHasMedia);
     }
 
     private void addToFavoritesChecked(List<FeedItem> items) {

@@ -36,7 +36,7 @@ public class RemoveFromQueueSwipeAction implements SwipeAction {
 
     @Override
     public String getTitle(Context context) {
-        return context.getString(R.string.remove_from_queue_label);
+        return context.getString(R.string.swipe_remove_from_playlist);
     }
 
     @Override
@@ -53,7 +53,7 @@ public class RemoveFromQueueSwipeAction implements SwipeAction {
                     DBWriter.removeQueueItem(activity, true, item);
                     if (willRemove(filter, item)) {
                         EventBus.getDefault().post(new MessageEvent(
-                                fragment.getResources().getQuantityString(R.plurals.removed_from_queue_message, 1, 1),
+                                fragment.getResources().getQuantityString(R.plurals.yonder_removed_from_playlist_message, 1, 1),
                                 context -> DBWriter.addQueueItemAt(activity, item.getId(), position),
                                 fragment.getString(R.string.undo)));
                     }

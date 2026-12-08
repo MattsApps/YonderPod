@@ -462,6 +462,9 @@ public final class HelpIndex {
                 OPEN_TOPIC, 0);
         topic(smartPlay, R.string.help_topic_playlist, R.string.help_about_playlist, OPEN_TOPIC, 0);
         topic(smartPlay, R.string.help_topic_add_to_playlist, R.string.help_about_add_to_playlist, OPEN_TOPIC, 0);
+        topic(smartPlay, R.string.help_topic_swipes, R.string.help_about_swipes,
+                context.getString(R.string.help_words_swipes), OPEN_ADVANCED, "prefSwipeQueue",
+                R.xml.preferences_swipe);
         topic(smartPlay, R.string.help_topic_detours, R.string.help_about_detours, OPEN_TOPIC, 0);
         topic(smartPlay, R.string.help_topic_coverage, R.string.help_about_coverage, OPEN_TOPIC, 0);
         topic(smartPlay, R.string.help_topic_smart_play_hours, R.string.help_about_smart_play_hours,

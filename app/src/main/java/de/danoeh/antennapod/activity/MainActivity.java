@@ -1022,6 +1022,16 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
                 snackbar.setAnchorView(findViewById(R.id.audioplayerFragment));
             }
         }
+        if (event.onGone != null) {
+            snackbar.addCallback(new Snackbar.Callback() {
+                @Override
+                public void onDismissed(Snackbar bar, int dismissEvent) {
+                    if (dismissEvent != DISMISS_EVENT_ACTION) {
+                        event.onGone.run();
+                    }
+                }
+            });
+        }
         snackbar.show();
 
         if (event.action != null) {

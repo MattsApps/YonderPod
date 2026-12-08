@@ -18,10 +18,10 @@ import java.util.Collections;
 import java.util.List;
 
 import de.danoeh.antennapod.R;
-import de.danoeh.antennapod.ui.screen.AllEpisodesFragment;
 import de.danoeh.antennapod.ui.screen.download.CompletedDownloadsFragment;
 import de.danoeh.antennapod.ui.screen.FavoritesFragment;
 import de.danoeh.antennapod.ui.screen.PlaybackHistoryFragment;
+import de.danoeh.antennapod.ui.screen.feed.FeedItemlistFragment;
 import de.danoeh.antennapod.ui.screen.queue.QueueFragment;
 import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.model.feed.FeedItemFilter;
@@ -34,13 +34,18 @@ public class SwipeActions extends ItemTouchHelper.SimpleCallback implements Life
     public static final String KEY_PREFIX_SWIPEACTIONS = "PrefSwipeActions";
     public static final String KEY_PREFIX_NO_ACTION = "PrefNoSwipeAction";
 
+    /**
+     * 1.0.18: Yonder's actions. Share (it's on the long press), move to top and bottom (the drag handle
+     * reorders) and AntennaPod's add to queue are gone; a saved choice naming one falls back to the defaults.
+     */
     private static final List<SwipeAction> swipeActions = Collections.unmodifiableList(
-            Arrays.asList(new AddToQueueSwipeAction(),
-                    new StartDownloadSwipeAction(), new MarkFavoriteSwipeAction(),
-                    new RemoveFromFavoritesSwipeAction(), new TogglePlaybackStateSwipeAction(),
-                    new RemoveFromQueueSwipeAction(), new DeleteSwipeAction(),
-                    new RemoveFromHistorySwipeAction(), new MoveToTopSwipeAction(),
-                    new MoveToBottomSwipeAction(), new ShareSwipeAction()));
+            Arrays.asList(new PlayNextSwipeAction(), new PlayNowSwipeAction(),
+                    new StartDownloadSwipeAction(), new DeleteSwipeAction(),
+                    new RemoveFromQueueSwipeAction(), new TogglePlaybackStateSwipeAction(),
+                    new MarkFavoriteSwipeAction(), new RemoveFromFavoritesSwipeAction(),
+                    new RemoveFromHistorySwipeAction()));
+
+    private static final FeedItemFilter NO_FILTER = new FeedItemFilter();
 
     private final Fragment fragment;
     private final String tag;
@@ -74,11 +79,16 @@ public class SwipeActions extends ItemTouchHelper.SimpleCallback implements Life
 
     @OnLifecycleEvent(Lifecycle.Event.ON_START)
     public void reloadPreference() {
-        actions = getPrefs(fragment.requireContext(), tag);
+        // 1.0.18: every list has defaults, so a swipe never opens a settings box.
+        actions = getPrefsWithDefaults(fragment.requireContext(), tag);
     }
 
     public void setFilter(FeedItemFilter filter) {
         this.filter = filter;
+    }
+
+    private FeedItemFilter filter() {
+        return filter != null ? filter : NO_FILTER;
     }
 
     public SwipeActions attachTo(RecyclerView recyclerView) {
@@ -95,33 +105,35 @@ public class SwipeActions extends ItemTouchHelper.SimpleCallback implements Life
         String prefsString = prefs.getString(KEY_PREFIX_SWIPEACTIONS + tag, defaultActions);
         Actions actions = new Actions(prefsString);
         if (!actions.hasActions() && !defaultActions.isEmpty()) {
-            // A saved action that no longer exists (Remove from inbox, gone in 1.0.4): use the defaults
+            // A saved action that no longer exists (Remove from inbox, gone in 1.0.4; share, move to top or
+            // bottom and add to queue, gone in 1.0.18): use the defaults
             actions = new Actions(defaultActions);
         }
         return actions;
     }
 
-    private static Actions getPrefs(Context context, String tag) {
-        return getPrefs(context, tag, "");
-    }
-
+    /**
+     * 1.0.18 defaults: smart play list and show pages, right play next and left delete; history, right
+     * download and left mark played/unplayed; favourites, right play now and left remove from favourites.
+     * A choice someone saved still wins.
+     */
     public static Actions getPrefsWithDefaults(Context context, String tag) {
         String defaultActions;
         switch (tag) {
             case QueueFragment.TAG:
-                defaultActions = SwipeAction.REMOVE_FROM_QUEUE + "," + SwipeAction.REMOVE_FROM_QUEUE;
+            case FeedItemlistFragment.TAG:
+                defaultActions = SwipeAction.PLAY_NEXT + "," + SwipeAction.DELETE;
+                break;
+            case PlaybackHistoryFragment.TAG:
+                defaultActions = SwipeAction.START_DOWNLOAD + "," + SwipeAction.TOGGLE_PLAYED;
+                break;
+            case FavoritesFragment.TAG:
+                defaultActions = SwipeAction.PLAY_NOW + "," + SwipeAction.REMOVE_FROM_FAVORITES;
                 break;
             case CompletedDownloadsFragment.TAG:
                 defaultActions = SwipeAction.DELETE + "," + SwipeAction.DELETE;
                 break;
-            case PlaybackHistoryFragment.TAG:
-                defaultActions = SwipeAction.REMOVE_FROM_HISTORY + "," + SwipeAction.REMOVE_FROM_HISTORY;
-                break;
-            case FavoritesFragment.TAG:
-                defaultActions = SwipeAction.REMOVE_FROM_FAVORITES + "," + SwipeAction.REMOVE_FROM_FAVORITES;
-                break;
             default:
-            case AllEpisodesFragment.TAG:
                 defaultActions = SwipeAction.MARK_FAV + "," + SwipeAction.START_DOWNLOAD;
                 break;
         }
@@ -147,35 +159,29 @@ public class SwipeActions extends ItemTouchHelper.SimpleCallback implements Life
 
     @Override
     public void onSwiped(@NonNull RecyclerView.ViewHolder viewHolder, int swipeDir) {
-        if (!actions.hasActions()) {
-            //open settings dialog if no prefs are set
-            new SwipeActionsDialog(fragment.requireContext(), tag).show(this::reloadPreference);
+        FeedItem item = ((EpisodeItemViewHolder) viewHolder).getFeedItem();
+        if (!actions.hasActions() || item == null) {
             return;
         }
-
-        FeedItem item = ((EpisodeItemViewHolder) viewHolder).getFeedItem();
-
         (swipeDir == ItemTouchHelper.RIGHT ? actions.right : actions.left)
-                .performAction(item, fragment, filter);
+                .performAction(item, fragment, filter(), tag);
     }
 
     @Override
     public void onChildDraw(@NonNull Canvas c, @NonNull RecyclerView recyclerView,
                             @NonNull RecyclerView.ViewHolder viewHolder,
                             float dx, float dy, int actionState, boolean isCurrentlyActive) {
-        SwipeAction right;
-        SwipeAction left;
-        if (actions.hasActions()) {
-            right = actions.right;
-            left = actions.left;
-        } else {
-            right = left = new ShowFirstSwipeDialogAction();
+        FeedItem item = ((EpisodeItemViewHolder) viewHolder).getFeedItem();
+        if (!actions.hasActions() || item == null) {
+            super.onChildDraw(c, recyclerView, viewHolder, dx, dy, actionState, isCurrentlyActive);
+            return;
         }
+        SwipeAction right = actions.right;
+        SwipeAction left = actions.left;
 
         //check if it will be removed
-        FeedItem item = ((EpisodeItemViewHolder) viewHolder).getFeedItem();
-        boolean rightWillRemove = right.willRemove(filter, item);
-        boolean leftWillRemove = left.willRemove(filter, item);
+        boolean rightWillRemove = right.willRemove(filter(), item, tag);
+        boolean leftWillRemove = left.willRemove(filter(), item, tag);
         boolean wontLeave = (dx > 0 && !rightWillRemove) || (dx < 0 && !leftWillRemove);
 
         //Limit swipe if it's not removed
@@ -198,19 +204,24 @@ public class SwipeActions extends ItemTouchHelper.SimpleCallback implements Life
             swipeOutEnabled = true;
         }
 
-        //add color and icon
+        // 1.0.18: the reveal's word, icon and colour match what this row's swipe will do.
         Context context = fragment.requireContext();
         int themeColor = ThemeUtils.getColorFromAttr(context, android.R.attr.colorBackground);
         int actionColor = ThemeUtils.getColorFromAttr(context,
-                dx > 0 ? right.getActionColor() : left.getActionColor());
+                dx > 0 ? right.getRevealColor(item, tag) : left.getRevealColor(item, tag));
+        int tint = ColorUtils.blendARGB(themeColor, actionColor,
+                (!wontLeave || swipeThresholdReached) ? 1.0f : 0.7f);
         RecyclerViewSwipeDecorator.Builder builder = new RecyclerViewSwipeDecorator.Builder(
                 c, recyclerView, viewHolder, dx, dy, actionState, isCurrentlyActive)
-                .addSwipeRightActionIcon(right.getActionIcon())
-                .addSwipeLeftActionIcon(left.getActionIcon())
+                .addSwipeRightActionIcon(right.getRevealIcon(item, tag))
+                .addSwipeLeftActionIcon(left.getRevealIcon(item, tag))
+                .addSwipeRightLabel(right.getRevealTitle(context, item, tag))
+                .addSwipeLeftLabel(left.getRevealTitle(context, item, tag))
+                .setSwipeRightLabelColor(tint)
+                .setSwipeLeftLabelColor(tint)
                 .addSwipeRightBackgroundColor(ThemeUtils.getColorFromAttr(context, R.attr.background_elevated))
                 .addSwipeLeftBackgroundColor(ThemeUtils.getColorFromAttr(context, R.attr.background_elevated))
-                .setActionIconTint(ColorUtils.blendARGB(themeColor, actionColor,
-                        (!wontLeave || swipeThresholdReached) ? 1.0f : 0.7f));
+                .setActionIconTint(tint);
         builder.create().decorate();
 
         super.onChildDraw(c, recyclerView, viewHolder, dx, dy, actionState, isCurrentlyActive);
