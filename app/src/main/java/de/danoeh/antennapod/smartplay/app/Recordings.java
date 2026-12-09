@@ -204,8 +204,8 @@ public final class Recordings {
     // The listener tag is always sent: it's there so stations get accurate listener figures.
     // An old "prefRadioTellStations" setting left on a phone from 0.9.13 is ignored.
     static String userAgent(Context context, RecordingStore.Show show) {
-        return "Yonder/" + UserAgentInterceptor.YONDER_VERSION
-                + " (radio recording; +https://mattsapps.github.io/yonder/; listener "
+        return "Zennor/" + UserAgentInterceptor.YONDER_VERSION
+                + " (radio recording; +https://mattsapps.github.io/zennor/; listener "
                 + listenerTag(context, show) + ")";
     }
 

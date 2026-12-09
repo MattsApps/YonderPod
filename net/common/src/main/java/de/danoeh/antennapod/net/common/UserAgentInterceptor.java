@@ -11,9 +11,9 @@ public class UserAgentInterceptor implements Interceptor {
 
     public static String liveRadioUserAgent(String listenerTag) {
         if (listenerTag == null || listenerTag.isEmpty()) {
-            return "Yonder/" + YONDER_VERSION + " (+https://mattsapps.github.io/yonder/)";
+            return "Zennor/" + YONDER_VERSION + " (+https://mattsapps.github.io/zennor/)";
         }
-        return "Yonder/" + YONDER_VERSION + " (+https://mattsapps.github.io/yonder/; listener " + listenerTag + ")";
+        return "Zennor/" + YONDER_VERSION + " (+https://mattsapps.github.io/zennor/; listener " + listenerTag + ")";
     }
 
     @Override

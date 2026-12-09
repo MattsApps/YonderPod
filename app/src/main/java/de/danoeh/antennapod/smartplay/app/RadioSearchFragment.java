@@ -120,7 +120,7 @@ public class RadioSearchFragment extends FindFragment {
                 Result result = new Result();
                 result.title = genre;
                 result.choice = true;
-                result.choiceQuery = TAG_PREFIX + genre;
+                result.choiceQuery = TAG_PREFIX + genre.toLowerCase(Locale.ROOT);
                 results.add(result);
             }
             return results;

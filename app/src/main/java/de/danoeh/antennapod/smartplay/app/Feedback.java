@@ -143,7 +143,7 @@ public final class Feedback {
             File folder = new File(context.getCacheDir(), "feedback");
             FileUtils.deleteQuietly(folder);
             folder.mkdirs();
-            File file = new File(folder, "yonder-report.txt");
+            File file = new File(folder, "zennor-report.txt");
             FileUtils.writeStringToFile(file, text, StandardCharsets.UTF_8);
             return FileProvider.getUriForFile(context, context.getString(R.string.provider_authority), file);
         } catch (IOException | IllegalArgumentException e) {

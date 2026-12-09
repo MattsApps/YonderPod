@@ -179,7 +179,7 @@ public final class HelpIndex {
             if (path.length() > 0) {
                 path.append(separator);
             }
-            path.append(context.getString(part).toLowerCase(Locale.getDefault()));
+            path.append(context.getString(part));
         }
         return path.toString();
     }
@@ -289,7 +289,7 @@ public final class HelpIndex {
     }
 
     private String page(int screen) {
-        return context.getString(PreferenceActivity.getTitleOfPage(screen)).toLowerCase(Locale.getDefault());
+        return context.getString(PreferenceActivity.getTitleOfPage(screen));
     }
 
     private boolean hidden(String key) {
@@ -415,8 +415,8 @@ public final class HelpIndex {
                        int screen) {
         String aboutText = context.getString(about);
         Item item = new Item(context.getString(title),
-                context.getString(R.string.tend_help).toLowerCase(Locale.getDefault()) + separator
-                        + group.name.toLowerCase(Locale.getDefault()),
+                context.getString(R.string.tend_help) + separator
+                        + group.name,
                 words, aboutText, open, target, screen, aboutText, true);
         group.topics.add(item);
         items.add(item);

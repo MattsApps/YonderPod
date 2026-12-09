@@ -331,7 +331,7 @@ public class PodcastsTendFragment extends Fragment {
         }
         for (Map.Entry<String, List<Feed>> group : state.groups.entrySet()) {
             String name = Books.CATEGORY.equalsIgnoreCase(group.getKey()) ? getString(R.string.world_books)
-                    : group.getKey().toLowerCase(Locale.getDefault());
+                    : group.getKey();
             addGroup(list, name, group.getKey(), group.getValue(), state);
         }
         if (list.getChildCount() == 0) {

@@ -11,7 +11,6 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import java.util.Locale;
 
 import androidx.core.content.res.ResourcesCompat;
 import androidx.preference.Preference;
@@ -96,7 +95,7 @@ public class PalettePreference extends Preference {
         swatch.addView(tile, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(84)));
 
         TextView name = new TextView(getContext());
-        name.setText(getContext().getString(palette.name).toLowerCase(Locale.getDefault()));
+        name.setText(getContext().getString(palette.name));
         name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         name.setTypeface(ResourcesCompat.getFont(getContext(),
                 selected ? R.font.bricolage_extrabold : R.font.bricolage_regular), Typeface.NORMAL);

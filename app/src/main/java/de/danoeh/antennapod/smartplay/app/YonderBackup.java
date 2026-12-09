@@ -74,7 +74,7 @@ public final class YonderBackup {
 
     public static class TooNewException extends IOException {
         public TooNewException() {
-            super("Made by a newer Yonder");
+            super("Made by a newer Zennor");
         }
     }
 
@@ -280,7 +280,7 @@ public final class YonderBackup {
         unzip(zip, folder);
         File manifestFile = new File(folder, MANIFEST);
         if (!manifestFile.exists()) {
-            throw new IOException("Not a Yonder backup");
+            throw new IOException("Not a Zennor backup");
         }
         summary.kind = Kind.YONDER;
         try {

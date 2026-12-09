@@ -46,7 +46,6 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -1257,11 +1256,11 @@ public class SmartPlayEditorFragment extends Fragment {
                     }));
 
             List<String> maxLabels = maxPerShowLabels();
-            holder.maxPerShow.setText(maxLabels.get(draft.maxPerShow).toLowerCase(Locale.getDefault()));
+            holder.maxPerShow.setText(maxLabels.get(draft.maxPerShow));
             holder.maxPerShow.setOnClickListener(v -> new MaterialAlertDialogBuilder(requireContext())
                     .setSingleChoiceItems(maxLabels.toArray(new String[0]), draft.maxPerShow, (dialog, which) -> {
                         draft.maxPerShow = which;
-                        holder.maxPerShow.setText(maxLabels.get(which).toLowerCase(Locale.getDefault()));
+                        holder.maxPerShow.setText(maxLabels.get(which));
                         updateCoverageWarning();
                         dialog.dismiss();
                     })
