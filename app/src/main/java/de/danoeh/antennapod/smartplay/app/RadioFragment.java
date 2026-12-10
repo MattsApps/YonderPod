@@ -46,6 +46,8 @@ public class RadioFragment extends Fragment {
     public static final String TAG = "RadioFragment";
 
     private final List<FeedItem> stations = new ArrayList<>();
+    /** 1.0.20: exact alarms are off and a show records live. */
+    private volatile boolean alarmsOff = false;
     private final CompositeDisposable disposables = new CompositeDisposable();
     private View root;
 
@@ -81,6 +83,9 @@ public class RadioFragment extends Fragment {
     public void onResume() {
         super.onResume();
         TendRows.statusBarForWorld(this, WorldSurface.RADIO);
+        if (alarmsOff) {
+            load(); // back from Android's alarm settings
+        }
     }
 
     @Override
@@ -120,6 +125,16 @@ public class RadioFragment extends Fragment {
         }
         LinearLayout list = root.findViewById(R.id.tendList);
         list.removeAllViews();
+        if (alarmsOff) {
+            // 1.0.20: one plain line, above the stations, that opens Android's alarm permission page.
+            TextView line = new TextView(root.getContext());
+            TextViewCompat.setTextAppearance(line, R.style.Widget_WildInk_Link);
+            line.setText(R.string.recording_alarms_off);
+            line.setMinHeight((int) (48 * getResources().getDisplayMetrics().density));
+            line.setGravity(Gravity.CENTER_VERTICAL);
+            line.setOnClickListener(v -> Recordings.openExactAlarmSettings(requireContext()));
+            list.addView(line);
+        }
         for (FeedItem station : stations) {
             String meta = details(requireContext(), RadioPreferences.get(station.getId()));
             if (Radio.isPlaying(station)) {
@@ -153,7 +168,10 @@ public class RadioFragment extends Fragment {
 
     private void load() {
         Context app = requireContext().getApplicationContext();
-        disposables.add(Single.fromCallable(() -> Radio.stations(app))
+        disposables.add(Single.fromCallable(() -> {
+            alarmsOff = Recordings.anyAlarmsOff(app);
+            return Radio.stations(app);
+        })
                 .subscribeOn(Schedulers.io())
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(loaded -> {

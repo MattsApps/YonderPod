@@ -222,6 +222,17 @@
             android:textColor="?attr/colorPrimary"
             android:visibility="gone" />
 
+        <!-- 1.0.20: exact alarms are off, so this live show's recordings may not start. -->
+        <TextView
+            android:id="@+id/recordingAlarmsOff"
+            style="@style/Widget.WildInk.Link"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="16dp"
+            android:text="@string/recording_alarms_off"
+            android:textColor="?attr/colorPrimary"
+            android:visibility="gone" />
+
         <TextView
             android:id="@+id/txtvFailure"
             android:layout_width="match_parent"

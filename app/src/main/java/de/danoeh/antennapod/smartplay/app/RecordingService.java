@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 import de.danoeh.antennapod.R;
@@ -40,8 +41,12 @@ public class RecordingService extends Service {
     private static final int NOTIFICATION_ID = 1991;
     private static final String KEY_EXTRA_START = "extraStart";
     private static final String KEY_EXTRA_END = "extraEnd";
+    /** extraStart for "work out what's still to record" (1.0.20: an alarm's try doesn't read the database). */
+    private static final long PLAN = -1;
 
     private static final Map<Long, Control> CONTROLS = new ConcurrentHashMap<>();
+    /** Shows this process has taken on, from the start command until they finish (1.0.20). */
+    private static final Set<Long> STARTED = ConcurrentHashMap.newKeySet();
 
     /** Shows recording now, by id, with the name the notification shows. */
     private final Map<Long, String> recording = new LinkedHashMap<>();
@@ -68,6 +73,11 @@ public class RecordingService extends Service {
             this.end = end;
             this.stopAt = stopAt;
         }
+    }
+
+    /** True while this process is starting or recording the show (gone if Android killed Zennor). */
+    static boolean isRunning(long showId) {
+        return STARTED.contains(showId);
     }
 
     /** Start time of the airing this show is recording now, or -1 if it isn't recording. */
@@ -129,20 +139,24 @@ public class RecordingService extends Service {
         }
     }
 
-    public static void start(Context context, long showId, long start, long end) {
-        startExtra(context, showId, start, end, 0, 0);
+    /** Records whatever of the airing start–end is still to record (worked out once in the foreground). */
+    public static void startPlanned(Context context, long showId, @Nullable String name, long start, long end) {
+        startExtra(context, showId, name, start, end, PLAN, 0);
     }
 
     /**
      * Records extraStart–extraEnd as the extra part of the airing start–end (a show lengthened after its
-     * recording finished). extraStart 0 records the airing itself.
+     * recording finished). extraStart 0 records the airing itself. A refused start is logged and noted
+     * (1.0.20, never quietly); the show's next alarm tries again.
      */
-    static void startExtra(Context context, long showId, long start, long end, long extraStart, long extraEnd) {
+    static void startExtra(Context context, long showId, @Nullable String name, long start, long end,
+                           long extraStart, long extraEnd) {
         if (showId < 0) {
             return;
         }
         Intent intent = new Intent(context, RecordingService.class);
         intent.putExtra(Recordings.KEY_SHOW, showId);
+        intent.putExtra(Recordings.KEY_NAME, name);
         intent.putExtra(Recordings.KEY_START, start);
         intent.putExtra(Recordings.KEY_END, end);
         intent.putExtra(KEY_EXTRA_START, extraStart);
@@ -151,6 +165,7 @@ public class RecordingService extends Service {
             ContextCompat.startForegroundService(context, intent);
         } catch (Exception e) {
             Log.e(TAG, "Could not start recording", e);
+            RecordingStarts.refused(context, showId, name, start, e.getClass().getSimpleName());
         }
     }
 
@@ -163,38 +178,88 @@ public class RecordingService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         long showId = intent != null ? intent.getLongExtra(Recordings.KEY_SHOW, -1) : -1;
-        RecordingStore.Show show = showId >= 0 ? RecordingStore.getInstance(this).getShow(showId) : null;
-        boolean starting = show != null && !show.stopped;
+        String name = intent != null ? intent.getStringExtra(Recordings.KEY_NAME) : null;
         boolean already;
         synchronized (recording) {
-            already = starting && recording.containsKey(showId);
-            if (starting && !already) {
-                recording.put(showId, show.name);
+            already = showId >= 0 && recording.containsKey(showId);
+            if (showId >= 0 && !already) {
+                recording.put(showId, name != null ? name : "");
+                STARTED.add(showId);
             }
         }
-        // Android needs the service in the foreground after every start, even one that does nothing.
+        // First thing, before any database read (1.0.20): Android needs the service in the foreground after every
+        // start, even one that does nothing, and a slow start under memory pressure can miss its window.
         boolean foreground = startInForeground();
-        if (!starting) {
+        if (showId < 0) {
             stopIfIdle();
             return START_NOT_STICKY;
         }
         if (already) {
             return START_NOT_STICKY;
         }
-        ShowTimes.Airing airing = new ShowTimes.Airing(intent.getLongExtra(Recordings.KEY_START, 0),
-                intent.getLongExtra(Recordings.KEY_END, 0));
+        long start = intent.getLongExtra(Recordings.KEY_START, 0);
+        long end = intent.getLongExtra(Recordings.KEY_END, 0);
         long extraStart = intent.getLongExtra(KEY_EXTRA_START, 0);
         long extraEnd = intent.getLongExtra(KEY_EXTRA_END, 0);
-        if (!foreground) {
-            if (extraStart <= 0) {
-                Recordings.missed(this, show, airing, R.string.recording_missed_android, false);
-            }
-            Recordings.scheduleAfter(this, show, airing.getEnd());
-            finished(showId);
-            return START_NOT_STICKY;
-        }
-        new Thread(() -> record(show, airing, extraStart, extraEnd), "Recording-" + showId).start();
+        new Thread(() -> begin(showId, name, start, end, extraStart, extraEnd, foreground),
+                "Recording-" + showId).start();
         return START_NOT_STICKY;
+    }
+
+    /** Off the main thread, once the service is in the foreground: checks the show, then records. */
+    private void begin(long showId, @Nullable String name, long start, long end, long extraStart, long extraEnd,
+                       boolean foreground) {
+        Context context = getApplicationContext();
+        try {
+            RecordingStore.Show show = RecordingStore.getInstance(context).getShow(showId);
+            if (show == null || show.stopped) {
+                if (show != null) {
+                    Recordings.schedule(context, show); // a stopped show has no alarm
+                }
+                finished(showId);
+                return;
+            }
+            if (!foreground) {
+                RecordingStarts.refused(context, showId, show.name, start, "not allowed into the foreground");
+                finished(showId); // the next alarm tries again
+                return;
+            }
+            if (Recordings.isLeftOver(show)) {
+                Recordings.forget(context, show);
+                finished(showId);
+                return;
+            }
+            if (!show.name.equals(name)) {
+                synchronized (recording) {
+                    if (recording.containsKey(showId)) {
+                        recording.put(showId, show.name);
+                    }
+                }
+                startInForeground();
+            }
+            ShowTimes.Airing airing = new ShowTimes.Airing(start, end);
+            long from = extraStart;
+            long to = extraEnd;
+            if (from == PLAN) {
+                // A part cut short when Zennor was killed is saved first, so only the rest is recorded, as an
+                // extra part in a file of its own (found testing 1.0.20: a restart wiped the first part).
+                RecordingRecovery.recoverOnce(context);
+                long[] plan = Recordings.stillToRecord(context, show, airing);
+                if (plan == null) {
+                    // Nothing left of this airing to record: the alarm moves on to the next one.
+                    Recordings.scheduleAfter(context, show, end);
+                    finished(showId);
+                    return;
+                }
+                airing = new ShowTimes.Airing(plan[0], plan[1]);
+                from = plan[2];
+                to = plan[3];
+            }
+            record(show, airing, from, to);
+        } catch (Exception e) {
+            Log.e(TAG, "Could not begin recording", e);
+            finished(showId);
+        }
     }
 
     /**
@@ -260,6 +325,7 @@ public class RecordingService extends Service {
         Control control = new Control(airing.getStart(), airing.getEnd(), stopAt);
         control.extra = extra;
         CONTROLS.put(show.id, control);
+        RecordingStarts.started(context, show.id, airing.getStart());
         // So pages showing "recording the rest" under a cut-short part catch up as soon as it starts.
         EventBus.getDefault().post(new Radio.ChangedEvent());
         File folder = null;
@@ -301,9 +367,10 @@ public class RecordingService extends Service {
                     extra ? extraEnd : control.end);
             control.watch = watch;
             if (late != null) {
-                // Yonder wasn't running when the show began.
+                // Yonder wasn't running when the show began (or Android refused to start it, 1.0.20).
                 watch.missingBetween(airing.getStart(), began,
-                        RecordingRecovery.stoppedCause(context, -1, airing.getStart(), began));
+                        RecordingStarts.wasRefused(context, show.id, airing.getStart()) ? RecordingGaps.Cause.ANDROID
+                                : RecordingRecovery.stoppedCause(context, -1, airing.getStart(), began));
             } else if (extra) {
                 // The rest of a show cut short: the time Yonder wasn't running before it picked up again.
                 RecordingGaps.Record main = RecordingGaps.forFile(context,
@@ -312,6 +379,18 @@ public class RecordingService extends Service {
                         && extraStart > main.cutAt + RecordingRecovery.SHORT_BY_MILLIS) {
                     watch.missingBetween(main.cutAt, extraStart,
                             main.stoppedCause != null ? main.stoppedCause : RecordingGaps.Cause.UNKNOWN);
+                }
+            }
+            // 1.0.20: the service starts up to 3 minutes early, so a slow start still lands in time; the recording
+            // itself begins at the usual minute before the show (the locks keep the phone awake meanwhile).
+            if (!extra) {
+                long recordFrom = airing.getStart() - RecordingRules.LIVE_PADDING_MILLIS;
+                while (!destroyed && !control.discard && System.currentTimeMillis() < recordFrom
+                        && System.currentTimeMillis() < control.stopAt) {
+                    Thread.sleep(Math.min(1000L, Math.max(1L, recordFrom - System.currentTimeMillis())));
+                }
+                if (destroyed || control.discard) {
+                    return;
                 }
             }
             RecordingHttp.begin(Recordings.userAgent(context, show));
@@ -395,6 +474,7 @@ public class RecordingService extends Service {
         boolean idle;
         synchronized (recording) {
             recording.remove(showId);
+            STARTED.remove(showId);
             idle = recording.isEmpty();
         }
         if (idle) {

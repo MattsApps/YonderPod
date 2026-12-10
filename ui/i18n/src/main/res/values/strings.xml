@@ -1422,6 +1422,14 @@
     <string name="recording_not_recorded_phone_off">Not recorded — the phone was off</string>
     <string name="recording_not_recorded_closed">Not recorded — Zennor was closed</string>
     <string name="recording_not_recorded">Not recorded</string>
+    <!-- 1.0.20: recordings start reliably and never fail quietly (drafts; Matt polishes the words on the phone) -->
+    <string name="recording_missed_not_started">Missed %1$s – the recording didn\'t start</string>
+    <string name="recording_late_refused">Started late — recording began at %1$s because Android didn\'t let Zennor start it in the background</string>
+    <string name="recording_problem_channel">Recording problems</string>
+    <string name="recording_problem_title">Couldn\'t record %1$s — tap to fix</string>
+    <string name="recording_problem_text">Android didn\'t let Zennor start the recording. Tap to see what to change.</string>
+    <string name="recording_problem_a_show">a show</string>
+    <string name="recording_alarms_off">Alarms are off, so recordings may not start. Tap to turn on.</string>
     <string name="recording_tail_title">%1$s (%2$s–%3$s)</string>
     <string name="recording_saving">Saving %1$s</string>
     <string name="recording_live_notification">Recording %1$s</string>
@@ -2350,6 +2358,8 @@
     <string name="battery_help_oppo">Oppo, OnePlus and Realme: Settings › Apps › App management › Zennor › Battery usage. Turn on Allow background activity (and Allow auto launch if it\'s there), or choose Unrestricted.</string>
     <string name="battery_help_xiaomi">Xiaomi, Redmi and POCO: Settings › Apps › Manage apps › Zennor › Battery saver › No restrictions. Turn on Autostart there too.</string>
     <string name="battery_help_pixel">Pixel: Settings › Apps › Zennor › App battery usage › Unrestricted.</string>
+    <string name="battery_help_android_list">Android still counts Zennor as battery optimised, even if its battery says Unrestricted, so recordings may not start. Tap Optimisation list, choose All apps, find Zennor and pick Don\'t optimise.</string>
+    <string name="battery_open_android_list">Optimisation list</string>
     <string name="battery_help_others">Other phones: Settings › Apps › Zennor › Battery, then choose Unrestricted, Don\'t optimise or No restrictions. If there\'s a list of sleeping or restricted apps, take Zennor out of it.</string>
     <string name="help_topic_battery">Battery settings for recordings</string>
     <string name="help_about_battery">Keep live recordings whole: where to set Zennor\'s battery to Unrestricted on your phone.</string>

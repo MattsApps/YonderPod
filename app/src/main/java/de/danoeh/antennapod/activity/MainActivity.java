@@ -124,6 +124,8 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
     public static final String EXTRA_REFRESH_ON_START = "refresh_on_start";
     /** Opens one of the worlds (WorldSurface.RADIO, for example), as the recording notification does. */
     public static final String EXTRA_OPEN_WORLD = "open_world";
+    /** 1.0.20: opens battery help (the "Couldn't record" notification). */
+    public static final String EXTRA_BATTERY_HELP = "battery_help";
     public static final String KEY_GENERATED_VIEW_ID = "generated_view_id";
     private static final String KEY_WORLDS_HIDDEN = "worlds_hidden";
     private static final String KEY_SHEETS = "sheets";
@@ -1106,6 +1108,10 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
         }
         if (intent.hasExtra(EXTRA_OPEN_WORLD)) {
             openWorld(intent.getIntExtra(EXTRA_OPEN_WORLD, WorldSurface.RADIO));
+        }
+        if (intent.getBooleanExtra(EXTRA_BATTERY_HELP, false)) {
+            openWorld(WorldSurface.RADIO);
+            de.danoeh.antennapod.smartplay.app.BatteryHelp.show(this);
         }
         if (intent.getBooleanExtra(EXTRA_REFRESH_ON_START, false)) {
             FeedUpdateManager.getInstance().runOnceOrAsk(this);

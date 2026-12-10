@@ -1,8 +1,10 @@
 package de.danoeh.antennapod.smartplay.app;
 
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Build;
+import android.provider.Settings;
 
 import androidx.annotation.Nullable;
 
@@ -78,7 +80,14 @@ public final class BatteryHelp {
         if (context == null) {
             return;
         }
-        StringBuilder text = new StringBuilder(context.getString(isUnrestricted(context)
+        // 1.0.20: what counts is Android's own battery exemption list. Samsung's Unrestricted doesn't put Zennor on
+        // it, so when Zennor isn't there, say so first and offer Android's list.
+        boolean offAndroidList = UpdateScheduler.isBatteryOptimised(context);
+        StringBuilder text = new StringBuilder();
+        if (offAndroidList) {
+            text.append(context.getString(R.string.battery_help_android_list)).append("\n\n");
+        }
+        text.append(context.getString(isUnrestricted(context)
                 ? R.string.battery_help_already : R.string.battery_help_intro));
         int own = ownMaker();
         List<Integer> order = new ArrayList<>();
@@ -95,13 +104,32 @@ public final class BatteryHelp {
             }
             text.append("\n\n").append(steps);
         }
-        new MaterialAlertDialogBuilder(context)
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(context)
                 .setTitle(R.string.battery_help_title)
                 .setMessage(text.toString())
                 .setPositiveButton(R.string.battery_open_settings,
                         (dialog, which) -> UpdateScheduleFragment.fixBatteryOptimisation(context))
-                .setNegativeButton(R.string.yonder_button_ok, null)
-                .show();
+                .setNegativeButton(R.string.yonder_button_ok, null);
+        if (offAndroidList) {
+            builder.setNeutralButton(R.string.battery_open_android_list, (dialog, which) -> openAndroidList(context));
+        }
+        builder.show();
+    }
+
+    /**
+     * 1.0.20: Android's battery optimisation list (where Zennor can be set to "Don't optimise"). Never the one-tap
+     * ignore-optimisation request.
+     */
+    static void openAndroidList(Context context) {
+        try {
+            Intent intent = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+            if (!(context instanceof android.app.Activity)) {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            }
+            context.startActivity(intent);
+        } catch (Exception e) {
+            UpdateScheduleFragment.fixBatteryOptimisation(context);
+        }
     }
 
     private static int steps(int maker) {

@@ -48,6 +48,8 @@ final class RecordingRecovery {
     private static final long RECENT_MILLIS = 10 * 60_000L;
 
     private static final Object LOCK = new Object();
+    /** Held for the whole of recoverOnce (1.0.20). */
+    private static final Object RECOVERY = new Object();
     private static final Set<String> WRITING = new HashSet<>();
     private static boolean recovered;
 
@@ -73,40 +75,46 @@ final class RecordingRecovery {
         }
     }
 
-    /** Once each time Yonder starts, before recordings are scheduled. */
+    /**
+     * Once each time Yonder starts, before recordings are scheduled. 1.0.20: a second caller waits until the
+     * first has finished, so a recording restarted by its check alarm sees the cut-short part already saved
+     * (otherwise it records the whole airing again into the same file and wipes it).
+     */
     static void recoverOnce(Context context) {
-        List<RecordingStore.Unfinished> claimed = new ArrayList<>();
-        synchronized (LOCK) {
-            if (recovered) {
-                return;
-            }
-            recovered = true;
-            for (RecordingStore.Unfinished unfinished : RecordingStore.getInstance(context).getUnfinished()) {
-                if (WRITING.add(unfinished.file)) {
-                    claimed.add(unfinished);
+        synchronized (RECOVERY) {
+            List<RecordingStore.Unfinished> claimed = new ArrayList<>();
+            synchronized (LOCK) {
+                if (recovered) {
+                    return;
+                }
+                recovered = true;
+                for (RecordingStore.Unfinished unfinished : RecordingStore.getInstance(context).getUnfinished()) {
+                    if (WRITING.add(unfinished.file)) {
+                        claimed.add(unfinished);
+                    }
                 }
             }
-        }
-        for (RecordingStore.Unfinished unfinished : claimed) {
-            try {
-                recover(context, unfinished);
-            } catch (Exception e) {
-                Log.e(TAG, "Could not finish a recording that was cut short", e);
-            } finally {
-                end(context, new File(unfinished.file));
+            for (RecordingStore.Unfinished unfinished : claimed) {
+                try {
+                    recover(context, unfinished);
+                } catch (Exception e) {
+                    Log.e(TAG, "Could not finish a recording that was cut short", e);
+                } finally {
+                    end(context, new File(unfinished.file));
+                }
             }
-        }
-        try {
-            tidy(context);
-        } catch (Exception e) {
-            Log.e(TAG, "Could not tidy the recordings folder", e);
-        }
-        // Live pause leftovers (Android killed Yonder while a live station was paused): never kept.
-        LiveBuffer.deleteLeftovers(context);
-        try {
-            noteNotRecorded(context);
-        } catch (Exception e) {
-            Log.e(TAG, "Could not check for airings that weren't recorded", e);
+            try {
+                tidy(context);
+            } catch (Exception e) {
+                Log.e(TAG, "Could not tidy the recordings folder", e);
+            }
+            // Live pause leftovers (Android killed Yonder while a live station was paused): never kept.
+            LiveBuffer.deleteLeftovers(context);
+            try {
+                noteNotRecorded(context);
+            } catch (Exception e) {
+                Log.e(TAG, "Could not check for airings that weren't recorded", e);
+            }
         }
     }
 
@@ -197,6 +205,9 @@ final class RecordingRecovery {
         if (bootTime() > airing.getStart() - RecordingRules.LIVE_PADDING_MILLIS) {
             return context.getString(R.string.recording_late_phone_off, time);
         }
+        if (RecordingStarts.wasRefused(context, show.id, airing.getStart())) {
+            return context.getString(R.string.recording_late_refused, time); // 1.0.20
+        }
         if (closedBefore(context, airing.getStart())) {
             return context.getString(R.string.recording_late_closed, time);
         }
@@ -230,6 +241,8 @@ final class RecordingRecovery {
             }
             Log.d(TAG, show.name + ": " + text);
             Recordings.note(context, show.id, latest.getStart(), text);
+            // 1.0.20: Zennor came back after the show ended, before its last check: the same notice, once.
+            RecordingStarts.noticeIfRecent(context, show, latest);
         }
     }
 

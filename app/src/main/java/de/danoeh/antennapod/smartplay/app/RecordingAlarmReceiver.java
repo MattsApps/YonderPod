@@ -5,33 +5,43 @@ import android.content.Context;
 import android.content.Intent;
 import android.util.Log;
 
+/**
+ * A live show's alarm (1.0.20): a try at starting its recording, or the last check after it ended. A try sets the
+ * next try first, then starts the recording service at once, here on the main thread: the window Android gives
+ * after an exact alarm is short, so nothing (no thread, no database read) comes before the start. The service
+ * checks the show itself once it's in the foreground.
+ */
 public class RecordingAlarmReceiver extends BroadcastReceiver {
     private static final String TAG = "RecordingAlarm";
 
     @Override
     public void onReceive(Context context, Intent intent) {
-        PendingResult result = goAsync();
         Context app = context.getApplicationContext();
         long showId = intent.getLongExtra(Recordings.KEY_SHOW, -1);
         long start = intent.getLongExtra(Recordings.KEY_START, 0);
         long end = intent.getLongExtra(Recordings.KEY_END, 0);
-        new Thread(() -> {
-            try {
-                RecordingStore.Show show = RecordingStore.getInstance(app).getShow(showId);
-                if (show == null) {
-                    Log.d(TAG, "Ignoring an alarm for a recording that no longer exists");
-                } else if (show.stopped) {
-                    Log.d(TAG, "Ignoring an alarm for " + show.name + ": it's stopped");
-                } else if (Recordings.isLeftOver(show)) {
-                    Recordings.forget(app, show);
-                } else {
-                    RecordingService.start(app, showId, start, end);
+        String name = intent.getStringExtra(Recordings.KEY_NAME);
+        if (showId < 0) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        if (RecordingStarts.isLastCheck(end, now)) {
+            PendingResult result = goAsync();
+            new Thread(() -> {
+                try {
+                    RecordingStarts.lastCheck(app, showId, start, end);
+                } catch (Exception e) {
+                    Log.e(TAG, "Could not check the recording", e);
+                } finally {
+                    result.finish();
                 }
-            } catch (Exception e) {
-                Log.e(TAG, "Could not start recording", e);
-            } finally {
-                result.finish();
-            }
-        }).start();
+            }).start();
+            return;
+        }
+        RecordingStarts.armNext(app, showId, name, start, end, now);
+        if (RecordingService.isRunning(showId)) {
+            return; // recording (or starting) in this process already
+        }
+        RecordingService.startPlanned(app, showId, name, start, end);
     }
 }

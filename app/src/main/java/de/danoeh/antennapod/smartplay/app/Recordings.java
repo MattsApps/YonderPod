@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.media.MediaMetadataRetriever;
 import android.net.Uri;
+import android.provider.Settings;
 import android.os.Build;
 import android.text.TextUtils;
 import android.text.format.DateFormat;
@@ -74,6 +75,7 @@ public final class Recordings {
     static final String KEY_SHOW = "show";
     static final String KEY_START = "start";
     static final String KEY_END = "end";
+    static final String KEY_NAME = "name";
     static final String KEY_PENDING = "pending";
     private static final String WORK_BURST = "recordingBurst-";
     private static final String WORK_FIRST = "recordingFirst-";
@@ -648,7 +650,7 @@ public final class Recordings {
         WorkManager.getInstance(context).cancelUniqueWork(WORK_BURST + show.id);
         AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (alarmManager != null) {
-            alarmManager.cancel(alarmIntent(context, show.id, 0, 0));
+            alarmManager.cancel(alarmIntent(context, show.id, null, 0, 0));
         }
     }
 
@@ -747,18 +749,14 @@ public final class Recordings {
             if (airing == null) {
                 return;
             }
-            long startAt = airing.getStart() - RecordingRules.LIVE_PADDING_MILLIS;
-            AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-            if (alarmManager == null) {
-                return;
-            }
-            PendingIntent intent = alarmIntent(context, show.id, airing.getStart(), airing.getEnd());
+            // 1.0.20: the first try is 3 minutes ahead, then a fresh exact alarm every minute (RecordingStarts).
+            long startAt = airing.getStart() - RecordingStarts.START_LEAD_MILLIS;
             if (startAt <= now) {
-                RecordingService.start(context, show.id, airing.getStart(), airing.getEnd());
-            } else if (canScheduleExact(context)) {
-                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, startAt, intent);
+                // On now (or about to be): keep the tries going, and try straight away too.
+                RecordingStarts.armNext(context, show.id, show.name, airing.getStart(), airing.getEnd(), now);
+                RecordingService.startPlanned(context, show.id, show.name, airing.getStart(), airing.getEnd());
             } else {
-                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, startAt, intent);
+                setAlarm(context, show.id, show.name, airing.getStart(), airing.getEnd(), startAt);
             }
         } else {
             ShowTimes.Airing airing = ShowTimes.nextEnd(show.spec(), Math.max(now, after));
@@ -808,7 +806,9 @@ public final class Recordings {
         long[] part = uncovered(context, show, from, airing.getEnd());
         if (recorded && part != null && part[1] - part[0] >= MIN_EXTRA_MILLIS) {
             Log.d(TAG, show.name + ": recording the extra part, " + new Date(part[0]) + " to " + new Date(part[1]));
-            RecordingService.startExtra(context, show.id, groupStart, airing.getEnd(), part[0], part[1]);
+            // 1.0.20: the show's alarm keeps checking while it airs, in case this start is refused or killed.
+            RecordingStarts.armNext(context, show.id, show.name, groupStart, airing.getEnd(), now);
+            RecordingService.startExtra(context, show.id, show.name, groupStart, airing.getEnd(), part[0], part[1]);
         } else {
             scheduleAfter(context, show, airing.getEnd());
         }
@@ -843,6 +843,97 @@ public final class Recordings {
         return end > start ? new long[] {start, end} : null;
     }
 
+    /**
+     * 1.0.20: what of an airing that's on now is still to record, worked out by the recording service once it's
+     * in the foreground: {airing start, airing end, 0, 0} for the whole airing; {group start, airing end, from,
+     * to} for an extra part after a recording that was cut short; null for nothing (all recorded, or the
+     * listener stopped today's). The same rules as {@link #recordExtraPart}.
+     */
+    @Nullable
+    static long[] stillToRecord(Context context, RecordingStore.Show show, ShowTimes.Airing airing) {
+        long skipAiring = show.skipAiring;
+        long[] coverage = newestCoverage(context, show);
+        long now = System.currentTimeMillis();
+        long groupStart;
+        long from;
+        if (coverage != null && coverage[1] > airing.getStart()) {
+            groupStart = coverage[0];
+            from = Math.max(now, coverage[1]);
+        } else if (show.lastSavedAiring >= airing.getStart()) {
+            groupStart = show.lastSavedAiring;
+            from = now;
+        } else {
+            return airing.getStart() <= skipAiring ? null
+                    : new long[] {airing.getStart(), airing.getEnd(), 0, 0};
+        }
+        if (groupStart <= skipAiring) {
+            return null;
+        }
+        long[] part = uncovered(context, show, from, airing.getEnd());
+        if (part == null || part[1] - part[0] < MIN_EXTRA_MILLIS) {
+            return null;
+        }
+        return new long[] {groupStart, airing.getEnd(), part[0], part[1]};
+    }
+
+    /**
+     * The show's alarm (one per show, so this replaces any it had) for the airing start–end, firing at "at":
+     * exact when allowed, as only an exact alarm lets Zennor start recording from the background.
+     */
+    static void setAlarm(Context context, long showId, @Nullable String name, long start, long end, long at) {
+        AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (alarmManager == null) {
+            return;
+        }
+        PendingIntent intent = alarmIntent(context, showId, name, start, end);
+        try {
+            if (canScheduleExact(context)) {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent);
+            } else {
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent);
+            }
+        } catch (SecurityException e) {
+            // The exact alarm permission went between the check and the call.
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent);
+        }
+    }
+
+    /** 1.0.20: true when this show records live and exact alarms are off, so its recordings may not start. */
+    public static boolean alarmsOff(Context context, @Nullable RecordingStore.Show show) {
+        return show != null && !show.stopped && Build.VERSION.SDK_INT >= 31 && usesLive(show)
+                && !canScheduleExact(context);
+    }
+
+    /** 1.0.20: true when exact alarms are off and any show records live (the line on Radio Tend). */
+    static boolean anyAlarmsOff(Context context) {
+        if (Build.VERSION.SDK_INT < 31 || canScheduleExact(context)) {
+            return false;
+        }
+        for (RecordingStore.Show show : RecordingStore.getInstance(context).getShows()) {
+            if (alarmsOff(context, show)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Android's "Alarms & reminders" page for Zennor. */
+    public static void openExactAlarmSettings(Context context) {
+        if (Build.VERSION.SDK_INT < 31) {
+            return;
+        }
+        try {
+            Intent intent = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                    Uri.parse("package:" + context.getPackageName()));
+            if (!(context instanceof android.app.Activity)) {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            }
+            context.startActivity(intent);
+        } catch (Exception e) {
+            Log.e(TAG, "Could not open alarm settings", e);
+        }
+    }
+
     public static boolean canScheduleExact(Context context) {
         if (Build.VERSION.SDK_INT < 31) {
             return true;
@@ -851,10 +942,12 @@ public final class Recordings {
         return alarmManager != null && alarmManager.canScheduleExactAlarms();
     }
 
-    private static PendingIntent alarmIntent(Context context, long showId, long start, long end) {
+    private static PendingIntent alarmIntent(Context context, long showId, @Nullable String name, long start,
+                                             long end) {
         Intent intent = new Intent(context, RecordingAlarmReceiver.class);
         intent.setData(Uri.parse("yonderpod-recording://" + showId));
         intent.putExtra(KEY_SHOW, showId);
+        intent.putExtra(KEY_NAME, name);
         intent.putExtra(KEY_START, start);
         intent.putExtra(KEY_END, end);
         return PendingIntent.getBroadcast(context, (int) showId, intent,

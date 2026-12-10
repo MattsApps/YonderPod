@@ -131,6 +131,7 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
     private volatile String[] recordingCutShort = null;
     /** 1.0.15: the live show line, the station's name for "other streams", and the show's id. */
     private volatile String recordingLiveLine = null;
+    private volatile boolean recordingAlarmsOff = false;
     private volatile String recordingStationName = null;
     private volatile long recordingShowId = -1;
     private long feedID;
@@ -557,6 +558,15 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
         activity.loadChildFragment(ItemPagerFragment.newInstance(feed.getItems(), feed.getItems().get(position)));
     }
 
+    @Override
+    public void onResume() {
+        super.onResume();
+        // 1.0.20: back from Android's alarm settings, the "alarms are off" line catches up.
+        if (viewBinding != null && feed != null && Recordings.isRecordingsFeed(feed)) {
+            refreshSmartPlayInfo();
+        }
+    }
+
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onRadioChanged(Radio.ChangedEvent event) {
         if (viewBinding != null && feed != null && Recordings.isRecordingsFeed(feed)) {
@@ -860,6 +870,7 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
             recordingStopped = show != null && show.stopped;
             recordingCutShort = Recordings.cutShortRow(appContext, show);
             recordingLiveLine = Recordings.liveLine(appContext, show);
+            recordingAlarmsOff = Recordings.alarmsOff(appContext, show);
             FeedItem station = show != null ? DBReader.getFeedItem(show.stationItemId) : null;
             recordingStationName = station != null ? station.getTitle() : null;
             recordingShowId = show != null ? show.id : -1;
@@ -881,6 +892,10 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
                         viewBinding.header.recordingOtherStreams.setOnClickListener(other
                                 ? v -> TendRows.open(this, RadioSearchFragment.toMoveShow(stationName, showId))
                                 : null);
+                        viewBinding.header.recordingAlarmsOff.setVisibility(recordingAlarmsOff ? View.VISIBLE
+                                : View.GONE);
+                        viewBinding.header.recordingAlarmsOff.setOnClickListener(recordingAlarmsOff
+                                ? v -> Recordings.openExactAlarmSettings(requireContext()) : null);
                         viewBinding.header.recordingInfo.setText(recordingInfo);
                         viewBinding.header.recordingInfo.setVisibility(recordingInfo.isEmpty() ? View.GONE
                                 : View.VISIBLE);
