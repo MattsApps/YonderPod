@@ -27,12 +27,21 @@ import org.greenrobot.eventbus.Subscribe;
 
 import java.util.ArrayList;
 import java.util.List;
+import android.app.Dialog;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 
 /**
  * Shows the download log
  */
 public class DownloadLogFragment extends BottomSheetDialogFragment
         implements AdapterView.OnItemClickListener, MaterialToolbar.OnMenuItemClickListener {
+
+    /** 1.0.21: in the colours of the world it's opened in (the player's: the world of what's playing). */
+    @NonNull
+    @Override
+    public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
+        return ThemeSwitcher.bottomSheet(this, getTheme());
+    }
     public static final String TAG = "DownloadLogFragment";
 
     private List<DownloadResult> downloadLog = new ArrayList<>();

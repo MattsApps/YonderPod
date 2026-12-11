@@ -15,6 +15,7 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
 import de.danoeh.antennapod.R;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 
 public class MovingFragment extends Fragment {
     private static final int[][] APPS = {
@@ -38,6 +39,7 @@ public class MovingFragment extends Fragment {
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
+        inflater = ThemeSwitcher.sheetInflater(this, inflater); // 1.0.21: in the colours of the world it's opened in
         View root = inflater.inflate(R.layout.backup_fragment, container, false);
         ((TextView) root.findViewById(R.id.pageTitle)).setText(R.string.moving_title);
         ((TextView) root.findViewById(R.id.pageIntro)).setText(R.string.moving_intro);

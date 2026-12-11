@@ -25,6 +25,7 @@ import de.danoeh.antennapod.event.FeedItemEvent;
 import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.ui.episodeslist.FeedItemMenuHandler;
+import de.danoeh.antennapod.smartplay.app.TendRows;
 import io.reactivex.rxjava3.core.Observable;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.disposables.Disposable;
@@ -90,6 +91,7 @@ public class ItemPagerFragment extends Fragment implements MaterialToolbar.OnMen
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
         super.onCreateView(inflater, container, savedInstanceState);
+        inflater = TendRows.sheetInflater(this, inflater); // 1.0.21: in the colours of the world it's opened in
         View layout = inflater.inflate(R.layout.feeditem_pager_fragment, container, false);
         toolbar = layout.findViewById(R.id.toolbar);
         toolbar.setTitle("");

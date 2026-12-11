@@ -375,8 +375,8 @@ public class RecordingService extends Service {
                 // The rest of a show cut short: the time Yonder wasn't running before it picked up again.
                 RecordingGaps.Record main = RecordingGaps.forFile(context,
                         Recorder.finalFile(folder, Recordings.fileName(show, airing)).getAbsolutePath());
-                if (main != null && main.cutShort && main.cutAt > 0
-                        && extraStart > main.cutAt + RecordingRecovery.SHORT_BY_MILLIS) {
+                // 1.0.21: any gap counts as missed, however short (it was only counted over 30 seconds).
+                if (main != null && main.cutShort && main.cutAt > 0 && extraStart > main.cutAt) {
                     watch.missingBetween(main.cutAt, extraStart,
                             main.stoppedCause != null ? main.stoppedCause : RecordingGaps.Cause.UNKNOWN);
                 }
@@ -462,7 +462,7 @@ public class RecordingService extends Service {
             RecordingStore.Show latest = RecordingStore.getInstance(context).getShow(show.id);
             if (latest != null) {
                 latest.preferLiveNext = false;
-                RecordingStore.getInstance(context).update(latest);
+                RecordingStore.getInstance(context).setPreferLive(latest.id, false);
                 Recordings.scheduleAfter(context, latest, control.end);
             }
             finished(show.id);

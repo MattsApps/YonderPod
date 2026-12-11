@@ -4,6 +4,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.media.AudioManager;
+import android.content.Context;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.util.DisplayMetrics;
@@ -108,6 +109,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import de.danoeh.antennapod.smartplay.app.PlayingWorld;
+import androidx.appcompat.view.ContextThemeWrapper;
 
 /**
  * The activity that is shown when the user launches the app.
@@ -148,6 +151,8 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
     private SheetView closingSheet;
     private boolean sheetsOpen;
     private int currentWorld = WorldSurface.PODCASTS;
+    /** 1.0.21: the world whose sheet a child page was opened on (in the page's arguments). */
+    public static final String KEY_SHEET_WORLD = TendRows.KEY_SHEET_WORLD;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -262,8 +267,8 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
         FragmentTransaction transaction = fm.beginTransaction();
         NavDrawerFragment navDrawerFragment = new NavDrawerFragment();
         transaction.replace(R.id.navDrawerFragment, navDrawerFragment, NavDrawerFragment.TAG);
-        AudioPlayerFragment audioPlayerFragment = new AudioPlayerFragment();
-        transaction.replace(R.id.audioplayerFragment, audioPlayerFragment, AudioPlayerFragment.TAG);
+        playerWorld = PlayingWorld.last(this);
+        transaction.replace(R.id.audioplayerFragment, newPlayer(playerWorld), AudioPlayerFragment.TAG);
         transaction.replace(R.id.worlds_container, WorldsFragment.newInstance(currentWorld), WorldsFragment.TAG);
         transaction.commit();
 
@@ -461,6 +466,46 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
         setPlayerVisible(findViewById(R.id.audioplayerFragment).getVisibility() == View.VISIBLE);
     }
 
+    /** 1.0.21: the world whose colours the player and mini player are drawn in (the world of what's playing). */
+    private int playerWorld = WorldSurface.PODCASTS;
+
+    private AudioPlayerFragment newPlayer(int world) {
+        AudioPlayerFragment player = new AudioPlayerFragment();
+        Bundle args = new Bundle();
+        args.putInt(ThemeSwitcher.KEY_SHEET_WORLD, world);
+        player.setArguments(args);
+        paintPlayer(world);
+        return player;
+    }
+
+    /** The player's sheet and the strip under the mini player, in the world's colours. */
+    private void paintPlayer(int world) {
+        Context colours = new ContextThemeWrapper(this, ThemeSwitcher.getWorldTheme(this, world));
+        View sheet = findViewById(R.id.audioplayerFragment);
+        if (sheet != null) {
+            sheet.setBackgroundColor(ThemeUtils.getColorFromAttr(colours, android.R.attr.colorBackground));
+        }
+        View strip = findViewById(R.id.bottom_padding);
+        if (strip != null) {
+            strip.setBackgroundColor(ThemeUtils.getColorFromAttr(colours, R.attr.colorSurfaceContainer));
+        }
+    }
+
+    /**
+     * 1.0.21: what's playing belongs to another world than the player was drawn for: the player and mini player
+     * are drawn again in that world's colours (a podcast in Podcasts', radio in Radio's, files in Files').
+     */
+    public void onPlayingWorld(int world) {
+        if (world == playerWorld || isFinishing() || getSupportFragmentManager().isStateSaved()) {
+            return;
+        }
+        playerWorld = world;
+        PlayingWorld.remember(this, world);
+        getSupportFragmentManager().beginTransaction()
+                .replace(R.id.audioplayerFragment, newPlayer(world), AudioPlayerFragment.TAG)
+                .commit();
+    }
+
     public void setPlayerVisible(boolean visible) {
         getBottomSheet().setLocked(!visible);
         findViewById(R.id.audioplayerFragment).setVisibility(visible ? View.VISIBLE : View.GONE);
@@ -583,6 +628,13 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
         TendRows.statusBar(this, sheetPalette());
         if (navigationTag != null && bottomNavigation != null) {
             bottomNavigation.updateSelectedItem(navigationTag);
+        }
+        // 1.0.21: the page knows which world's sheet it opens on, so a show page opened in Radio can use Radio's
+        // colours (kept in its arguments, so it survives the page being recreated).
+        if (!fragment.isAdded() && !fragment.isStateSaved()) {
+            Bundle args = fragment.getArguments() != null ? fragment.getArguments() : new Bundle();
+            args.putInt(KEY_SHEET_WORLD, currentWorld);
+            fragment.setArguments(args);
         }
         SheetView sheet = SheetView.create(this, View.generateViewId());
         addSheet(sheet, true);

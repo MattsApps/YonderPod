@@ -73,6 +73,17 @@ public abstract class WidgetUpdater {
         return startingUntil > SystemClock.elapsedRealtime();
     }
 
+    /** 1.0.21: which world something playing belongs to (set by the app), so the widget is in its colours. */
+    public interface WorldOf {
+        int world(Context context, Playable media);
+    }
+
+    private static volatile WorldOf worldOf;
+
+    public static void setWorldOf(WorldOf resolver) {
+        worldOf = resolver;
+    }
+
     public static class WidgetState {
         final Playable media;
         final PlayerStatus status;
@@ -100,7 +111,17 @@ public abstract class WidgetUpdater {
         if (!PlayerWidget.isEnabled(context) || widgetState == null) {
             return;
         }
-        Palette palette = Palette.forWorld(context, Palette.PODCASTS);
+        // 1.0.21: in the colours of the world of what's playing (Radio's for radio, Files' for files).
+        int world = Palette.PODCASTS;
+        WorldOf resolver = worldOf;
+        if (resolver != null && widgetState.media != null) {
+            try {
+                world = resolver.world(context, widgetState.media);
+            } catch (Exception e) {
+                Log.d(TAG, "Could not tell the world of what's playing: " + e.getMessage());
+            }
+        }
+        Palette palette = Palette.forWorld(context, world);
         // 1.0.11: the title opens the main player for video episodes too (the picture is on the video circle).
         PendingIntent startMediaPlayer = new MainActivityStarter(context)
                 .withOpenPlayer().withClearBackStack().getPendingIntent();

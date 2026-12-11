@@ -39,8 +39,17 @@ import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.core.Single;
 import io.reactivex.rxjava3.disposables.Disposable;
 import io.reactivex.rxjava3.schedulers.Schedulers;
+import android.app.Dialog;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 
 public class SleepTimerGridDialog extends BottomSheetDialogFragment {
+
+    /** 1.0.21: in the colours of the world it's opened in (the player's: the world of what's playing). */
+    @NonNull
+    @Override
+    public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
+        return ThemeSwitcher.bottomSheet(this, getTheme());
+    }
     private static final int[] MINUTES = {15, 30, 45, 60, 75};
     private static final int[] MINUTE_BUTTONS = {R.id.sleep_15, R.id.sleep_30, R.id.sleep_45, R.id.sleep_60,
         R.id.sleep_75};

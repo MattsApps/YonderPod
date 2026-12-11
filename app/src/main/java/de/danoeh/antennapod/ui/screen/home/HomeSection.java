@@ -20,6 +20,7 @@ import de.danoeh.antennapod.ui.screen.subscriptions.FeedMenuHandler;
 import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.model.feed.FeedItem;
 import org.greenrobot.eventbus.EventBus;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 
 /**
  * Section on the HomeFragment
@@ -32,6 +33,7 @@ public abstract class HomeSection extends Fragment implements View.OnCreateConte
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater,
                              @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
+        inflater = ThemeSwitcher.sheetInflater(this, inflater); // 1.0.21: in the colours of the world it's opened in
         viewBinding = HomeSectionBinding.inflate(inflater);
         viewBinding.titleLabel.setText(getSectionTitle());
         viewBinding.moreButton.setText(getMoreLinkTitle());

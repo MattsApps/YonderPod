@@ -35,6 +35,7 @@ import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
 
 import java.util.List;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 
 public class DownloadsSection extends HomeSection {
     public static final String TAG = "DownloadsSection";
@@ -49,6 +50,7 @@ public class DownloadsSection extends HomeSection {
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater,
                              @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
+        inflater = ThemeSwitcher.sheetInflater(this, inflater); // 1.0.21: in the colours of the world it's opened in
         final View view = super.onCreateView(inflater, container, savedInstanceState);
         viewBinding.recyclerView.setPadding(0, 0, 0, 0);
         viewBinding.recyclerView.setOverScrollMode(RecyclerView.OVER_SCROLL_NEVER);

@@ -59,6 +59,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 
 /**
  * Displays all completed downloads and provides a button to delete them.
@@ -85,6 +86,7 @@ public class CompletedDownloadsFragment extends Fragment
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
+        inflater = ThemeSwitcher.sheetInflater(this, inflater); // 1.0.21: in the colours of the world it's opened in
         View root = inflater.inflate(R.layout.simple_list_fragment, container, false);
         toolbar = root.findViewById(R.id.toolbar);
         toolbar.setTitle(R.string.downloads_label);
@@ -264,6 +266,9 @@ public class CompletedDownloadsFragment extends Fragment
             FeedItem item = event.items.get(i);
             int pos = FeedItemEvent.indexOfItemWithId(items, item.getId());
             if (pos >= 0) {
+                if (item.getFeed() == null) {
+                    item.setFeed(items.get(pos).getFeed());
+                }
                 items.remove(pos);
                 if (item.getMedia().isDownloaded()) {
                     items.add(pos, item);

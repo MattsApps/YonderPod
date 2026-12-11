@@ -81,6 +81,7 @@ import io.reactivex.rxjava3.core.Observable;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.disposables.Disposable;
 import io.reactivex.rxjava3.schedulers.Schedulers;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 
 /**
  * Shows all items in the queue.
@@ -208,6 +209,9 @@ public class QueueFragment extends Fragment implements MaterialToolbar.OnMenuIte
             FeedItem item = event.items.get(i);
             int pos = FeedItemEvent.indexOfItemWithId(queue, item.getId());
             if (pos >= 0) {
+                if (item.getFeed() == null) {
+                    item.setFeed(queue.get(pos).getFeed());
+                }
                 queue.remove(pos);
                 queue.add(pos, item);
                 recyclerAdapter.notifyItemChangedCompat(pos);
@@ -423,6 +427,7 @@ public class QueueFragment extends Fragment implements MaterialToolbar.OnMenuIte
 
     @Override
     public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
+        inflater = ThemeSwitcher.sheetInflater(this, inflater); // 1.0.21: in the colours of the world it's opened in
         super.onCreateView(inflater, container, savedInstanceState);
         View root = inflater.inflate(R.layout.queue_fragment, container, false);
         toolbar = root.findViewById(R.id.toolbar);
@@ -685,6 +690,7 @@ public class QueueFragment extends Fragment implements MaterialToolbar.OnMenuIte
         @Override
         public View onCreateView(@NonNull LayoutInflater inflater,
                                  @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
+            inflater = ThemeSwitcher.sheetInflater(this, inflater); // 1.0.21: in the colours of the world it's opened in
             if (UserPreferences.isQueueKeepSorted()) {
                 sortOrder = UserPreferences.getQueueKeepSortedOrder();
             }

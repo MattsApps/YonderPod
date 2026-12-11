@@ -204,8 +204,9 @@ public class SwipeActions extends ItemTouchHelper.SimpleCallback implements Life
             swipeOutEnabled = true;
         }
 
-        // 1.0.18: the reveal's word, icon and colour match what this row's swipe will do.
-        Context context = fragment.requireContext();
+        // 1.0.18: the reveal's word, icon and colour match what this row's swipe will do. 1.0.21: in the list's
+        // own colours (Radio's on a page opened in Radio).
+        Context context = recyclerView.getContext();
         int themeColor = ThemeUtils.getColorFromAttr(context, android.R.attr.colorBackground);
         int actionColor = ThemeUtils.getColorFromAttr(context,
                 dx > 0 ? right.getRevealColor(item, tag) : left.getRevealColor(item, tag));

@@ -43,6 +43,8 @@ import de.danoeh.antennapod.ui.preferences.screen.about.AboutFragment;
 import org.greenrobot.eventbus.EventBus;
 import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
+import de.danoeh.antennapod.ui.common.Palette;
 
 /**
  * PreferenceActivity for API 11+. In order to change the behavior of the preference UI, see
@@ -74,6 +76,11 @@ public class PreferenceActivity extends ToolbarActivity implements SearchPrefere
 
         binding = SettingsActivityBinding.inflate(getLayoutInflater());
         sheet = SheetView.create(this, View.generateViewId());
+        // 1.0.21: opened from a world's Tune, the sheet is in that world's colours too (the page is, by its theme).
+        int world = getIntent().getIntExtra(ThemeSwitcher.KEY_SHEET_WORLD, -1);
+        if (ThemeSwitcher.isWorld(world)) {
+            sheet.setPalette(Palette.forWorld(this, world));
+        }
         sheet.content().addView(binding.getRoot());
         setContentView(sheet);
         if (ab != null) {

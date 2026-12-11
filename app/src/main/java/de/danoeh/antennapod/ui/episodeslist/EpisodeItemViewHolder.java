@@ -64,7 +64,8 @@ public class EpisodeItemViewHolder extends RecyclerView.ViewHolder {
     private FeedItem item;
 
     public EpisodeItemViewHolder(Activity activity, ViewGroup parent) {
-        super(LayoutInflater.from(activity).inflate(R.layout.feeditemlist_item, parent, false));
+        // 1.0.21: rows take the list's colours (Radio's on a page opened in Radio), not always the app's.
+        super(LayoutInflater.from(parent.getContext()).inflate(R.layout.feeditemlist_item, parent, false));
         this.activity = activity;
         container = itemView.findViewById(R.id.container);
         dragHandle = itemView.findViewById(R.id.drag_handle);
@@ -90,8 +91,14 @@ public class EpisodeItemViewHolder extends RecyclerView.ViewHolder {
     }
 
     public void bind(FeedItem item) {
+        if (item.getFeed() == null && this.item != null && this.item.getId() == item.getId()) {
+            item.setFeed(this.item.getFeed());
+        }
+        if (item.getFeed() == null) {
+            Log.w(TAG, "Episode " + item.getId() + " reached a row without its show");
+        }
         this.item = item;
-        placeholder.setText(item.getFeed().getTitle());
+        placeholder.setText(item.getFeed() != null ? item.getFeed().getTitle() : "");
         title.setText(item.getTitle());
         if (item.isPlayed()) {
             leftPadding.setContentDescription(item.getTitle() + ". " + activity.getString(R.string.is_played));
@@ -127,7 +134,7 @@ public class EpisodeItemViewHolder extends RecyclerView.ViewHolder {
         if (coverHolder.getVisibility() == View.VISIBLE) {
             new CoverLoader()
                     .withUri(ImageResourceUtils.getEpisodeListImageLocation(item))
-                    .withFallbackUri(item.getFeed().getImageUrl())
+                    .withFallbackUri(item.getFeed() != null ? item.getFeed().getImageUrl() : null)
                     .withPlaceholderView(placeholder)
                     .withCoverView(cover)
                     .load();

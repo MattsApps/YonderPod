@@ -65,6 +65,7 @@ import java.util.List;
 
 import static android.widget.LinearLayout.LayoutParams.MATCH_PARENT;
 import static android.widget.LinearLayout.LayoutParams.WRAP_CONTENT;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 
 /**
  * Displays the cover and the title of a FeedItem.
@@ -78,6 +79,7 @@ public class CoverFragment extends Fragment {
 
     @Override
     public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
+        inflater = ThemeSwitcher.sheetInflater(this, inflater); // 1.0.21: in the colours of the world it's opened in
         viewBinding = CoverFragmentBinding.inflate(inflater);
         viewBinding.imgvCover.setOnClickListener(v -> {
             if (Media3PlaybackService.isRunning) {

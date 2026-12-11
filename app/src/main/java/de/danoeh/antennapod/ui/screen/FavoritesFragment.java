@@ -15,6 +15,7 @@ import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.ui.episodeslist.EpisodesListFragment;
 
 import java.util.List;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 
 public class FavoritesFragment extends EpisodesListFragment {
     public static final String TAG = "FavoritesFragment";
@@ -25,6 +26,7 @@ public class FavoritesFragment extends EpisodesListFragment {
     @NonNull
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
+        inflater = ThemeSwitcher.sheetInflater(this, inflater); // 1.0.21: in the colours of the world it's opened in
         final View root = super.onCreateView(inflater, container, savedInstanceState);
         toolbar.inflateMenu(R.menu.favorites);
         toolbar.setTitle(R.string.favorite_episodes_label);

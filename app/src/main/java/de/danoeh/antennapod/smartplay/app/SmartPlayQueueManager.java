@@ -121,6 +121,8 @@ public class SmartPlayQueueManager {
         }
         instance = new SmartPlayQueueManager(context);
         Context app = context.getApplicationContext();
+        // 1.0.21: the widget takes the colours of the world of what's playing.
+        de.danoeh.antennapod.ui.widget.WidgetUpdater.setWorldOf(PlayingWorld::of);
         NextUpRule.setWorldNext((finished, world) -> {
             FeedItem next = WorldOf.next(app, finished, world);
             if (next != null && next.getMedia() != null) {

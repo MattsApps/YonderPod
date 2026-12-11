@@ -23,6 +23,7 @@ import org.greenrobot.eventbus.ThreadMode;
 
 import java.util.ArrayList;
 import java.util.List;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 
 public class PlaybackControlsDialog extends DialogFragment {
     private AlertDialog dialog;
@@ -60,7 +61,7 @@ public class PlaybackControlsDialog extends DialogFragment {
     @NonNull
     @Override
     public Dialog onCreateDialog(Bundle savedInstanceState) {
-        dialog = new MaterialAlertDialogBuilder(getContext())
+        dialog = new MaterialAlertDialogBuilder(ThemeSwitcher.sheetContext(this))
                 .setTitle(R.string.audio_controls)
                 .setView(R.layout.audio_controls)
                 .setPositiveButton(R.string.close_label, null).create();

@@ -40,6 +40,7 @@ import io.reactivex.rxjava3.core.Completable;
 import io.reactivex.rxjava3.core.Single;
 import io.reactivex.rxjava3.disposables.CompositeDisposable;
 import io.reactivex.rxjava3.schedulers.Schedulers;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 
 public class BackupFragment extends Fragment {
     private static final String TAG = "BackupFragment";
@@ -86,6 +87,7 @@ public class BackupFragment extends Fragment {
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
+        inflater = ThemeSwitcher.sheetInflater(this, inflater); // 1.0.21: in the colours of the world it's opened in
         root = inflater.inflate(R.layout.backup_fragment, container, false);
         ((TextView) root.findViewById(R.id.pageTitle)).setText(R.string.backup_title);
         ((TextView) root.findViewById(R.id.pageIntro)).setText(R.string.backup_intro);
@@ -174,6 +176,7 @@ public class BackupFragment extends Fragment {
         row(sections, R.string.moving_title, "", () -> TendRows.open(this, new MovingFragment()));
         row(sections, R.string.backup_opml, "", () -> {
             Intent intent = new Intent(requireContext(), PreferenceActivity.class);
+            intent.putExtra(ThemeSwitcher.KEY_SHEET_WORLD, ThemeSwitcher.sheetWorld(this));
             intent.putExtra(PreferenceActivity.OPEN_IMPORT_EXPORT, true);
             startActivity(intent);
         });

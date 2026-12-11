@@ -40,6 +40,7 @@ import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
 
 import java.util.List;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 
 /**
  * Shows unread or recently published episodes
@@ -58,6 +59,7 @@ public class HomeFragment extends Fragment implements Toolbar.OnMenuItemClickLis
     @NonNull
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
+        inflater = ThemeSwitcher.sheetInflater(this, inflater); // 1.0.21: in the colours of the world it's opened in
         super.onCreateView(inflater, container, savedInstanceState);
         viewBinding = HomeFragmentBinding.inflate(inflater);
         viewBinding.toolbar.inflateMenu(R.menu.home);

@@ -30,6 +30,7 @@ import java.util.Calendar;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 
 public class FeedStatisticsFragment extends Fragment {
     private static final String EXTRA_FEED_ID = "de.danoeh.antennapod.extra.feedId";
@@ -53,12 +54,14 @@ public class FeedStatisticsFragment extends Fragment {
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
         feedId = getArguments().getLong(EXTRA_FEED_ID);
+        inflater = ThemeSwitcher.sheetInflater(this, inflater); // 1.0.21: in the colours of the world it's opened in
         viewBinding = FeedStatisticsBinding.inflate(inflater);
         loadStatistics();
 
         if (getArguments().getBoolean(EXTRA_DETAILED)) {
             viewBinding.secondRowContainer.setVisibility(View.VISIBLE);
-            int color = ThemeUtils.getColorFromAttr(getContext(), R.attr.colorSurfaceContainerHighest);
+            int color = ThemeUtils.getColorFromAttr(viewBinding.getRoot().getContext(),
+                    R.attr.colorSurfaceContainerHighest);
             viewBinding.playbackTime.getRoot().setBackgroundColor(color);
             viewBinding.episodesStarted.getRoot().setBackgroundColor(color);
             viewBinding.spaceDownloaded.getRoot().setBackgroundColor(color);

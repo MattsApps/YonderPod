@@ -32,6 +32,7 @@ import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.core.Single;
 import io.reactivex.rxjava3.disposables.CompositeDisposable;
 import io.reactivex.rxjava3.schedulers.Schedulers;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 
 public class HelpFragment extends Fragment {
     private static final String TAG = "HelpFragment";
@@ -47,6 +48,7 @@ public class HelpFragment extends Fragment {
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
+        inflater = TendRows.sheetInflater(this, inflater); // 1.0.21: in the colours of the world it's opened in
         View root = inflater.inflate(R.layout.help_fragment, container, false);
         list = root.findViewById(R.id.helpList);
         query = root.findViewById(R.id.helpQuery);
@@ -198,6 +200,7 @@ public class HelpFragment extends Fragment {
                 break;
             case HelpIndex.OPEN_ADVANCED:
                 Intent intent = new Intent(requireContext(), PreferenceActivity.class);
+                intent.putExtra(ThemeSwitcher.KEY_SHEET_WORLD, ThemeSwitcher.sheetWorld(this));
                 intent.putExtra(PreferenceActivity.OPEN_SCREEN, item.screen);
                 intent.putExtra(PreferenceActivity.HIGHLIGHT_KEY, item.target);
                 startActivity(intent);

@@ -16,6 +16,7 @@ import de.danoeh.antennapod.databinding.SortDialogBinding;
 import de.danoeh.antennapod.databinding.SortDialogItemActiveBinding;
 import de.danoeh.antennapod.databinding.SortDialogItemBinding;
 import de.danoeh.antennapod.model.feed.SortOrder;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 
 public class ItemSortDialog extends BottomSheetDialogFragment {
     protected SortOrder sortOrder;
@@ -90,7 +91,7 @@ public class ItemSortDialog extends BottomSheetDialogFragment {
     @NonNull
     @Override
     public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
-        Dialog dialog = super.onCreateDialog(savedInstanceState);
+        Dialog dialog = ThemeSwitcher.bottomSheet(this, getTheme()); // 1.0.21: the world's colours
         dialog.setOnShowListener(dialogInterface -> {
             BottomSheetDialog bottomSheetDialog = (BottomSheetDialog) dialogInterface;
             setupFullHeight(bottomSheetDialog);

@@ -34,6 +34,7 @@ import io.reactivex.rxjava3.core.Completable;
 import io.reactivex.rxjava3.core.Single;
 import io.reactivex.rxjava3.disposables.CompositeDisposable;
 import io.reactivex.rxjava3.schedulers.Schedulers;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 
 public class UpdateScheduleFragment extends Fragment {
     private static final String TAG = "UpdateScheduleFragment";
@@ -59,6 +60,7 @@ public class UpdateScheduleFragment extends Fragment {
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
+        inflater = ThemeSwitcher.sheetInflater(this, inflater); // 1.0.21: in the colours of the world it's opened in
         root = inflater.inflate(R.layout.update_schedule_fragment, container, false);
         root.findViewById(R.id.schedule_battery_fix).setOnClickListener(v -> {
             batteryVisited = true;

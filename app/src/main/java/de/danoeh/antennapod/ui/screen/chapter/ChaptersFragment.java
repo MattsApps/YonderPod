@@ -35,6 +35,7 @@ import io.reactivex.rxjava3.schedulers.Schedulers;
 import org.greenrobot.eventbus.EventBus;
 import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 
 public class ChaptersFragment extends AppCompatDialogFragment {
     public static final String TAG = "ChaptersFragment";
@@ -49,9 +50,9 @@ public class ChaptersFragment extends AppCompatDialogFragment {
     @Override
     public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
 
-        AlertDialog dialog = new MaterialAlertDialogBuilder(requireContext())
+        AlertDialog dialog = new MaterialAlertDialogBuilder(ThemeSwitcher.sheetContext(this))
                 .setTitle(getString(R.string.chapters_label))
-                .setView(onCreateView(getLayoutInflater()))
+                .setView(onCreateView(LayoutInflater.from(ThemeSwitcher.sheetContext(this))))
                 .setPositiveButton(getString(R.string.close_label), null) //dismisses
                 .setNeutralButton(getString(R.string.refresh_label), null)
                 .create();

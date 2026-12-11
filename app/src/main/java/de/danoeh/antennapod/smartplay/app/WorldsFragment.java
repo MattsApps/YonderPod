@@ -21,6 +21,7 @@ import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.activity.MainActivity;
 import de.danoeh.antennapod.smartplay.worlds.WorldPages;
 import de.danoeh.antennapod.ui.common.Palette;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 
 public class WorldsFragment extends Fragment {
     public static final String TAG = "WorldsFragment";
@@ -42,6 +43,7 @@ public class WorldsFragment extends Fragment {
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
+        inflater = ThemeSwitcher.sheetInflater(this, inflater); // 1.0.21: in the colours of the world it's opened in
         WorldsLayout layout = (WorldsLayout) inflater.inflate(R.layout.worlds_fragment, container, false);
         pages = AppShelves.pages(requireContext());
         pager = layout.findViewById(R.id.worldsPager);

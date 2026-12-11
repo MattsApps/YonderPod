@@ -24,6 +24,7 @@ import de.danoeh.antennapod.storage.preferences.ControlsPreferences;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
 
 import org.greenrobot.eventbus.EventBus;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 
 /**
  * Tune › controls › Speed and silences (coding thread 18): the usual playback speed and the usual skip silence,
@@ -37,6 +38,7 @@ public class SpeedSettingsFragment extends Fragment {
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
+        inflater = ThemeSwitcher.sheetInflater(this, inflater); // 1.0.21: in the colours of the world it's opened in
         root = inflater.inflate(R.layout.speed_settings_fragment, container, false);
         View row = root.findViewById(R.id.speed_usual_row);
         ((TextView) row.findViewById(R.id.tuneRowLabel)).setText(R.string.speed_usual);

@@ -23,6 +23,8 @@ import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.core.Single;
 import io.reactivex.rxjava3.disposables.Disposable;
 import io.reactivex.rxjava3.schedulers.Schedulers;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
+import android.view.LayoutInflater;
 
 /**
  * Shows a dialog with Feed title (and FeedItem title if possible).
@@ -61,13 +63,13 @@ public class DownloadLogDetailsDialog extends DialogFragment {
     @NonNull
     @Override
     public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
-        MaterialAlertDialogBuilder dialog = new MaterialAlertDialogBuilder(getContext());
+        MaterialAlertDialogBuilder dialog = new MaterialAlertDialogBuilder(ThemeSwitcher.sheetContext(this));
         dialog.setTitle(R.string.download_error_details);
         dialog.setPositiveButton(R.string.yonder_button_ok, null);
         dialog.setNeutralButton(R.string.copy_to_clipboard, (copyDialog, which) ->
                 ClipboardUtils.copyText(viewBinding.getRoot(), R.string.download_error_details, clipboardContent));
 
-        viewBinding = DownloadLogDetailsDialogBinding.inflate(getLayoutInflater());
+        viewBinding = DownloadLogDetailsDialogBinding.inflate(LayoutInflater.from(ThemeSwitcher.sheetContext(this)));
         dialog.setView(viewBinding.getRoot());
 
         viewBinding.goToPodcastButton.setVisibility(View.GONE);

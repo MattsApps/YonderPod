@@ -38,6 +38,7 @@ import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.ui.appstartintent.MediaButtonStarter;
 import de.danoeh.antennapod.ui.view.LocalDeleteModal;
 import org.greenrobot.eventbus.EventBus;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 
 /**
  * Handles interactions with the FeedItemMenu.
@@ -187,7 +188,8 @@ public class FeedItemMenuHandler {
     public static boolean onMenuItemClicked(@NonNull Fragment fragment, int menuItemId,
                                             @NonNull FeedItem selectedItem) {
 
-        @NonNull Context context = fragment.requireContext();
+        // 1.0.21: boxes opened from here are in the colours of the world the page (or player) is in.
+        @NonNull Context context = ThemeSwitcher.sheetContext(fragment);
         if (menuItemId == R.id.skip_episode_item) {
             context.sendBroadcast(MediaButtonStarter.createIntent(context, KeyEvent.KEYCODE_MEDIA_NEXT));
         } else if (menuItemId == R.id.remove_item && LocalFolders.isAddedFiles(selectedItem.getFeed())) {
@@ -238,6 +240,11 @@ public class FeedItemMenuHandler {
                 return true;
             }
             ShareDialog shareDialog = ShareDialog.newInstance(selectedItem);
+            int world = ThemeSwitcher.sheetWorld(fragment);
+            if (world >= 0 && shareDialog.getArguments() != null) {
+                // 1.0.21: shown above the whole screen, so it's told which world's colours to use.
+                shareDialog.getArguments().putInt(ThemeSwitcher.KEY_SHEET_WORLD, world);
+            }
             shareDialog.show((fragment.getActivity().getSupportFragmentManager()), "ShareEpisodeDialog");
         } else {
             Log.d(TAG, "Unknown menuItemId: " + menuItemId);

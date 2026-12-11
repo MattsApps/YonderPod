@@ -49,6 +49,7 @@ import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.model.feed.FeedItemFilter;
 import de.danoeh.antennapod.ui.common.EmptyViewHandler;
 import de.danoeh.antennapod.ui.common.LiftOnScrollListener;
+import de.danoeh.antennapod.smartplay.app.TendRows;
 import io.reactivex.rxjava3.core.Completable;
 import io.reactivex.rxjava3.core.Observable;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
@@ -143,6 +144,7 @@ public abstract class EpisodesListFragment extends Fragment
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
         super.onCreateView(inflater, container, savedInstanceState);
+        inflater = TendRows.sheetInflater(this, inflater); // 1.0.21: in the colours of the world it's opened in
         View root = inflater.inflate(R.layout.episodes_list_fragment, container, false);
         txtvInformation = root.findViewById(R.id.txtvInformation);
         toolbar = root.findViewById(R.id.toolbar);
@@ -334,6 +336,9 @@ public abstract class EpisodesListFragment extends Fragment
         for (FeedItem item : event.items) {
             int pos = FeedItemEvent.indexOfItemWithId(episodes, item.getId());
             if (pos >= 0) {
+                if (item.getFeed() == null) {
+                    item.setFeed(episodes.get(pos).getFeed());
+                }
                 episodes.remove(pos);
                 if (getFilter().matches(item)) {
                     episodes.add(pos, item);

@@ -239,6 +239,9 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
+        // 1.0.21: every part of a world uses that world's colours (a recorded show's page in Radio, a folder's
+        // page in Files), header, rows and all, not always the app's (Podcasts').
+        inflater = TendRows.sheetInflater(this, inflater);
         viewBinding = FeedItemListFragmentBinding.inflate(inflater);
         viewBinding.toolbar.inflateMenu(R.menu.feedlist);
         viewBinding.toolbar.setOnMenuItemClickListener(this);
@@ -596,6 +599,9 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
             FeedItem item = event.items.get(i);
             int pos = FeedItemEvent.indexOfItemWithId(feed.getItems(), item.getId());
             if (pos >= 0) {
+                if (item.getFeed() == null) {
+                    item.setFeed(feed.getItems().get(pos).getFeed());
+                }
                 feed.getItems().remove(pos);
                 feed.getItems().add(pos, item);
                 adapter.notifyItemChangedCompat(pos);

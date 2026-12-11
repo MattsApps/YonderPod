@@ -158,7 +158,7 @@ public final class Recordings {
             }
         }
         show.playsIn = chosen;
-        RecordingStore.getInstance(context).update(show);
+        RecordingStore.getInstance(context).setPlaysIn(show.id, chosen);
         Log.d(TAG, "Carried over " + show.name + ": plays in " + chosen);
         return chosen;
     }
@@ -197,7 +197,7 @@ public final class Recordings {
         // Smart plays that name the show already count (playsInAll), so their rules alone decide (1.0.14).
         chosen.removeAll(namedIn(context, show.feedId));
         show.playsIn = chosen;
-        RecordingStore.getInstance(context).update(show);
+        RecordingStore.getInstance(context).setPlaysIn(show.id, chosen);
         manager.onSmartPlaysChanged();
         manager.rebuildNow();
         EventBus.getDefault().post(new Radio.ChangedEvent());
@@ -648,6 +648,10 @@ public final class Recordings {
 
     private static void cancel(Context context, RecordingStore.Show show) {
         WorkManager.getInstance(context).cancelUniqueWork(WORK_BURST + show.id);
+        cancelAlarm(context, show);
+    }
+
+    private static void cancelAlarm(Context context, RecordingStore.Show show) {
         AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (alarmManager != null) {
             alarmManager.cancel(alarmIntent(context, show.id, null, 0, 0));
@@ -711,6 +715,7 @@ public final class Recordings {
         stored.rewindSeconds = show.rewindSeconds;
         stored.method = show.method;
         store.update(stored);
+        store.setPreferLive(showId, false);
         Recorder.noteIn(context.getNoBackupFilesDir(), "Show " + showId + " moved from station " + oldStation
                 + " to station " + station.getId() + "; method " + stored.method);
         if (RecordingService.recordingStart(showId) <= 0) {
@@ -729,7 +734,16 @@ public final class Recordings {
     }
 
     public static void scheduleAfter(Context context, RecordingStore.Show show, long after) {
-        cancel(context, show);
+        // 1.0.21: a quick download running now is left alone. Zennor reschedules every show each time it starts,
+        // and Android usually starts Zennor just to run that download, so rescheduling was cancelling it seconds
+        // in: it carried on unprotected until Android closed Zennor, unsaved, and every later start downloaded
+        // the whole airing again. The download schedules the next airing itself when it ends.
+        boolean downloading = RecordingBurstWorker.isRunning(show.id);
+        if (downloading) {
+            cancelAlarm(context, show);
+        } else {
+            cancel(context, show);
+        }
         // Read from the store, as the show passed in may have been loaded before it was stopped.
         RecordingStore.Show stored = RecordingStore.getInstance(context).getShow(show.id);
         if (stored != null && stored.stopped) {
@@ -758,7 +772,7 @@ public final class Recordings {
             } else {
                 setAlarm(context, show.id, show.name, airing.getStart(), airing.getEnd(), startAt);
             }
-        } else {
+        } else if (!downloading) {
             ShowTimes.Airing airing = ShowTimes.nextEnd(show.spec(), Math.max(now, after));
             if (airing != null) {
                 enqueueBurst(context, WORK_BURST + show.id, show, airing,
@@ -1052,7 +1066,7 @@ public final class Recordings {
         show.lastSavedAiring = Math.max(show.lastSavedAiring, airing.getStart());
         show.status = "";
         show.preferLiveNext = false;
-        RecordingStore.getInstance(context).update(show);
+        RecordingStore.getInstance(context).markSaved(show.id, airing.getStart());
         long availableAt = ShowTimes.availableAt(show.spec(), airing, TimeZone.getDefault(), false);
         if (!playNow && RecordingRules.waiting(availableAt, System.currentTimeMillis())) {
             for (RecordingStore.Pending pending : pendingFor(context, show.id)) {
@@ -1127,9 +1141,7 @@ public final class Recordings {
         if (show == null) {
             return;
         }
-        show.status = text;
-        show.lastMissedAiring = Math.max(show.lastMissedAiring, airingStart);
-        store.update(show);
+        store.setNote(showId, airingStart, text);
         EventBus.getDefault().post(new Radio.ChangedEvent());
     }
 
@@ -1147,7 +1159,7 @@ public final class Recordings {
         show.status = context.getString(reason, dayLabel(context, show, airing));
         show.lastMissedAiring = Math.max(show.lastMissedAiring, airing.getStart());
         show.preferLiveNext = fallBackToLive;
-        RecordingStore.getInstance(context).update(show);
+        RecordingStore.getInstance(context).markMissed(show.id, airing.getStart(), show.status, fallBackToLive);
     }
 
     private static void enqueuePublish(Context context, RecordingStore.Pending pending) {
@@ -1218,9 +1230,11 @@ public final class Recordings {
         RecordingStore.getInstance(context).setFinished(guid, finished, covered);
         String title = title(context, show, airing.getStart(), tailStart, tailEnd);
         // A tail is dated just before its airing so it's listed under the main recording (newest first) and a
-        // "latest" rule picks the main recording first. Its own times are in its title and guid.
+        // "latest" rule picks the main recording first. Its own times are in its title and guid. 1.0.21: a later
+        // part is dated earlier, so newest first lists the parts in time order (12:25 before 12:38); before,
+        // a later part was dated later and listed first.
         Date date = new Date(tailStart > 0
-                ? airing.getStart() - 1000 + Math.min(999, (tailStart - airing.getStart()) / 60_000L)
+                ? airing.getStart() - 1 - Math.min(998, Math.max(0, (tailStart - airing.getStart()) / 60_000L))
                 : airing.getStart());
         FeedItem item = new FeedItem(0, title, guid, null, date, FeedItem.UNPLAYED, feed);
         item.disableAutoDownload();
@@ -1232,6 +1246,8 @@ public final class Recordings {
         sweep(context);
         FeedItem added = DBReader.getFeedItemByGuidOrEpisodeUrl(guid, Uri.fromFile(file).toString());
         if (added != null) {
+            // 1.0.21 fix: this read doesn't load the show, and a show page swapped it in for its own row (crash).
+            added.setFeed(feed);
             EventBus.getDefault().post(new FeedItemEvent(Collections.singletonList(added), false));
         }
     }

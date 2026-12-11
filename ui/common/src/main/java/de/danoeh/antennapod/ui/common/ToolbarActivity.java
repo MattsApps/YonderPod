@@ -13,7 +13,9 @@ public class ToolbarActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        setTheme(ThemeSwitcher.getNoTitleTheme(this));
+        // 1.0.21: a screen opened from a world (Tune's Advanced) is in that world's colours.
+        setTheme(ThemeSwitcher.getSheetTheme(this,
+                getIntent() != null ? getIntent().getIntExtra(ThemeSwitcher.KEY_SHEET_WORLD, -1) : -1));
         super.onCreate(savedInstanceState);
         viewBinding = ToolbarActivityBinding.inflate(getLayoutInflater());
         setSupportActionBar(viewBinding.toolbar);

@@ -39,6 +39,7 @@ import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.core.Single;
 import io.reactivex.rxjava3.disposables.CompositeDisposable;
 import io.reactivex.rxjava3.schedulers.Schedulers;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 
 public class TuneFragment extends Fragment {
     private static final String TAG = "TuneFragment";
@@ -55,11 +56,13 @@ public class TuneFragment extends Fragment {
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
+        inflater = TendRows.sheetInflater(this, inflater); // 1.0.21: in the colours of the world it's opened in
         root = inflater.inflate(R.layout.tune_fragment, container, false);
         root.findViewById(R.id.tuneFavourites).setOnClickListener(v -> TendRows.open(this, new FavoritesFragment()));
         root.findViewById(R.id.tuneStatistics).setOnClickListener(v -> TendRows.open(this, new StatisticsFragment()));
         root.findViewById(R.id.tuneAdvanced).setOnClickListener(v ->
-                startActivity(new Intent(requireContext(), PreferenceActivity.class)));
+                startActivity(new Intent(requireContext(), PreferenceActivity.class)
+                        .putExtra(TendRows.KEY_SHEET_WORLD, ThemeSwitcher.sheetWorld(this))));
         return root;
     }
 
@@ -118,7 +121,7 @@ public class TuneFragment extends Fragment {
                 DownloadSettingsDialog.DEFAULTS, defaults::setText);
         loadDefaults.run();
         ((View) defaults.getParent()).setOnClickListener(v ->
-                DownloadSettingsDialog.show(requireContext(), DownloadSettingsDialog.DEFAULTS, loadDefaults));
+                DownloadSettingsDialog.show(root.getContext(), DownloadSettingsDialog.DEFAULTS, loadDefaults));
         row(sections, R.string.tune_auto_download, "",
                 () -> openSettings(PreferenceActivity.OPEN_AUTO_DOWNLOAD_SCREEN));
         row(sections, R.string.tune_storage, "", () -> openSettings(PreferenceActivity.OPEN_DOWNLOADS_SCREEN));
@@ -195,7 +198,7 @@ public class TuneFragment extends Fragment {
                 Log.d(TAG, "No language setting for apps");
             }
         }
-        new MaterialAlertDialogBuilder(requireContext())
+        new MaterialAlertDialogBuilder(root.getContext())
                 .setTitle(R.string.tune_language)
                 .setMessage(R.string.tune_language_older)
                 .setPositiveButton(R.string.yonder_button_ok, null)
@@ -209,6 +212,7 @@ public class TuneFragment extends Fragment {
     private void openSettings(String extra) {
         Intent intent = new Intent(requireContext(), PreferenceActivity.class);
         intent.putExtra(extra, true);
+        intent.putExtra(TendRows.KEY_SHEET_WORLD, ThemeSwitcher.sheetWorld(this)); // 1.0.21: the world's colours
         startActivity(intent);
     }
 
@@ -216,7 +220,7 @@ public class TuneFragment extends Fragment {
     private void chooseWhenEpisodeEnds() {
         String[] options = {getString(R.string.tune_next_keep), getString(R.string.tune_next_choose)};
         int checked = !NextUpPreferences.isContinuousAsked() ? -1 : NextUpPreferences.keepPlaying() ? 0 : 1;
-        new MaterialAlertDialogBuilder(requireContext())
+        new MaterialAlertDialogBuilder(root.getContext())
                 .setTitle(R.string.tune_when_episode_ends)
                 .setSingleChoiceItems(options, checked, (dialog, which) -> {
                     NextUpPreferences.setKeepPlaying(which == 0, false);
@@ -228,7 +232,7 @@ public class TuneFragment extends Fragment {
 
     private void chooseHalfPlayed() {
         String[] options = {getString(R.string.next_up_half_include), getString(R.string.next_up_half_leave_out)};
-        new MaterialAlertDialogBuilder(requireContext())
+        new MaterialAlertDialogBuilder(root.getContext())
                 .setTitle(R.string.next_up_half_title)
                 .setMessage(R.string.next_up_half_message)
                 .setPositiveButton(R.string.next_up_half_include, (dialog, which) -> {

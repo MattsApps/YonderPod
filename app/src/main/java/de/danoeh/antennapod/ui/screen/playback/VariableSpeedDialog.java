@@ -45,8 +45,17 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import android.app.Dialog;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 
 public class VariableSpeedDialog extends BottomSheetDialogFragment {
+
+    /** 1.0.21: in the colours of the world it's opened in (the player's: the world of what's playing). */
+    @NonNull
+    @Override
+    public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
+        return ThemeSwitcher.bottomSheet(this, getTheme());
+    }
     private static final String TAG = "VariableSpeedDialog";
     private static final String ARG_NO_SKIP_SILENCE = "noSkipSilence";
 
@@ -161,7 +170,7 @@ public class VariableSpeedDialog extends BottomSheetDialogFragment {
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
-        View root = View.inflate(getContext(), R.layout.speed_select_dialog, null);
+        View root = inflater.inflate(R.layout.speed_select_dialog, null); // 1.0.21: the sheet's (world's) colours
         speedSeekBar = root.findViewById(R.id.speed_seek_bar);
         speedSeekBar.setProgressChangedListener(multiplier -> {
             UserPreferences.setPlaybackSpeed(multiplier);
@@ -205,7 +214,7 @@ public class VariableSpeedDialog extends BottomSheetDialogFragment {
         @Override
         @NonNull
         public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-            Chip chip = new Chip(getContext());
+            Chip chip = new Chip(parent.getContext()); // 1.0.21: the sheet's colours
             chip.setTextAlignment(View.TEXT_ALIGNMENT_CENTER);
             return new ViewHolder(chip);
         }

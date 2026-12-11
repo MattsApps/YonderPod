@@ -46,6 +46,7 @@ import de.danoeh.antennapod.activity.MainActivity;
 import de.danoeh.antennapod.storage.preferences.ButtonAction;
 import de.danoeh.antennapod.storage.preferences.ButtonPress;
 import de.danoeh.antennapod.storage.preferences.ControlsPreferences;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 
 public class ControlsSettingsFragment extends Fragment {
     private static final int[] THRESHOLD_MINUTES = {1, 2, 5, 15, 30, 60, 180, 360, 720, 1440, 2880, 10080};
@@ -60,6 +61,7 @@ public class ControlsSettingsFragment extends Fragment {
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
+        inflater = ThemeSwitcher.sheetInflater(this, inflater); // 1.0.21: in the colours of the world it's opened in
         root = inflater.inflate(R.layout.controls_settings_fragment, container, false);
         setupButtons(inflater);
         root.findViewById(R.id.controls_test_buttons).setOnClickListener(v -> {

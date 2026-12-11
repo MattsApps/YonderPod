@@ -26,6 +26,7 @@ import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.event.playback.ButtonLogEvent;
 import de.danoeh.antennapod.storage.preferences.ControlsPreferences;
 import de.danoeh.antennapod.ui.common.ThemeUtils;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 
 public class ButtonTesterFragment extends Fragment {
     private TextView log;
@@ -34,6 +35,7 @@ public class ButtonTesterFragment extends Fragment {
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
+        inflater = ThemeSwitcher.sheetInflater(this, inflater); // 1.0.21: in the colours of the world it's opened in
         View root = inflater.inflate(R.layout.button_tester_fragment, container, false);
         log = root.findViewById(R.id.button_tester_log);
         log.setMovementMethod(new ScrollingMovementMethod());

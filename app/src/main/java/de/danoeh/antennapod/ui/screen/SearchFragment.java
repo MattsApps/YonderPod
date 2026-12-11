@@ -59,6 +59,7 @@ import java.util.Collections;
 import java.util.List;
 import de.danoeh.antennapod.ui.screen.subscriptions.FeedMenuHandler;
 import de.danoeh.antennapod.event.FeedListUpdateEvent;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 
 
 /**
@@ -146,6 +147,7 @@ public class SearchFragment extends Fragment implements EpisodeItemListAdapter.O
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
+        inflater = ThemeSwitcher.sheetInflater(this, inflater); // 1.0.21: in the colours of the world it's opened in
         View layout = inflater.inflate(R.layout.search_fragment, container, false);
         setupToolbar(layout.findViewById(R.id.toolbar));
         progressBar = layout.findViewById(R.id.progressBar);
@@ -331,6 +333,9 @@ public class SearchFragment extends Fragment implements EpisodeItemListAdapter.O
             FeedItem item = event.items.get(i);
             int pos = FeedItemEvent.indexOfItemWithId(results, item.getId());
             if (pos >= 0) {
+                if (item.getFeed() == null) {
+                    item.setFeed(results.get(pos).getFeed());
+                }
                 results.remove(pos);
                 results.add(pos, item);
                 adapter.notifyItemChangedCompat(pos);

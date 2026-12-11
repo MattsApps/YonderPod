@@ -12,8 +12,17 @@ import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
 import de.danoeh.antennapod.ui.appstartintent.MainActivityStarter;
 import de.danoeh.antennapod.ui.statistics.R;
 import de.danoeh.antennapod.ui.statistics.databinding.FeedStatisticsDialogBinding;
+import android.app.Dialog;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 
 public class FeedStatisticsDialogFragment extends BottomSheetDialogFragment {
+
+    /** 1.0.21: in the colours of the world it's opened in (the player's: the world of what's playing). */
+    @NonNull
+    @Override
+    public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
+        return ThemeSwitcher.bottomSheet(this, getTheme());
+    }
     private static final String EXTRA_FEED_ID = "de.danoeh.antennapod.extra.feedId";
     private static final String EXTRA_FEED_TITLE = "de.danoeh.antennapod.extra.feedTitle";
 

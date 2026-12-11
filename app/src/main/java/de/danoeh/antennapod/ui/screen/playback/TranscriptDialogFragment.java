@@ -41,6 +41,8 @@ import io.reactivex.rxjava3.schedulers.Schedulers;
 import org.greenrobot.eventbus.EventBus;
 import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
+import android.view.LayoutInflater;
 
 public class TranscriptDialogFragment extends DialogFragment
         implements TranscriptAdapter.SegmentClickListener {
@@ -65,7 +67,7 @@ public class TranscriptDialogFragment extends DialogFragment
     @NonNull
     @Override
     public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
-        viewBinding = TranscriptDialogBinding.inflate(getLayoutInflater());
+        viewBinding = TranscriptDialogBinding.inflate(LayoutInflater.from(ThemeSwitcher.sheetContext(this)));
         layoutManager = new LinearLayoutManager(getContext());
         viewBinding.transcriptList.setLayoutManager(layoutManager);
 
@@ -88,7 +90,7 @@ public class TranscriptDialogFragment extends DialogFragment
         viewBinding.progLoading.setVisibility(View.VISIBLE);
         doInitialScroll = true;
 
-        AlertDialog dialog = new MaterialAlertDialogBuilder(requireContext())
+        AlertDialog dialog = new MaterialAlertDialogBuilder(ThemeSwitcher.sheetContext(this))
                 .setView(viewBinding.getRoot())
                 .setNegativeButton(R.string.close_label, null)
                 .create();

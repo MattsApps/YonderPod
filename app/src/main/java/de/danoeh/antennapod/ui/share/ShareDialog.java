@@ -11,8 +11,17 @@ import androidx.annotation.Nullable;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
 import de.danoeh.antennapod.databinding.ShareEpisodeDialogBinding;
 import de.danoeh.antennapod.model.feed.FeedItem;
+import android.app.Dialog;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 
 public class ShareDialog extends BottomSheetDialogFragment {
+
+    /** 1.0.21: in the colours of the world it's opened in (the player's: the world of what's playing). */
+    @NonNull
+    @Override
+    public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
+        return ThemeSwitcher.bottomSheet(this, getTheme());
+    }
     private static final String ARGUMENT_FEED_ITEM = "feedItem";
     private static final String PREF_NAME = "ShareDialog";
     private static final String PREF_SHARE_EPISODE_START_AT = "prefShareEpisodeStartAt";

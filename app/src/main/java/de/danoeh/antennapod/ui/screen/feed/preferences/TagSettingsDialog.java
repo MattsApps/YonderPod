@@ -46,6 +46,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.Future;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
+import android.view.LayoutInflater;
 
 public class TagSettingsDialog extends DialogFragment {
     public static final String TAG = "TagSettingsDialog";
@@ -84,7 +86,7 @@ public class TagSettingsDialog extends DialogFragment {
         displayedTags.remove(FeedPreferences.TAG_ROOT);
         allTags = new ArrayList<>(displayedTags);
 
-        viewBinding = EditTagsDialogBinding.inflate(getLayoutInflater());
+        viewBinding = EditTagsDialogBinding.inflate(LayoutInflater.from(ThemeSwitcher.sheetContext(this)));
         viewBinding.rootFolderCheckbox.setChecked(commonTags.contains(FeedPreferences.TAG_ROOT));
         viewBinding.rootFolderCheckbox.setVisibility(UserPreferences.isBottomNavigationEnabled()
                 ? View.GONE : View.VISIBLE);
@@ -106,7 +108,7 @@ public class TagSettingsDialog extends DialogFragment {
             viewBinding.commonTagsInfo.setVisibility(View.VISIBLE);
         }
 
-        MaterialAlertDialogBuilder dialog = new MaterialAlertDialogBuilder(getContext());
+        MaterialAlertDialogBuilder dialog = new MaterialAlertDialogBuilder(ThemeSwitcher.sheetContext(this));
         dialog.setView(viewBinding.getRoot());
         boolean newSubscription = getArguments().getBoolean(ARG_NEW_SUBSCRIPTION, false);
         if (newSubscription && feedPreferencesList.size() == 1) {

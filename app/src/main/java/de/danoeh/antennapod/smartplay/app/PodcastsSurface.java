@@ -50,6 +50,8 @@ public class PodcastsSurface extends WorldSurface {
         String nothingNew;
         /** Play starts the podcast smart play rather than the episode shown (it's finished). */
         boolean playPlaylist;
+        /** 1.0.21 fix: found off the main thread, for the "then" link (it read the database on tap). */
+        long podcastsId = -1;
     }
 
     @Override
@@ -75,7 +77,8 @@ public class PodcastsSurface extends WorldSurface {
             FeedMedia current = DBReader.getFeedMedia(PlaybackPreferences.getCurrentlyPlayingFeedMediaId());
             SmartPlayQueueManager manager = SmartPlayQueueManager.getInstance();
             // 1.0.5: while another world's Smart Play is highlighted, the playlist isn't Podcasts'.
-            boolean podcastsActive = manager == null || manager.getActiveId() == manager.podcastsId();
+            state.podcastsId = manager != null ? manager.podcastsId() : -1;
+            boolean podcastsActive = manager == null || manager.getActiveId() == state.podcastsId;
             List<FeedItem> queue = podcastsActive ? DBReader.getQueue() : new ArrayList<>();
             FeedMedia last = isPodcast(current, books) ? current : WorldOf.lastPodcast(books);
             FeedMedia latest;
@@ -169,7 +172,7 @@ public class PodcastsSurface extends WorldSurface {
             // 1.0.10: as on Podcasts Tend, the playlist opened from Podcasts is the podcast smart play's, even
             // while another world's (hidden) smart play is still highlighted.
             SmartPlayQueueManager manager = SmartPlayQueueManager.getInstance();
-            if (manager != null && manager.getActiveId() != manager.podcastsId()) {
+            if (manager != null && manager.getActiveId() != state.podcastsId) {
                 manager.returnToPodcasts();
                 v.postDelayed(() -> {
                     if (getActivity() instanceof MainActivity) {

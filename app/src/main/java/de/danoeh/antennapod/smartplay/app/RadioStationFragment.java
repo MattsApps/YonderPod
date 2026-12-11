@@ -71,6 +71,9 @@ public class RadioStationFragment extends Fragment {
         List<ShowBlock> shows = new ArrayList<>();
     }
 
+    @Nullable
+    private Context themed;
+
     public static RadioStationFragment newInstance(long stationItemId) {
         RadioStationFragment fragment = new RadioStationFragment();
         Bundle args = new Bundle();
@@ -84,6 +87,9 @@ public class RadioStationFragment extends Fragment {
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
         stationId = getArguments() != null ? getArguments().getLong(ARG_STATION, -1) : -1;
+        // 1.0.21: every part of Radio uses Radio's colours (it was drawn in the app's, Podcasts', colours).
+        inflater = TendRows.sheetInflater(this, inflater);
+        themed = inflater.getContext();
         View root = inflater.inflate(R.layout.radio_station_fragment, container, false);
         name = root.findViewById(R.id.station_name);
         info = root.findViewById(R.id.station_info);
@@ -95,7 +101,7 @@ public class RadioStationFragment extends Fragment {
         });
         root.findViewById(R.id.station_record).setOnClickListener(v -> {
             if (station != null) {
-                RecordShowDialog.create(requireContext(), station);
+                RecordShowDialog.create(themed(), station);
             }
         });
         return root;
@@ -246,7 +252,7 @@ public class RadioStationFragment extends Fragment {
      * notification use the same calls.
      */
     private void showActions(View anchor, RecordingStore.Show show) {
-        PopupMenu menu = new PopupMenu(requireContext(), anchor);
+        PopupMenu menu = new PopupMenu(themed(), anchor);
         menu.getMenu().add(0, 1, 0, R.string.record_change_times);
         if (Recordings.isRecordingNow(show.id)) {
             menu.getMenu().add(0, 2, 1, R.string.record_stop_today);
@@ -258,25 +264,30 @@ public class RadioStationFragment extends Fragment {
                 return true;
             }
             if (item.getItemId() == 1) {
-                RecordShowDialog.edit(requireContext(), show);
+                RecordShowDialog.edit(themed(), show);
             } else if (item.getItemId() == 2) {
-                RecordShowDialog.stopToday(requireContext(), show);
+                RecordShowDialog.stopToday(themed(), show);
             } else if (item.getItemId() == 3) {
-                RecordShowDialog.stopOrStartShow(requireContext(), show, null);
+                RecordShowDialog.stopOrStartShow(themed(), show, null);
             } else {
-                RecordShowDialog.confirmRemove(requireContext(), show, null);
+                RecordShowDialog.confirmRemove(themed(), show, null);
             }
             return true;
         });
         menu.show();
     }
 
+    /** 1.0.21: the page's own colours (Radio's), for views, menus and dialogs made in code. */
+    private Context themed() {
+        return themed != null ? themed : requireContext();
+    }
+
     private TextView line(String text, boolean clickable) {
-        TextView view = new TextView(requireContext());
+        TextView view = new TextView(themed());
         view.setText(text);
         if (clickable) {
             TypedValue value = new TypedValue();
-            requireContext().getTheme().resolveAttribute(android.R.attr.selectableItemBackground, value, true);
+            themed().getTheme().resolveAttribute(android.R.attr.selectableItemBackground, value, true);
             view.setBackgroundResource(value.resourceId);
         } else {
             TextViewCompat.setTextAppearance(view, R.style.TextAppearance_WildInk_Detail);

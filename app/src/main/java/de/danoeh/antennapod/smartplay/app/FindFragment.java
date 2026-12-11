@@ -99,6 +99,7 @@ public abstract class FindFragment extends Fragment {
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
+        inflater = TendRows.sheetInflater(this, inflater); // 1.0.21: in the colours of the world it's opened in
         View root = inflater.inflate(R.layout.find_fragment, container, false);
         ((TextView) root.findViewById(R.id.findWorld)).setText(world());
         query = root.findViewById(R.id.findQuery);

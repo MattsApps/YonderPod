@@ -46,6 +46,7 @@ import org.greenrobot.eventbus.EventBus;
 
 import java.util.ArrayList;
 import java.util.Iterator;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 
 /**
  * Displays information about a feed.
@@ -80,6 +81,7 @@ public class FeedInfoFragment extends Fragment implements MaterialToolbar.OnMenu
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
+        inflater = ThemeSwitcher.sheetInflater(this, inflater); // 1.0.21: in the colours of the world it's opened in
         viewBinding = FeedinfoBinding.inflate(inflater);
         viewBinding.toolbar.setTitle("");
         viewBinding.toolbar.inflateMenu(R.menu.feedinfo);

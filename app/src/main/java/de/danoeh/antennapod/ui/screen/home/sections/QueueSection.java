@@ -33,6 +33,7 @@ import org.greenrobot.eventbus.ThreadMode;
 
 import java.util.ArrayList;
 import java.util.List;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 
 public class QueueSection extends HomeSection {
     public static final String TAG = "QueueSection";
@@ -45,6 +46,7 @@ public class QueueSection extends HomeSection {
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater,
                              @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
+        inflater = ThemeSwitcher.sheetInflater(this, inflater); // 1.0.21: in the colours of the world it's opened in
         final View view = super.onCreateView(inflater, container, savedInstanceState);
         listAdapter = new HorizontalItemListAdapter((MainActivity) getActivity()) {
             @Override

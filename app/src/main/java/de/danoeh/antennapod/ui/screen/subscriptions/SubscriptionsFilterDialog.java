@@ -27,6 +27,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 
 public class SubscriptionsFilterDialog extends BottomSheetDialogFragment {
     private LinearLayout rows;
@@ -102,7 +103,7 @@ public class SubscriptionsFilterDialog extends BottomSheetDialogFragment {
     @NonNull
     @Override
     public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
-        Dialog dialog = super.onCreateDialog(savedInstanceState);
+        Dialog dialog = ThemeSwitcher.bottomSheet(this, getTheme()); // 1.0.21: the world's colours
         dialog.setOnShowListener(dialogInterface -> {
             BottomSheetDialog bottomSheetDialog = (BottomSheetDialog) dialogInterface;
             setupFullHeight(bottomSheetDialog);

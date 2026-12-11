@@ -41,6 +41,14 @@ public final class TendRows {
         return root;
     }
 
+    /** 1.0.21: see ThemeSwitcher.KEY_SHEET_WORLD. */
+    public static final String KEY_SHEET_WORLD = ThemeSwitcher.KEY_SHEET_WORLD;
+
+    /** 1.0.21: every part of a world uses that world's colours (see ThemeSwitcher.sheetInflater). */
+    public static LayoutInflater sheetInflater(Fragment fragment, LayoutInflater inflater) {
+        return ThemeSwitcher.sheetInflater(fragment, inflater);
+    }
+
     public static LayoutInflater worldInflater(Fragment fragment, LayoutInflater inflater, int world) {
         Context context = fragment.requireContext();
         return inflater.cloneInContext(new ContextThemeWrapper(context, ThemeSwitcher.getWorldTheme(context, world)));

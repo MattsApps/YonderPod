@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Set;
 
 import de.danoeh.antennapod.R;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 
 public class AppShelfFragment extends Fragment {
     private static final String ARG_RIGHT = "right";
@@ -51,6 +52,7 @@ public class AppShelfFragment extends Fragment {
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
+        inflater = ThemeSwitcher.sheetInflater(this, inflater); // 1.0.21: in the colours of the world it's opened in
         right = requireArguments().getBoolean(ARG_RIGHT);
         View root = inflater.inflate(R.layout.app_shelf_fragment, container, false);
         ((TextView) root.findViewById(R.id.shelfTitle))

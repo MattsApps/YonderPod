@@ -28,6 +28,7 @@ import de.danoeh.antennapod.BuildConfig;
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.ui.common.IntentUtils;
 import de.danoeh.antennapod.ui.preferences.screen.about.LicensesFragment;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 
 public class AboutFragment extends Fragment {
 
@@ -35,6 +36,7 @@ public class AboutFragment extends Fragment {
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
+        inflater = ThemeSwitcher.sheetInflater(this, inflater); // 1.0.21: in the colours of the world it's opened in
         View root = inflater.inflate(R.layout.backup_fragment, container, false);
         ((TextView) root.findViewById(R.id.pageTitle)).setText(R.string.yonder_wordmark);
         ((TextView) root.findViewById(R.id.pageIntro)).setText(getString(R.string.about_intro,

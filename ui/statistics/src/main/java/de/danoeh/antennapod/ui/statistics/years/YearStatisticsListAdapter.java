@@ -43,7 +43,7 @@ public class YearStatisticsListAdapter extends RecyclerView.Adapter<RecyclerView
     @NonNull
     @Override
     public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        LayoutInflater inflater = LayoutInflater.from(context);
+        LayoutInflater inflater = LayoutInflater.from(parent.getContext()); // 1.0.21: the list's colours
         if (viewType == TYPE_HEADER) {
             return new HeaderHolder(inflater.inflate(R.layout.statistics_listitem_barchart, parent, false));
         }

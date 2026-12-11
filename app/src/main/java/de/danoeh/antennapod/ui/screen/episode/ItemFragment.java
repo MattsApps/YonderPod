@@ -59,6 +59,7 @@ import de.danoeh.antennapod.ui.cleaner.ShownotesCleaner;
 import de.danoeh.antennapod.ui.common.Converter;
 import de.danoeh.antennapod.ui.common.DateFormatter;
 import de.danoeh.antennapod.ui.common.ImagePlaceholder;
+import de.danoeh.antennapod.smartplay.app.TendRows;
 import de.danoeh.antennapod.ui.common.ThemeUtils;
 import de.danoeh.antennapod.ui.episodes.ImageResourceUtils;
 import de.danoeh.antennapod.ui.screen.feed.FeedItemlistFragment;
@@ -77,6 +78,9 @@ import java.util.Locale;
  * Displays information about a FeedItem and actions.
  */
 public class ItemFragment extends Fragment {
+    /** 1.0.21: the context the page was inflated in (Radio's colours when it's in Radio). */
+    @Nullable
+    private Context themedContext;
 
     private static final String TAG = "ItemFragment";
     private static final String ARG_FEEDITEM = "feeditem";
@@ -124,6 +128,9 @@ public class ItemFragment extends Fragment {
     public View onCreateView(LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
         super.onCreateView(inflater, container, savedInstanceState);
+        // 1.0.21: an episode page is in the colours of the world it's opened in, notes and pop-up included.
+        inflater = TendRows.sheetInflater(this, inflater);
+        themedContext = inflater.getContext();
         viewBinding = FeeditemFragmentBinding.inflate(inflater, container, false);
         viewBinding.header.setVisibility(View.INVISIBLE);
         viewBinding.txtvPodcast.setOnClickListener(v -> openPodcast());
@@ -193,7 +200,7 @@ public class ItemFragment extends Fragment {
                 .setWidthRatio(1.0f)
                 .setMarginLeft(8)
                 .setMarginRight(8)
-                .setBackgroundColor(ThemeUtils.getColorFromAttr(getContext(), R.attr.colorSecondary))
+                .setBackgroundColor(ThemeUtils.getColorFromAttr(colours(), R.attr.colorSecondary))
                 .setBalloonAnimation(BalloonAnimation.OVERSHOOT)
                 .setLayout(R.layout.popup_bubble_view)
                 .setDismissWhenTouchOutside(true)
@@ -467,10 +474,15 @@ public class ItemFragment extends Fragment {
                     () -> requireActivity().getSupportFragmentManager().popBackStack());
     }
 
+    /** 1.0.21: the page's own colours (Radio's when it's in Radio), for colours set in code. */
+    private Context colours() {
+        return themedContext != null ? themedContext : requireContext();
+    }
+
     @Nullable
     private FeedItem loadInBackground() {
         FeedItem feedItem = DBReader.getFeedItem(itemId);
-        Context context = getContext();
+        Context context = getContext() != null ? colours() : null;
         if (feedItem != null && context != null) {
             int duration = feedItem.getMedia() != null ? feedItem.getMedia().getDuration() : Integer.MAX_VALUE;
             DBReader.loadDescriptionOfFeedItem(feedItem);

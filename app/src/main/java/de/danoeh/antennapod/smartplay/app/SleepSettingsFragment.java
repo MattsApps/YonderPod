@@ -26,6 +26,7 @@ import java.util.List;
 
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.storage.preferences.SleepTimerPreferences;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 
 public class SleepSettingsFragment extends Fragment {
     private static final int[] BEDTIME_MINUTES = {SleepTimerPreferences.EPISODE_ENDS, 15, 30, 45, 60, 75};
@@ -36,6 +37,7 @@ public class SleepSettingsFragment extends Fragment {
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
+        inflater = ThemeSwitcher.sheetInflater(this, inflater); // 1.0.21: in the colours of the world it's opened in
         root = inflater.inflate(R.layout.sleep_settings_fragment, container, false);
 
         MaterialSwitch shake = root.findViewById(R.id.sleep_shake);

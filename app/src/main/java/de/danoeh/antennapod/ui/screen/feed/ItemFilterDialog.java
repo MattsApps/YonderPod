@@ -26,6 +26,7 @@ import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.databinding.FilterDialogBinding;
 import de.danoeh.antennapod.databinding.FilterDialogRowBinding;
 import de.danoeh.antennapod.model.feed.FeedItemFilter;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 
 public abstract class ItemFilterDialog extends BottomSheetDialogFragment {
     protected static final String ARGUMENT_FILTER = "filter";
@@ -80,7 +81,7 @@ public abstract class ItemFilterDialog extends BottomSheetDialogFragment {
     @NonNull
     @Override
     public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
-        Dialog dialog = super.onCreateDialog(savedInstanceState);
+        Dialog dialog = ThemeSwitcher.bottomSheet(this, getTheme()); // 1.0.21: the world's colours
         dialog.setOnShowListener(dialogInterface -> {
             BottomSheetDialog bottomSheetDialog = (BottomSheetDialog) dialogInterface;
             setupFullHeight(bottomSheetDialog);

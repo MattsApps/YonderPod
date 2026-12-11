@@ -32,6 +32,19 @@ public class RecordingBurstWorker extends Worker {
      */
     private static final java.util.Set<String> RUNNING = new java.util.HashSet<>();
 
+    /** 1.0.21: true while a quick download of any airing of the show is running in this process. */
+    static boolean isRunning(long showId) {
+        String prefix = showId + ":";
+        synchronized (RUNNING) {
+            for (String key : RUNNING) {
+                if (key.startsWith(prefix)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     public RecordingBurstWorker(@NonNull Context context, @NonNull WorkerParameters params) {
         super(context, params);
     }
@@ -64,8 +77,9 @@ public class RecordingBurstWorker extends Worker {
         String key = show.id + ":" + airing.getStart();
         synchronized (RUNNING) {
             if (!RUNNING.add(key)) {
-                Recorder.note(part, "Burst: show " + show.id + " airing already downloading, nothing to do");
-                return Result.success();
+                // 1.0.21: checked again later rather than given up, in case that download doesn't finish.
+                Recorder.note(part, "Burst: show " + show.id + " airing already downloading, checking again later");
+                return Result.retry();
             }
         }
         try {
@@ -112,10 +126,13 @@ public class RecordingBurstWorker extends Worker {
         } catch (Recorder.UnsupportedException e) {
             Log.d(TAG, "Quick saving isn't possible: " + e.getMessage());
             show.method = RecordingRules.Method.LIVE.name();
+            RecordingStore.getInstance(context).setMethod(show.id, show.method);
             Recordings.quickUnsupported(context, show);
             Recordings.missed(context, show, airing, R.string.recording_missed_unsupported, false);
         } catch (Exception e) {
             Log.e(TAG, "Quick save failed", e);
+            Recorder.note(part, "Burst: show " + showId + " not saved (" + e.getClass().getSimpleName() + ": "
+                    + e.getMessage() + ")");
             if (getRunAttemptCount() < MAX_ATTEMPTS
                     && RecordingRules.stillInWindow(airing, show.rewindSeconds, System.currentTimeMillis())) {
                 return Result.retry();
@@ -130,6 +147,10 @@ public class RecordingBurstWorker extends Worker {
             }
             RecordingGaps.end();
             RecordingRecovery.end(context, part);
+        }
+        // No longer running, so scheduling the next airing below isn't skipped as "downloading" (1.0.21).
+        synchronized (RUNNING) {
+            RUNNING.remove(showId + ":" + airing.getStart());
         }
         RecordingStore.Show latest = RecordingStore.getInstance(context).getShow(showId);
         if (latest != null) {

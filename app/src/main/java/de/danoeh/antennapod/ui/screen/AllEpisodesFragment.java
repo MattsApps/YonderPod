@@ -24,6 +24,7 @@ import org.greenrobot.eventbus.EventBus;
 import org.greenrobot.eventbus.Subscribe;
 
 import java.util.List;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 
 /**
  * Shows all episodes (possibly filtered by user).
@@ -36,6 +37,7 @@ public class AllEpisodesFragment extends EpisodesListFragment {
     @NonNull
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
+        inflater = ThemeSwitcher.sheetInflater(this, inflater); // 1.0.21: in the colours of the world it's opened in
         final View root = super.onCreateView(inflater, container, savedInstanceState);
         toolbar.inflateMenu(R.menu.episodes);
         toolbar.setTitle(R.string.episodes_label);

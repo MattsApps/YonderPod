@@ -314,13 +314,60 @@ public class RecordingStore extends SQLiteOpenHelper {
     public synchronized long insert(Show show) {
         show.created = System.currentTimeMillis();
         ContentValues values = values(show);
+        values.put("status", show.status);
+        values.put("prefer_live", show.preferLiveNext ? 1 : 0);
+        values.put("last_saved", show.lastSavedAiring);
+        values.put("last_missed", show.lastMissedAiring);
+        putPlaysIn(values, show.playsIn);
         values.put("created", show.created);
         show.id = getWritableDatabase().insert(SHOWS, null, values);
         return show.id;
     }
 
+    /**
+     * Writes the show's settings (name, times, station, address, method and so on). 1.0.21: never what has
+     * happened to its recordings (last saved, last missed, the note, live next time) or "play in…": those have
+     * their own writes below, so a copy of the show loaded earlier can't undo them (a saved airing that
+     * "un-saved" itself was downloading again and again).
+     */
     public synchronized void update(Show show) {
         getWritableDatabase().update(SHOWS, values(show), "id = ?", new String[] {String.valueOf(show.id)});
+    }
+
+    /** 1.0.21: an airing was saved. Last saved only ever moves forward; the note and "live next time" clear. */
+    public synchronized void markSaved(long id, long airingStart) {
+        getWritableDatabase().execSQL("UPDATE " + SHOWS + " SET last_saved = MAX(last_saved, ?), status = '', "
+                + "prefer_live = 0 WHERE id = ?", new Object[] {airingStart, id});
+    }
+
+    /** 1.0.21: an airing was missed: its note, and whether the next airing records live. */
+    public synchronized void markMissed(long id, long airingStart, String status, boolean preferLive) {
+        getWritableDatabase().execSQL("UPDATE " + SHOWS + " SET last_missed = MAX(last_missed, ?), status = ?, "
+                + "prefer_live = ? WHERE id = ?", new Object[] {airingStart, status, preferLive ? 1 : 0, id});
+    }
+
+    /** 1.0.21: a note on an airing ("Cut short at …"), without touching anything else. */
+    public synchronized void setNote(long id, long airingStart, String status) {
+        getWritableDatabase().execSQL("UPDATE " + SHOWS + " SET last_missed = MAX(last_missed, ?), status = ? "
+                + "WHERE id = ?", new Object[] {airingStart, status, id});
+    }
+
+    public synchronized void setPreferLive(long id, boolean preferLive) {
+        ContentValues values = new ContentValues();
+        values.put("prefer_live", preferLive ? 1 : 0);
+        getWritableDatabase().update(SHOWS, values, "id = ?", new String[] {String.valueOf(id)});
+    }
+
+    public synchronized void setMethod(long id, String method) {
+        ContentValues values = new ContentValues();
+        values.put("method", method);
+        getWritableDatabase().update(SHOWS, values, "id = ?", new String[] {String.valueOf(id)});
+    }
+
+    public synchronized void setPlaysIn(long id, Set<Long> playsIn) {
+        ContentValues values = new ContentValues();
+        putPlaysIn(values, playsIn);
+        getWritableDatabase().update(SHOWS, values, "id = ?", new String[] {String.valueOf(id)});
     }
 
     public synchronized void setListenerTag(long id, String tag) {
@@ -496,24 +543,23 @@ public class RecordingStore extends SQLiteOpenHelper {
         values.put("source", show.sourceUrl);
         values.put("method", show.method);
         values.put("rewind", show.rewindSeconds);
-        values.put("status", show.status);
-        values.put("prefer_live", show.preferLiveNext ? 1 : 0);
-        values.put("last_saved", show.lastSavedAiring);
-        values.put("last_missed", show.lastMissedAiring);
         values.put("mix_in", show.mixIn ? 1 : 0);
         if (show.listenerTag != null) {
             values.put("listener_tag", show.listenerTag);
         }
-        if (show.playsIn == null) {
+        return values;
+    }
+
+    private static void putPlaysIn(ContentValues values, Set<Long> playsIn) {
+        if (playsIn == null) {
             values.putNull("plays_in");
         } else {
             StringBuilder ids = new StringBuilder();
-            for (long id : show.playsIn) {
+            for (long id : playsIn) {
                 ids.append(ids.length() > 0 ? "," : "").append(id);
             }
             values.put("plays_in", ids.toString());
         }
-        return values;
     }
 
     private static Show fromCursor(Cursor cursor) {

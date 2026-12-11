@@ -86,6 +86,8 @@ import io.reactivex.rxjava3.disposables.CompositeDisposable;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.disposables.Disposable;
 import io.reactivex.rxjava3.schedulers.Schedulers;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
+import de.danoeh.antennapod.smartplay.app.PlayingWorld;
 
 /**
  * Shows the audio player.
@@ -119,11 +121,14 @@ public class AudioPlayerFragment extends Fragment implements
     private boolean showTimeLeft;
     private boolean seekedToChapterStart = false;
     private int currentChapterIndex = -1;
+    /** 1.0.21: the world of what's playing, worked out with the media. */
+    private volatile int playingWorld = -1;
 
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater,
                              @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
+        inflater = ThemeSwitcher.sheetInflater(this, inflater); // 1.0.21: in the colours of the world it's opened in
         super.onCreateView(inflater, container, savedInstanceState);
         View root = inflater.inflate(R.layout.audioplayer_fragment, container, false);
         root.setOnTouchListener((v, event) -> true); // Avoid clicks going through player to fragments below
@@ -298,8 +303,12 @@ public class AudioPlayerFragment extends Fragment implements
         if (disposable != null) {
             disposable.dispose();
         }
+        final Context appContext = getContext() != null ? getContext().getApplicationContext() : null;
         disposable = Maybe.<FeedMedia>create(emitter -> {
             FeedMedia media = DBReader.getFeedMedia(PlaybackPreferences.getCurrentlyPlayingFeedMediaId());
+            if (media != null && appContext != null) {
+                playingWorld = PlayingWorld.of(appContext, media); // 1.0.21: the player takes its world's colours
+            }
             if (media != null) {
                 if (includingChapters) {
                     ChapterUtils.loadChapters(media, getContext(), false);
@@ -313,6 +322,9 @@ public class AudioPlayerFragment extends Fragment implements
         .observeOn(AndroidSchedulers.mainThread())
         .subscribe(media -> {
             currentMedia = media;
+            if (playingWorld >= 0 && getActivity() instanceof MainActivity) {
+                ((MainActivity) getActivity()).onPlayingWorld(playingWorld);
+            }
             updateUi();
             if (media.getChapters() == null && !includingChapters) {
                 loadMediaInfo(true);
@@ -378,8 +390,8 @@ public class AudioPlayerFragment extends Fragment implements
         toolbar.getMenu().findItem(R.id.set_sleeptimer_item).setVisible(!timerActive);
         toolbar.getMenu().findItem(R.id.disable_sleeptimer_item).setVisible(timerActive);
         ((ImageButton) getView().findViewById(R.id.butSleep)).setColorFilter(timerActive
-                ? ThemeUtils.getColorFromAttr(requireContext(), R.attr.colorPrimary)
-                : ThemeUtils.getColorFromAttr(requireContext(), android.R.attr.textColorSecondary));
+                ? ThemeUtils.getColorFromAttr(toolbar.getContext(), R.attr.colorPrimary)
+                : ThemeUtils.getColorFromAttr(toolbar.getContext(), android.R.attr.textColorSecondary));
         if (event.isCancelled() || event.wasJustEnabled() || event.isOver()) {
             AudioPlayerFragment.this.loadMediaInfo(false);
         }
@@ -639,7 +651,7 @@ public class AudioPlayerFragment extends Fragment implements
             });
             return true;
         } else if (itemId == R.id.volume_boost_item) {
-            VolumeBoostDialog.show(requireContext(), currentMedia);
+            VolumeBoostDialog.show(ThemeSwitcher.sheetContext(this), currentMedia); // 1.0.21: the world's colours
             return true;
         } else if (itemId == R.id.open_station_item) {
             if (feedItem != null) {

@@ -32,6 +32,7 @@ import io.reactivex.rxjava3.core.Completable;
 import io.reactivex.rxjava3.core.Observable;
 import io.reactivex.rxjava3.disposables.CompositeDisposable;
 import io.reactivex.rxjava3.schedulers.Schedulers;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 
 public class SmartPlaysFragment extends Fragment {
     private static final String TAG = "SmartPlaysFragment";
@@ -44,6 +45,7 @@ public class SmartPlaysFragment extends Fragment {
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
+        inflater = ThemeSwitcher.sheetInflater(this, inflater); // 1.0.21: in the colours of the world it's opened in
         View root = inflater.inflate(R.layout.smartplay_list_fragment, container, false);
         MaterialToolbar toolbar = root.findViewById(R.id.toolbar);
         ((MainActivity) getActivity()).setupToolbarToggle(toolbar, true);
