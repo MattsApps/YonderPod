@@ -1332,6 +1332,7 @@
     <string name="book_speed">Speed: %1$s</string>
     <string name="book_speed_usual">Speed: as usual</string>
     <string name="book_mark">This is a book</string>
+    <string name="folder_play_as_book">Play as a book</string>
     <string name="book_mark_finished">Mark book finished</string>
     <string name="book_finished_question">Mark %1$s finished?</string>
     <string name="book_finished_message">Every chapter will be marked as played.</string>
@@ -2156,7 +2157,7 @@
     <string name="help_topic_find_book">Finding an audiobook</string>
     <string name="help_about_find_book">Use the search at the top of Files Tend to find free audiobooks on LibriVox by title, author or genre, then Listen to this book.</string>
     <string name="help_topic_own_files">Adding your own audio files</string>
-    <string name="help_about_own_files">Add a folder at the top of Files Tend. A folder plays in order, like an album or a book: track 1 to the last, with no shuffle. Your files are never deleted unless you allow it. Files you open with Zennor or share to it go in Added files. The Files screen shows whatever you played last: a book, a folder at the track you\'re up to, or one added file. Zennor isn\'t a music player: for music, put an app like Spotify at the edges (Tune → worlds).</string>
+    <string name="help_about_own_files">Add a folder at the top of Files Tend. A folder plays in order, like an album or a book: track 1 to the last, with no shuffle. Your files are never deleted unless you allow it. Files you open with Zennor or share to it go in Added files. The Files screen shows whatever you played last: a book, a folder at the track you\'re up to, or one added file. Zennor isn\'t a music player: for music, put an app like Spotify at the edges (Tune → worlds). Keep your own audiobooks in a folder? Long-press it in Files Tend, or use ⋮ on its page, and tick Play as a book: it then resumes where you left it and leads on to your next unfinished book.</string>
     <string name="help_topic_files_tend">Files Tend</string>
     <string name="help_about_files_tend">Swipe up from Files. The search at the top finds free audiobooks on LibriVox. Under it is your audio: add a folder, your folders, and Added files (files you opened with Zennor or shared to it). Then your books, with how far you are.</string>
     <string name="help_topic_find_station">Finding a radio station</string>

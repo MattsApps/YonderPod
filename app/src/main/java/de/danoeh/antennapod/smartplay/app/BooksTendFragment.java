@@ -240,9 +240,17 @@ public class BooksTendFragment extends Fragment {
         PopupMenu menu = new PopupMenu(requireContext(), anchor);
         menu.getMenu().add(0, 1, 0, R.string.show_menu_refresh);
         menu.getMenu().add(0, 2, 1, book ? R.string.tend_delete_book : R.string.tend_remove_folder);
+        if (!book) {
+            // 1.0.22: a folder can follow the book rules; it stays here and nothing else about it changes.
+            menu.getMenu().add(0, 3, 2, R.string.folder_play_as_book).setCheckable(true)
+                    .setChecked(FilesOrder.playsAsBook(requireContext(), feed.getId()));
+        }
         menu.setOnMenuItemClickListener(item -> {
             if (item.getItemId() == 1) {
                 ShowActions.refresh(requireContext(), feed);
+            } else if (item.getItemId() == 3) {
+                FilesOrder.setPlaysAsBook(requireContext(), feed.getId(),
+                        !FilesOrder.playsAsBook(requireContext(), feed.getId()));
             } else {
                 confirmDelete(feed, book);
             }

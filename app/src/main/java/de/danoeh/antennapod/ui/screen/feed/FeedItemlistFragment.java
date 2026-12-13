@@ -26,6 +26,7 @@ import com.google.android.material.appbar.MaterialToolbar;
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.smartplay.app.BookDialogs;
 import de.danoeh.antennapod.smartplay.app.BookPanel;
+import de.danoeh.antennapod.smartplay.app.FilesOrder;
 import de.danoeh.antennapod.smartplay.app.LocalFolders;
 import de.danoeh.antennapod.smartplay.app.PlayInDialog;
 import de.danoeh.antennapod.smartplay.app.Radio;
@@ -412,7 +413,12 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
         viewBinding.toolbar.getMenu().findItem(R.id.show_category).setVisible(showList);
         viewBinding.toolbar.getMenu().findItem(R.id.show_delete).setVisible(showList || recordings)
                 .setTitle(recordings ? R.string.record_delete_show : R.string.show_menu_delete);
-        viewBinding.toolbar.getMenu().findItem(R.id.book_mark).setVisible(subscribed).setChecked(isBook);
+        // 1.0.22: a folder offers "Play as a book" instead (it stays in Your audio); one already marked a book
+        // keeps "This is a book" so it can be unmarked.
+        boolean folder = subscribed && FilesOrder.isFolder(feed) && !isBook;
+        viewBinding.toolbar.getMenu().findItem(R.id.book_mark).setVisible(subscribed && !folder).setChecked(isBook);
+        viewBinding.toolbar.getMenu().findItem(R.id.folder_play_as_book).setVisible(folder)
+                .setChecked(folder && FilesOrder.playsAsBook(requireContext(), feed.getId()));
         viewBinding.toolbar.getMenu().findItem(R.id.book_mark_finished).setVisible(subscribed && isBook);
     }
 
@@ -461,6 +467,11 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
             return true;
         } else if (item.getItemId() == R.id.book_mark) {
             BookPanel.setBook(getContext(), feed, !isBook, this::updateUi);
+            return true;
+        } else if (item.getItemId() == R.id.folder_play_as_book) {
+            FilesOrder.setPlaysAsBook(requireContext(), feed.getId(),
+                    !FilesOrder.playsAsBook(requireContext(), feed.getId()));
+            updateToolbar();
             return true;
         } else if (item.getItemId() == R.id.book_mark_finished) {
             BookDialogs.confirmFinished(getContext(), feed, this::updateUi);

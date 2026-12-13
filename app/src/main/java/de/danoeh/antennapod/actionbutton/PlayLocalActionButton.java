@@ -34,6 +34,7 @@ public class PlayLocalActionButton extends ItemActionButton {
         }
 
         RadioRoute.beforePlay(item);
+        FilesRoute.beforePlay(item);
         new PlaybackServiceStarter(context, media)
                 .callEvenIfRunning(true)
                 .start();

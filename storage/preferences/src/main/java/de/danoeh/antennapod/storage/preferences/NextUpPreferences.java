@@ -50,6 +50,8 @@ public final class NextUpPreferences {
     public static final int WORLD_RADIO = 1;
     /** An added file started from the Files screen. */
     public static final int WORLD_ADDED_FILES = 2;
+    /** 1.0.22: a folder track or a book chapter: Files plays on, folders after folders, books after books. */
+    public static final int WORLD_FILES = 3;
 
     private static SharedPreferences prefs;
 

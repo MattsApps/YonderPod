@@ -90,7 +90,6 @@ import de.danoeh.antennapod.playback.service.internal.EpisodeSleepTimer;
 import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.ui.appstartintent.MediaButtonStarter;
 import de.danoeh.antennapod.storage.database.DBWriter;
-import de.danoeh.antennapod.storage.database.LongList;
 import de.danoeh.antennapod.storage.preferences.PlaybackPreferences;
 import de.danoeh.antennapod.storage.preferences.RadioPreferences;
 import de.danoeh.antennapod.storage.preferences.ButtonPress;
@@ -121,7 +120,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArraySet;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 
 public class Media3PlaybackService extends MediaLibraryService {
@@ -1805,8 +1803,8 @@ public class Media3PlaybackService extends MediaLibraryService {
 
     /**
      * A detour (played from outside the playlists) isn't added to any Smart Play's list (0.9.36). A recording
-     * played by hand still brings its extra parts: they go at the top of the list, kept as part of the detour,
-     * and play straight after it.
+     * played by hand still brings its extra parts: they're kept as part of the detour and play straight after it.
+     * 1.0.22: they're no longer put in the list, so they never show in a smart play or stay there.
      */
     private void addPlayedToQueue(FeedMedia media) {
         FeedItem item = media.getItem();
@@ -1821,27 +1819,12 @@ public class Media3PlaybackService extends MediaLibraryService {
             if (parts.isEmpty()) {
                 return;
             }
-            LongList queueIds = DBReader.getQueueIDList();
             Set<Long> kept = new HashSet<>();
-            for (long id : NextUpPreferences.getDetourKept()) {
-                if (queueIds.contains(id)) {
-                    kept.add(id);
-                }
-            }
             for (FeedItem part : parts) {
                 kept.add(part.getId());
             }
             NextUpPreferences.setDetourKept(kept);
             Log.d(TAG, "Detour: " + item.getTitle() + " brings " + parts.size() + " extra part(s)");
-            try {
-                for (int i = 0; i < parts.size(); i++) {
-                    if (!queueIds.contains(parts.get(i).getId())) {
-                        DBWriter.addQueueItemAt(this, parts.get(i).getId(), i).get();
-                    }
-                }
-            } catch (ExecutionException | InterruptedException e) {
-                Log.e(TAG, "Could not add the extra parts", e);
-            }
         });
     }
 
@@ -1867,7 +1850,7 @@ public class Media3PlaybackService extends MediaLibraryService {
         return parts;
     }
 
-    private static long partStart(FeedItem part) {
+    static long partStart(FeedItem part) {
         String guid = part.getItemIdentifier();
         try {
             return Long.parseLong(guid.substring(guid.lastIndexOf(':') + 1).split("-")[0]);

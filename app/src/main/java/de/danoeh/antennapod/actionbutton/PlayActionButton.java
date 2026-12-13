@@ -50,6 +50,7 @@ public class PlayActionButton extends ItemActionButton {
             return;
         }
         RadioRoute.beforePlay(item);
+        FilesRoute.beforePlay(item);
         new PlaybackServiceStarter(context, media)
                 .callEvenIfRunning(true)
                 .start();

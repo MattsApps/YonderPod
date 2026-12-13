@@ -9,6 +9,7 @@ import android.widget.Toast;
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -83,6 +84,36 @@ public final class NextUpRule {
     @Nullable
     private static volatile WorldNext worldNext;
 
+    /**
+     * 1.0.22: what comes after a folder track or a book chapter: the next track or chapter, then (moveOn) the next
+     * folder or the next unfinished book. Null if finished is neither. The app notes the Files world then.
+     */
+    public interface FilesNext {
+        @Nullable
+        FilesPick after(FeedItem finished, boolean moveOn);
+    }
+
+    /** What FilesNext chose. item is null for nothing. sameCollection: still in the folder or book just played. */
+    public static final class FilesPick {
+        @Nullable
+        public final FeedItem item;
+        public final boolean sameCollection;
+        public final String reason;
+
+        public FilesPick(@Nullable FeedItem item, boolean sameCollection, String reason) {
+            this.item = item;
+            this.sameCollection = sameCollection;
+            this.reason = reason;
+        }
+    }
+
+    @Nullable
+    private static volatile FilesNext filesNext;
+
+    public static void setFilesNext(FilesNext next) {
+        filesNext = next;
+    }
+
     public static void setWorldNext(WorldNext next) {
         worldNext = next;
     }
@@ -101,6 +132,11 @@ public final class NextUpRule {
         int[] questions = {auto && !asked ? NextUpPreferences.QUESTION_CONTINUOUS : 0};
         String reason = "next in the playlist";
         FeedItem next;
+        FilesNext files = filesNext;
+        FilesPick pick = files != null ? files.after(finished, keep || !asked || skipped) : null;
+        if (pick != null) {
+            return inFiles(finished, pick, auto, skipped, keep, questions);
+        }
         int world = worldOf(finished);
         if (world != NextUpPreferences.WORLD_SMART_PLAY) {
             return inWorld(finished, world, auto, skipped, keep, byItself, queue, questions);
@@ -108,7 +144,7 @@ public final class NextUpRule {
         if (!contains(queue, finished.getId())) {
             // A detour (0.9.36: never in any list): its recording's extra parts, then the episode it
             // interrupted, then the Smart Play carries on.
-            next = afterDetour(queue, byItself, questions);
+            next = afterDetour(finished, queue, byItself, questions);
             reason = "after a detour";
             if (next == null && auto) {
                 next = firstInQueue(rebuild.rebuiltQueue(finished), finished.getId(), byItself, questions);
@@ -149,14 +185,9 @@ public final class NextUpRule {
         FeedItem next = null;
         String reason = "nothing more here";
         if (world == NextUpPreferences.WORLD_RADIO) {
-            java.util.Set<Long> parts = NextUpPreferences.getDetourKept();
-            for (FeedItem item : queue) {
-                if (item.getId() != finished.getId() && parts.contains(item.getId())
-                        && take(item, byItself, questions)) {
-                    next = item;
-                    reason = "its extra part";
-                    break;
-                }
+            next = nextKeptPart(finished, byItself, questions);
+            if (next != null) {
+                reason = "its extra part";
             }
         }
         WorldNext hook = worldNext;
@@ -169,6 +200,28 @@ public final class NextUpRule {
                 + (next != null ? next.getTitle() : "nothing") + ", " + reason
                 + (play ? ", playing" : ", stopped") + (questions[0] != 0 ? ", asking " + questions[0] : ""));
         return new Choice(next, play, questions[0], null, reason);
+    }
+
+    /**
+     * 1.0.22: a folder track or book chapter, however it was started. The folder or book plays to its end (also
+     * in "I'll choose"), never as a detour. Then, in "keep playing", the next folder or the next unfinished book;
+     * it never switches to Podcasts or Radio.
+     */
+    private static Choice inFiles(FeedItem finished, FilesPick pick, boolean auto, boolean skipped, boolean keep,
+                                  int[] questions) {
+        boolean play;
+        int ask;
+        if (pick.sameCollection) {
+            ask = 0;
+            play = pick.item != null && (auto || skipped || keep);
+        } else {
+            ask = questions[0];
+            play = pick.item != null && (skipped || (keep && ask == 0));
+        }
+        Log.d(TAG, "After " + finished.getTitle() + (skipped ? " (skipped)" : "") + " in Files: "
+                + (pick.item != null ? pick.item.getTitle() : "nothing") + ", " + pick.reason
+                + (play ? ", playing" : ", stopped") + (ask != 0 ? ", asking " + ask : ""));
+        return new Choice(pick.item, play, ask, null, pick.reason);
     }
 
     /** Which world the finished item was played from: Radio or added files only if started there. */
@@ -219,13 +272,32 @@ public final class NextUpRule {
         return firstInQueue(queue, -1, false, null);
     }
 
+    /** 1.0.22: the detour's next extra part, in time order (kept beside the detour, never in a list). */
     @Nullable
-    private static FeedItem afterDetour(List<FeedItem> queue, boolean byItself, int[] questions) {
-        java.util.Set<Long> parts = NextUpPreferences.getDetourKept();
-        for (FeedItem item : queue) {
-            if (parts.contains(item.getId()) && take(item, byItself, questions)) {
-                return item;
+    private static FeedItem nextKeptPart(FeedItem finished, boolean byItself, int[] questions) {
+        List<FeedItem> parts = new ArrayList<>();
+        for (long id : NextUpPreferences.getDetourKept()) {
+            FeedItem part = id != finished.getId() ? DBReader.getFeedItem(id) : null;
+            if (part != null && !part.isPlayed()) {
+                parts.add(part);
             }
+        }
+        Collections.sort(parts, (a, b) -> Long.compare(Media3PlaybackService.partStart(a),
+                Media3PlaybackService.partStart(b)));
+        for (FeedItem part : parts) {
+            if (take(part, byItself, questions)) {
+                return part;
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    private static FeedItem afterDetour(FeedItem finished, List<FeedItem> queue, boolean byItself,
+                                        int[] questions) {
+        FeedItem part = nextKeptPart(finished, byItself, questions);
+        if (part != null) {
+            return part;
         }
         long resumeId = NextUpPreferences.getDetourResume();
         if (resumeId > 0) {

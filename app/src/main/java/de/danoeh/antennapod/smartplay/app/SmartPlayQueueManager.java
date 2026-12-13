@@ -72,6 +72,7 @@ public class SmartPlayQueueManager {
     /** The Smart Play whose list is in the playlist right now (0.9.36). */
     private static final String KEY_QUEUE_OWNER = "queueOwner";
     private static final String KEY_UPGRADED_0936 = "upgraded0936";
+    private static final String KEY_CLEANED_1022 = "otherWorldsCleared1022";
     private static final String MEMORY_PREFS = "SmartPlayPlaylists";
     private static final String KEY_MEMORY = "memory";
 
@@ -123,7 +124,17 @@ public class SmartPlayQueueManager {
         Context app = context.getApplicationContext();
         // 1.0.21: the widget takes the colours of the world of what's playing.
         de.danoeh.antennapod.ui.widget.WidgetUpdater.setWorldOf(PlayingWorld::of);
+        NextUpRule.setFilesNext((finished, moveOn) -> {
+            NextUpRule.FilesPick pick = FilesOrder.after(app, finished, moveOn);
+            if (pick != null && pick.item != null && pick.item.getMedia() != null) {
+                NextUpPreferences.startWorld(pick.item.getMedia().getId(), NextUpPreferences.WORLD_FILES);
+            }
+            return pick;
+        });
         NextUpRule.setWorldNext((finished, world) -> {
+            if (world == NextUpPreferences.WORLD_FILES) {
+                return null;
+            }
             FeedItem next = WorldOf.next(app, finished, world);
             if (next != null && next.getMedia() != null) {
                 NextUpPreferences.startWorld(next.getMedia().getId(), world);
@@ -150,6 +161,7 @@ public class SmartPlayQueueManager {
         EventBus.getDefault().register(this);
         executor.execute(this::activeSmartPlay);
         executor.execute(this::upgradeOnce);
+        executor.execute(this::cleanUpOtherWorldsOnce);
         executor.execute(this::purge);
         executor.execute(this::clearPerFeedQueueActionOnce);
         scheduleUpdate();
@@ -184,6 +196,37 @@ public class SmartPlayQueueManager {
             Log.d(TAG, "0.9.36: moved " + shared.size() + " hand-added episode(s) into Smart Play " + active);
         } catch (Exception e) {
             Log.e(TAG, "Could not move the hand-added list", e);
+        }
+    }
+
+    /**
+     * 1.0.22: a recording played by hand brought its extra parts into the highlighted smart play's list, where
+     * they were written in as hand-added, and the detour that kept them there never ended (NTS Radio 1 stuck on
+     * top of favourites). Those parts leave every smart play once. Episodes people added themselves stay.
+     */
+    private void cleanUpOtherWorldsOnce() {
+        if (state.getBoolean(KEY_CLEANED_1022, false)) {
+            return;
+        }
+        try {
+            Set<Long> kept = NextUpPreferences.getDetourKept();
+            Set<Long> check = new HashSet<>(kept);
+            check.addAll(memoryCopy().allHandAddedIds());
+            check.addAll(queueIds());
+            Set<Long> wrong = new HashSet<>();
+            for (long id : check) {
+                FeedItem item = DBReader.getFeedItem(id);
+                if (kept.contains(id) || (item != null && item.getItemIdentifier() != null
+                        && Recordings.isTailGuid(item.getItemIdentifier()))) {
+                    wrong.add(id);
+                }
+            }
+            editMemory(m -> m.forget(wrong));
+            NextUpPreferences.setDetourKept(new HashSet<>());
+            state.edit().putBoolean(KEY_CLEANED_1022, true).apply();
+            Log.d(TAG, "1.0.22: cleared " + wrong.size() + " other-world item(s) from the smart plays " + wrong);
+        } catch (Exception e) {
+            Log.e(TAG, "Could not clear other-world items", e);
         }
     }
 
@@ -406,8 +449,24 @@ public class SmartPlayQueueManager {
         setActive(smartPlayId);
         if (old != smartPlayId) {
             editMemory(m -> m.onHighlightMoved(smartPlayId));
+            if (isFilesItem(memoryCopy().getCarriedEpisode())) {
+                // 1.0.22: a folder track or book chapter is never shown in another smart play.
+                editMemory(PlaylistMemory::dropCarry);
+            }
         }
         update(true);
+    }
+
+    private boolean isFilesItem(long itemId) {
+        if (itemId < 0) {
+            return false;
+        }
+        FeedItem item = DBReader.getFeedItem(itemId);
+        if (item == null) {
+            return false;
+        }
+        Feed feed = item.getFeed() != null ? item.getFeed() : DBReader.getFeed(item.getFeedId(), false, 0, 0);
+        return FilesOrder.isFolder(feed) || LocalFolders.isAddedFiles(feed) || Books.isBook(context, item.getFeedId());
     }
 
     /** 1.0.5: switching world. Like switchTo, but the loaded episode isn't carried into the new list. */
@@ -660,17 +719,50 @@ public class SmartPlayQueueManager {
             return;
         }
         FeedMedia media = DBReader.getFeedMedia(mediaId);
-        if (media == null || media.isLiveRadio() || media.getItem() == null) {
+        if (media == null || media.getItem() == null) {
+            return;
+        }
+        endFinishedDetour(media.getItem());
+        if (media.isLiveRadio()) {
             return;
         }
         long itemId = media.getItemId();
         if (memoryCopy().getLoaded() == itemId) {
             return;
         }
-        boolean fromPlaylist = DBReader.getQueueIDList().contains(itemId);
+        boolean fromPlaylist = DBReader.getQueueIDList().contains(itemId)
+                && !NextUpPreferences.getDetourKept().contains(itemId);
         long active = state.getLong(KEY_ACTIVE_ID, -1);
         editMemory(m -> m.onLoaded(itemId, fromPlaylist, active));
         Log.d(TAG, "Loaded " + media.getEpisodeTitle() + (fromPlaylist ? " from the playlist" : ", a detour"));
+    }
+
+    /**
+     * 1.0.22: a detour's extra parts belong to it only while it or one of its parts is loaded. Once anything else
+     * is, they're let go and leave the list (purge), so they never stay in a smart play.
+     */
+    private void endFinishedDetour(FeedItem loaded) {
+        Set<Long> kept = NextUpPreferences.getDetourKept();
+        if (kept.isEmpty()) {
+            return;
+        }
+        String guid = loaded.getItemIdentifier();
+        String main = guid != null && Recordings.isTailGuid(guid) ? Recordings.mainGuidOf(guid) : guid;
+        Set<Long> still = new HashSet<>();
+        for (long id : kept) {
+            FeedItem part = id == loaded.getId() ? loaded : DBReader.getFeedItem(id);
+            String partGuid = part != null ? part.getItemIdentifier() : null;
+            if (id == loaded.getId() || (main != null && partGuid != null && Recordings.isTailGuid(partGuid)
+                    && main.equals(Recordings.mainGuidOf(partGuid)))) {
+                still.add(id);
+            }
+        }
+        if (still.size() == kept.size()) {
+            return;
+        }
+        NextUpPreferences.setDetourKept(still);
+        Log.d(TAG, "Detour over: let go of " + (kept.size() - still.size()) + " extra part(s)");
+        purge();
     }
 
     private SmartPlayDefinition activeSmartPlay() {
@@ -708,7 +800,8 @@ public class SmartPlayQueueManager {
         long active = state.getLong(KEY_ACTIVE_ID, -1);
         switch (event.action) {
             case ADDED:
-                if (event.item != null) {
+                // 1.0.22: a recording's extra parts, brought in for a detour, are never written into a smart play.
+                if (event.item != null && !NextUpPreferences.getDetourKept().contains(event.item.getId())) {
                     long id = event.item.getId();
                     int slot = event.position;
                     editStore.unmarkRemoved(id);
