@@ -229,27 +229,30 @@ public class RadioFragment extends Fragment {
             } else if (item.getItemId() == 3) {
                 RecordShowDialog.create(requireContext(), station);
             } else {
-                confirmDelete(station);
+                confirmDelete(requireContext(), station, () -> { });
             }
             return true;
         });
         menu.show();
     }
 
-    private void confirmDelete(FeedItem station) {
-        Context app = requireContext().getApplicationContext();
-        new MaterialAlertDialogBuilder(requireContext())
-                .setTitle(getString(R.string.radio_delete_question, station.getTitle()))
-                .setPositiveButton(R.string.yonder_button_delete_station, (dialog, which) ->
-                        // Playing live, behind live, a recording of it, or recording now: all stop at once (0.9.34).
-                        StopNow.ifLoadedThen(app, media -> Radio.isLoadedFrom(app, station, media), () -> {
-                            Disposable ignored = Completable.fromAction(() -> Radio.delete(app, station))
-                                    .subscribeOn(Schedulers.io())
-                                    .observeOn(AndroidSchedulers.mainThread())
-                                    // Radio.delete posts Radio.ChangedEvent, which reloads the list.
-                                    .subscribe(() -> Log.d(TAG, "Deleted " + station.getTitle()),
-                                            error -> Log.e(TAG, Log.getStackTraceString(error)));
-                        }))
+    /** The long press here and the station page's menu (1.0.23). onDeleting runs just before it's deleted. */
+    static void confirmDelete(Context context, FeedItem station, Runnable onDeleting) {
+        Context app = context.getApplicationContext();
+        new MaterialAlertDialogBuilder(context)
+                .setTitle(context.getString(R.string.radio_delete_question, station.getTitle()))
+                .setPositiveButton(R.string.yonder_button_delete_station, (dialog, which) -> {
+                    onDeleting.run();
+                    // Playing live, behind live, a recording of it, or recording now: all stop at once (0.9.34).
+                    StopNow.ifLoadedThen(app, media -> Radio.isLoadedFrom(app, station, media), () -> {
+                        Disposable ignored = Completable.fromAction(() -> Radio.delete(app, station))
+                                .subscribeOn(Schedulers.io())
+                                .observeOn(AndroidSchedulers.mainThread())
+                                // Radio.delete posts Radio.ChangedEvent, which reloads the list.
+                                .subscribe(() -> Log.d(TAG, "Deleted " + station.getTitle()),
+                                        error -> Log.e(TAG, Log.getStackTraceString(error)));
+                    });
+                })
                 .setNegativeButton(R.string.yonder_button_cancel, null)
                 .show();
     }

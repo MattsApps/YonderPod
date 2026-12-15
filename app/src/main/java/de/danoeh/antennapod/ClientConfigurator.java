@@ -44,8 +44,9 @@ public class ClientConfigurator {
         }
         try {
             PackageInfo packageInfo = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
-            UserAgentInterceptor.USER_AGENT = "AntennaPod/" + packageInfo.versionName;
             UserAgentInterceptor.YONDER_VERSION = packageInfo.versionName;
+            // 1.0.23: feeds and episodes too, as Zennor and with no listener tag (that's only for radio streams)
+            UserAgentInterceptor.USER_AGENT = UserAgentInterceptor.liveRadioUserAgent(null);
         } catch (PackageManager.NameNotFoundException e) {
             e.printStackTrace();
         }

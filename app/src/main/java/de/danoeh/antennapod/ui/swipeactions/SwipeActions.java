@@ -18,7 +18,6 @@ import java.util.Collections;
 import java.util.List;
 
 import de.danoeh.antennapod.R;
-import de.danoeh.antennapod.ui.screen.download.CompletedDownloadsFragment;
 import de.danoeh.antennapod.ui.screen.FavoritesFragment;
 import de.danoeh.antennapod.ui.screen.PlaybackHistoryFragment;
 import de.danoeh.antennapod.ui.screen.feed.FeedItemlistFragment;
@@ -129,9 +128,6 @@ public class SwipeActions extends ItemTouchHelper.SimpleCallback implements Life
                 break;
             case FavoritesFragment.TAG:
                 defaultActions = SwipeAction.PLAY_NOW + "," + SwipeAction.REMOVE_FROM_FAVORITES;
-                break;
-            case CompletedDownloadsFragment.TAG:
-                defaultActions = SwipeAction.DELETE + "," + SwipeAction.DELETE;
                 break;
             default:
                 defaultActions = SwipeAction.MARK_FAV + "," + SwipeAction.START_DOWNLOAD;

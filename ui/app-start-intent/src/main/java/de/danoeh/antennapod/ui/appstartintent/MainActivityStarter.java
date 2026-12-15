@@ -10,12 +10,11 @@ import android.content.Intent;
  */
 public class MainActivityStarter {
     public static final String INTENT = "de.danoeh.antennapod.intents.MAIN_ACTIVITY";
-    public static final String EXTRA_OPEN_PLAYER = "open_player";
+    public static final String EXTRA_OPEN_PLAYING_WORLD = "open_playing_world";
     public static final String EXTRA_FEED_ID = "fragment_feed_id";
     public static final String EXTRA_EPISODE_ID = "episode_id";
     public static final String EXTRA_CLEAR_BACK_STACK = "clear_back_stack";
     public static final String EXTRA_FRAGMENT_TAG = "fragment_tag";
-    public static final String EXTRA_OPEN_DRAWER = "open_drawer";
     public static final String EXTRA_OPEN_DOWNLOAD_LOGS = "open_download_logs";
     public static final String EXTRA_FRAGMENT_ARGS = "fragment_args";
 
@@ -34,7 +33,11 @@ public class MainActivityStarter {
     }
 
     public PendingIntent getPendingIntent() {
-        return PendingIntent.getActivity(context, R.id.pending_intent_player_activity, getIntent(),
+        // 1.0.23: Android ignores extras when telling two of these apart, so a plain "open Zennor" made after one
+        // for the playing world replaced it, and the widget and notification always opened on Podcasts.
+        int requestCode = intent.getBooleanExtra(EXTRA_OPEN_PLAYING_WORLD, false)
+                ? R.id.pending_intent_playing_world : R.id.pending_intent_player_activity;
+        return PendingIntent.getActivity(context, requestCode, getIntent(),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
@@ -42,8 +45,8 @@ public class MainActivityStarter {
         context.startActivity(getIntent());
     }
 
-    public MainActivityStarter withOpenPlayer() {
-        intent.putExtra(EXTRA_OPEN_PLAYER, true);
+    public MainActivityStarter withPlayingWorld() {
+        intent.putExtra(EXTRA_OPEN_PLAYING_WORLD, true);
         return this;
     }
 
@@ -59,16 +62,6 @@ public class MainActivityStarter {
 
     public MainActivityStarter withClearBackStack() {
         intent.putExtra(EXTRA_CLEAR_BACK_STACK, true);
-        return this;
-    }
-
-    public MainActivityStarter withFragmentLoaded(String fragmentName) {
-        intent.putExtra(EXTRA_FRAGMENT_TAG, fragmentName);
-        return this;
-    }
-
-    public MainActivityStarter withDrawerOpen() {
-        intent.putExtra(EXTRA_OPEN_DRAWER, true);
         return this;
     }
 

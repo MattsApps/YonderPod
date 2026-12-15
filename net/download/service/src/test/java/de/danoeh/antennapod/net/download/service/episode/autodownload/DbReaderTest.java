@@ -402,7 +402,7 @@ public class DbReaderTest {
             final int numItems = 10;
             DbTestUtils.saveFeedlist(numFeeds, numItems, true);
             NavDrawerData navDrawerData = DBReader.getNavDrawerData(
-                    UserPreferences.getSubscriptionsFilter(), FeedOrder.COUNTER, FeedCounter.SHOW_NEW,
+                    null, FeedOrder.COUNTER, FeedCounter.SHOW_NEW,
                     Feed.STATE_SUBSCRIBED);
             assertEquals(numFeeds, navDrawerData.feeds.size());
             assertEquals(0, navDrawerData.numNewItems);
@@ -433,7 +433,7 @@ public class DbReaderTest {
             adapter.close();
 
             NavDrawerData navDrawerData = DBReader.getNavDrawerData(
-                    UserPreferences.getSubscriptionsFilter(), FeedOrder.COUNTER, FeedCounter.SHOW_NEW,
+                    null, FeedOrder.COUNTER, FeedCounter.SHOW_NEW,
                     Feed.STATE_SUBSCRIBED);
             assertEquals(numFeeds, navDrawerData.feeds.size());
             assertEquals(numNew, navDrawerData.numNewItems);

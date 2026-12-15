@@ -64,7 +64,6 @@ import androidx.work.WorkInfo;
 import androidx.work.WorkManager;
 import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.storage.database.DBWriter;
-import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.ui.CoverLoader;
 import de.danoeh.antennapod.ui.FeedItemFilterDialog;
 import de.danoeh.antennapod.ui.MenuItemUtils;
@@ -533,7 +532,7 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
             if (getActivity().getSupportFragmentManager().getBackStackEntryCount() > 0) {
                 getActivity().getSupportFragmentManager().popBackStack();
             } else {
-                ((MainActivity) getActivity()).loadFragment(UserPreferences.getDefaultPage(), null);
+                ((MainActivity) getActivity()).openCurrentWorld();
             }
         }
     };

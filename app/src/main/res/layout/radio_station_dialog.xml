@@ -28,13 +28,29 @@
             android:importantForAutofill="no"
             android:inputType="textCapWords" />
 
+        <TextView
+            android:id="@+id/station_rewind_label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:textAppearance="@style/TextAppearance.WildInk.Detail"
+            android:textColor="?android:attr/textColorPrimary"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/station_rewind"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textAppearance="@style/TextAppearance.WildInk.Detail" />
+
         <EditText
             android:id="@+id/station_stream"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:hint="@string/radio_stream_hint"
             android:importantForAutofill="no"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="12dp"
             android:inputType="textUri"
             android:textIsSelectable="true" />
 
@@ -83,22 +99,6 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:textAppearance="@style/TextAppearance.WildInk.Detail" />
-
-        <TextView
-            android:id="@+id/station_rewind_label"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:textAppearance="@style/TextAppearance.WildInk.Detail"
-            android:textColor="?android:attr/textColorPrimary"
-            android:visibility="gone" />
-
-        <TextView
-            android:id="@+id/station_rewind"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
             android:textAppearance="@style/TextAppearance.WildInk.Detail" />
 
     </LinearLayout>

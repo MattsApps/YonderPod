@@ -6,6 +6,7 @@ import android.util.Log;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.LayoutInflater;
+import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
@@ -17,6 +18,7 @@ import androidx.appcompat.widget.PopupMenu;
 import androidx.core.widget.TextViewCompat;
 import androidx.fragment.app.Fragment;
 
+import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.color.MaterialColors;
 
 import org.greenrobot.eventbus.EventBus;
@@ -53,6 +55,10 @@ public class RadioStationFragment extends Fragment {
     private FeedItem station;
     private TextView name;
     private TextView info;
+    private TextView recordingLine;
+    /** The stream address the recording line was last checked for. */
+    @Nullable
+    private String checkedStream;
     private LinearLayout showsView;
 
     private static final class ShowBlock {
@@ -93,7 +99,11 @@ public class RadioStationFragment extends Fragment {
         View root = inflater.inflate(R.layout.radio_station_fragment, container, false);
         name = root.findViewById(R.id.station_name);
         info = root.findViewById(R.id.station_info);
+        recordingLine = root.findViewById(R.id.station_recording);
+        checkedStream = null;
         showsView = root.findViewById(R.id.station_shows);
+        MaterialToolbar toolbar = root.findViewById(R.id.toolbar);
+        toolbar.setOnMenuItemClickListener(this::onMenuItem);
         root.findViewById(R.id.station_listen).setOnClickListener(v -> {
             if (station != null) {
                 RadioFragment.play(requireContext(), station);
@@ -105,6 +115,50 @@ public class RadioStationFragment extends Fragment {
             }
         });
         return root;
+    }
+
+    /** 1.0.23: Edit station and Delete station, the same two as the long press on the station in Radio. */
+    private boolean onMenuItem(MenuItem item) {
+        if (station == null) {
+            return true;
+        }
+        if (item.getItemId() == R.id.station_edit) {
+            RadioStationDialog.show(themed(), station, () -> {
+                if (isAdded()) {
+                    load();
+                }
+            });
+        } else if (item.getItemId() == R.id.station_delete) {
+            RadioFragment.confirmDelete(themed(), station, () -> {
+                // This page closes before the station goes, as a show's page does.
+                if (isAdded() && !isStateSaved()) {
+                    getParentFragmentManager().popBackStack();
+                }
+            });
+        }
+        return true;
+    }
+
+    /**
+     * 1.0.23: the recording line from the Edit station window ("Best for recording", or the live recording one,
+     * which opens battery help). Nothing shows when the stream can't say, or the phone is offline.
+     */
+    private void checkRecordingLine() {
+        String stream = station.getMedia() != null ? station.getMedia().getDownloadUrl() : null;
+        if (stream == null || stream.equals(checkedStream)) {
+            return;
+        }
+        checkedStream = stream;
+        recordingLine.setVisibility(View.INVISIBLE);
+        Context app = requireContext().getApplicationContext();
+        disposables.add(Single.fromCallable(() -> RadioStationDialog.rewindReport(app, stream))
+                .subscribeOn(Schedulers.io())
+                .observeOn(AndroidSchedulers.mainThread())
+                .subscribe(report -> {
+                    if (stream.equals(checkedStream)) {
+                        RadioStationDialog.showLabel(themed(), report, recordingLine, View.INVISIBLE);
+                    }
+                }, error -> Log.e(TAG, Log.getStackTraceString(error))));
     }
 
     @Override
@@ -178,6 +232,7 @@ public class RadioStationFragment extends Fragment {
         String details = RadioFragment.details(requireContext(), RadioPreferences.get(station.getId()));
         info.setText(details.isEmpty() ? station.getTitle() : getString(R.string.detail_joined,
                 station.getTitle(), details));
+        checkRecordingLine();
         showsView.removeAllViews();
         if (loaded.shows.isEmpty()) {
             showsView.addView(line(getString(R.string.station_no_shows), false));

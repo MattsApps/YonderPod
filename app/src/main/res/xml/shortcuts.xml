@@ -16,20 +16,6 @@
 
     <shortcut
         android:enabled="true"
-        android:icon="@drawable/ic_shortcut_feed"
-        android:shortcutId="episodes"
-        android:shortcutShortLabel="@string/episodes_label">
-        <intent
-            android:action="de.danoeh.antennapod.intents.MAIN_ACTIVITY">
-            <category android:name="android.intent.category.DEFAULT"/>
-            <extra
-                android:name="fragment_tag"
-                android:value="EpisodesFragment" />
-        </intent>
-    </shortcut>
-
-    <shortcut
-        android:enabled="true"
         android:icon="@drawable/ic_shortcut_subscriptions"
         android:shortcutId="subscriptions"
         android:shortcutShortLabel="@string/subscriptions_label">

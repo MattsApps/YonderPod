@@ -345,10 +345,12 @@ public class DBWriter {
             if (!itemListContains(queue, itemId)) {
                 FeedItem item = DBReader.getFeedItem(itemId);
                 if (item != null) {
-                    queue.add(index, item);
+                    // The list may have got shorter since the place was noted (undo).
+                    final int position = Math.min(index, queue.size());
+                    queue.add(position, item);
                     adapter.setQueue(queue);
                     item.addTag(FeedItem.TAG_QUEUE);
-                    EventBus.getDefault().post(QueueEvent.added(item, index));
+                    EventBus.getDefault().post(QueueEvent.added(item, position));
                     EventBus.getDefault().post(new FeedItemEvent(Collections.singletonList(item), false));
                     if (item.isNew()) {
                         DBWriter.markItemsPlayed(FeedItem.UNPLAYED, false, Collections.singletonList(item));

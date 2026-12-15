@@ -447,7 +447,7 @@ public class Media3PlaybackService extends MediaLibraryService {
         };
         player.addListener(playerListener);
         mediaSession = new MediaLibraryService.MediaLibrarySession.Builder(this, player, sessionCallback)
-                .setSessionActivity(new MainActivityStarter(this).withOpenPlayer().getPendingIntent())
+                .setSessionActivity(new MainActivityStarter(this).withPlayingWorld().getPendingIntent())
                 .build();
         if (isCasting()) {
             keepServiceRunningWhileCasting();
@@ -925,7 +925,7 @@ public class Media3PlaybackService extends MediaLibraryService {
         return new NotificationCompat.Builder(this, NotificationUtils.CHANNEL_ID_PLAYING)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(title)
-                .setContentIntent(new MainActivityStarter(this).withOpenPlayer().getPendingIntent())
+                .setContentIntent(new MainActivityStarter(this).withPlayingWorld().getPendingIntent())
                 .setSilent(true)
                 .setOngoing(true)
                 .build();

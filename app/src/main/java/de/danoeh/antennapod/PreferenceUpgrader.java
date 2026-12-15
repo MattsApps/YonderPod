@@ -21,7 +21,6 @@ import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 import de.danoeh.antennapod.storage.preferences.SleepTimerPreferences;
-import de.danoeh.antennapod.ui.screen.AllEpisodesFragment;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.storage.preferences.UserPreferences.EnqueueLocation;
 import de.danoeh.antennapod.ui.screen.queue.QueueFragment;
@@ -163,7 +162,7 @@ public class PreferenceUpgrader {
 
         if (oldVersion < 3030000) {
             SharedPreferences allEpisodesPreferences =
-                    context.getSharedPreferences(AllEpisodesFragment.PREF_NAME, Context.MODE_PRIVATE);
+                    context.getSharedPreferences("PrefAllEpisodesFragment", Context.MODE_PRIVATE);
             String oldEpisodeSort = allEpisodesPreferences.getString(UserPreferences.PREF_SORT_ALL_EPISODES, "");
             if (!StringUtils.isAllEmpty(oldEpisodeSort)) {
                 prefs.edit().putString(UserPreferences.PREF_SORT_ALL_EPISODES, oldEpisodeSort).apply();

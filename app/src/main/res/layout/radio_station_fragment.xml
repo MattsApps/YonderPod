@@ -15,6 +15,14 @@
         android:paddingTop="24dp"
         android:paddingBottom="24dp">
 
+        <!-- Never seen itself: the sheet shows its menu as the three dots at the top (see SheetView) -->
+        <com.google.android.material.appbar.MaterialToolbar
+            android:id="@+id/toolbar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:visibility="gone"
+            app:menu="@menu/radio_station" />
+
         <TextView
             android:id="@+id/station_info"
             android:layout_width="match_parent"
@@ -29,6 +37,15 @@
             android:layout_marginTop="4dp"
             android:lineSpacingMultiplier="0.95"
             android:textAppearance="@style/TextAppearance.WildInk.Hero" />
+
+        <TextView
+            android:id="@+id/station_recording"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:textAppearance="@style/TextAppearance.WildInk.Detail"
+            android:textColor="?android:attr/textColorPrimary"
+            android:visibility="invisible" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/station_listen"

@@ -122,9 +122,9 @@ public abstract class WidgetUpdater {
             }
         }
         Palette palette = Palette.forWorld(context, world);
-        // 1.0.11: the title opens the main player for video episodes too (the picture is on the video circle).
+        // 1.0.23: the title opens the world of what's playing (video episodes too).
         PendingIntent startMediaPlayer = new MainActivityStarter(context)
-                .withOpenPlayer().withClearBackStack().getPendingIntent();
+                .withPlayingWorld().withClearBackStack().getPendingIntent();
         PendingIntent startApp = new MainActivityStarter(context).getPendingIntent();
         String smartPlay = context.getSharedPreferences(SMART_PLAY_PREFS, Context.MODE_PRIVATE)
                 .getString(KEY_ACTIVE_NAME, "");

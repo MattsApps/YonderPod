@@ -34,7 +34,6 @@ import de.danoeh.antennapod.smartplay.app.UpdateScheduler;
 import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.storage.database.DBWriter;
 import de.danoeh.antennapod.storage.database.NavDrawerData;
-import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.ui.common.Keyboard;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.core.Observable;
@@ -88,8 +87,7 @@ public class TagSettingsDialog extends DialogFragment {
 
         viewBinding = EditTagsDialogBinding.inflate(LayoutInflater.from(ThemeSwitcher.sheetContext(this)));
         viewBinding.rootFolderCheckbox.setChecked(commonTags.contains(FeedPreferences.TAG_ROOT));
-        viewBinding.rootFolderCheckbox.setVisibility(UserPreferences.isBottomNavigationEnabled()
-                ? View.GONE : View.VISIBLE);
+        viewBinding.rootFolderCheckbox.setVisibility(View.GONE);
 
         viewBinding.newTagTextInput.setEndIconOnClickListener(v -> addTypedTag(true));
         viewBinding.newTagEditText.setOnEditorActionListener((v, actionId, event) -> {

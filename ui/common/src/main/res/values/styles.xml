@@ -336,31 +336,8 @@
         <item name="elevation">0dp</item>
     </style>
 
-    <style name="AddPodcastTextView" parent="@style/TextAppearance.Material3.BodyMedium">
-        <item name="android:drawablePadding">8dp</item>
-        <item name="android:paddingTop">8dp</item>
-        <item name="android:paddingBottom">8dp</item>
-        <item name="android:paddingStart">16dp</item>
-        <item name="android:paddingEnd">16dp</item>
-        <item name="android:background">?android:attr/selectableItemBackground</item>
-        <item name="android:textColor">?android:attr/textColorPrimary</item>
-        <item name="android:clickable">true</item>
-        <item name="android:minHeight">48dp</item>
-        <item name="android:gravity">center_vertical</item>
-    </style>
 
-    <style name="TextPill">
-        <item name="android:background">@drawable/bg_pill_translucent</item>
-        <item name="android:layout_margin">8dp</item>
-        <item name="android:textColor">@color/white</item>
-        <item name="android:textAlignment">center</item>
-        <item name="android:paddingStart">8dp</item>
-        <item name="android:paddingEnd">8dp</item>
-    </style>
 
-    <style name="TextBottomNav" parent="TextAppearance.Material3.TitleSmall">
-       <item name="android:textSize">11sp</item>
-    </style>
 
     <style name="AppPreferenceThemeOverlay" parent="@style/PreferenceThemeOverlay">
         <item name="switchPreferenceCompatStyle">@style/AppSwitchPreference</item>

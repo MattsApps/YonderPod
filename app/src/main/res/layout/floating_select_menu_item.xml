@@ -17,7 +17,7 @@
         android:importantForAccessibility="no" />
 
     <TextView
-        android:id="@id/titleLabel"
+        android:id="@+id/titleLabel"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:maxWidth="96dp"

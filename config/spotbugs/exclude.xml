@@ -1,10 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <FindBugsFilter>
     <Match>
-        <Bug pattern="BC_UNCONFIRMED_CAST"/>
-        <Class name="de.danoeh.antennapod.ui.screen.drawer.NavListAdapter"/>
-    </Match>
-    <Match>
         <Bug pattern="DLS_DEAD_LOCAL_STORE"/>
         <Class name="de.danoeh.antennapod.ui.statistics.StatisticsFragment"/>
     </Match>
@@ -25,16 +21,8 @@
         <Class name="de.danoeh.antennapod.net.ssl.BackportCaCerts"/>
     </Match>
     <Match>
-        <Bug pattern="ICAST_IDIV_CAST_TO_DOUBLE"/>
-        <Class name="de.danoeh.antennapod.ui.echo.background.RotatingSquaresBackground"/>
-    </Match>
-    <Match>
         <Bug pattern="MS_CANNOT_BE_FINAL"/>
         <Class name="de.danoeh.antennapod.playback.service.Media3PlaybackService"/>
-    </Match>
-    <Match>
-        <Bug pattern="MS_MUTABLE_ARRAY"/>
-        <Class name="de.danoeh.antennapod.ui.screen.drawer.NavDrawerFragment"/>
     </Match>
     <Match>
         <Bug pattern="MS_SHOULD_BE_FINAL"/>
@@ -59,10 +47,6 @@
     <Match>
         <Bug pattern="ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD"/>
         <Class name="de.danoeh.antennapod.playback.service.Media3PlaybackService"/>
-    </Match>
-    <Match>
-        <Bug pattern="ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD"/>
-        <Class name="de.danoeh.antennapod.ui.home.sections.EpisodesSurpriseSection"/>
     </Match>
     <Match>
         <Bug pattern="BC_VACUOUS_INSTANCEOF"/>

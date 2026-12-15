@@ -66,6 +66,10 @@ public final class TendRows {
     }
 
     public static void statusBarForWorld(Fragment fragment, int world) {
+        if (fragment.getActivity() instanceof MainActivity
+                && !((MainActivity) fragment.getActivity()).worldsHidden()) {
+            return; // 1.0.23: this page is under the worlds, which set the status bar themselves
+        }
         if (fragment.getActivity() != null && !fragment.isHidden()) {
             statusBar(fragment.getActivity(), Palette.forWorld(fragment.requireContext(), world));
         }

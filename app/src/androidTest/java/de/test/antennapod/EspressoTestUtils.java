@@ -23,7 +23,6 @@ import junit.framework.AssertionFailedError;
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.activity.MainActivity;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
-import de.danoeh.antennapod.ui.screen.drawer.NavDrawerFragment;
 import org.awaitility.Awaitility;
 import org.awaitility.core.ConditionTimeoutException;
 import org.hamcrest.Matcher;
@@ -37,7 +36,6 @@ import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.hasDescendant;
-import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.isRoot;
 import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
@@ -189,18 +187,6 @@ public class EspressoTestUtils {
                 .commit();
     }
 
-    public static void setLaunchScreen(String tag) {
-        InstrumentationRegistry.getInstrumentation().getTargetContext()
-                .getSharedPreferences(NavDrawerFragment.PREF_NAME, Context.MODE_PRIVATE)
-                .edit()
-                .putString(NavDrawerFragment.PREF_LAST_FRAGMENT_TAG, tag)
-                .commit();
-        PreferenceManager.getDefaultSharedPreferences(InstrumentationRegistry.getInstrumentation().getTargetContext())
-                .edit()
-                .putString(UserPreferences.PREF_DEFAULT_PAGE, UserPreferences.DEFAULT_PAGE_REMEMBER)
-                .commit();
-    }
-
     public static void clearDatabase() {
         PodDBAdapter.init(InstrumentationRegistry.getInstrumentation().getTargetContext());
         PodDBAdapter.deleteDatabase();
@@ -215,17 +201,6 @@ public class EspressoTestUtils {
                         allOf(hasDescendant(withText(title)),
                                 hasDescendant(withId(android.R.id.widget_frame))),
                         click()));
-    }
-
-    public static void clickBottomNavItem(@StringRes int text) {
-        onView(allOf(withText(text),
-                isDescendantOfA(withId(R.id.bottomNavigationView)), isDisplayed())).perform(click());
-    }
-
-    public static void clickBottomNavOverflow(@StringRes int text) {
-        onView(allOf(withText(R.string.overflow_more),
-                isDescendantOfA(withId(R.id.bottomNavigationView)), isDisplayed())).perform(click());
-        onView(allOf(withText(text), isDisplayed())).perform(click());
     }
 
     public static void tryKillPlaybackService() {

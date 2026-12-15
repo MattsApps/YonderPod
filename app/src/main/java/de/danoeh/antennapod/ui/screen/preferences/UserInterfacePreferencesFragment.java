@@ -17,7 +17,6 @@ import de.danoeh.antennapod.event.PlayerStatusEvent;
 import de.danoeh.antennapod.storage.preferences.UsageStatistics;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.ui.preferences.screen.AnimatedPreferenceFragment;
-import de.danoeh.antennapod.ui.screen.drawer.DrawerPreferencesDialog;
 import de.danoeh.antennapod.ui.screen.subscriptions.EpisodeListGlobalDefaultSortDialog;
 import de.danoeh.antennapod.ui.widget.WidgetUpdaterWorker;
 
@@ -33,7 +32,6 @@ public class UserInterfacePreferencesFragment extends AnimatedPreferenceFragment
     public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
         addPreferencesFromResource(R.xml.preferences_user_interface);
         setupInterfaceScreen();
-        backOpensDrawerToggle(UserPreferences.isBottomNavigationEnabled());
     }
 
     @Override
@@ -68,12 +66,6 @@ public class UserInterfacePreferencesFragment extends AnimatedPreferenceFragment
                             return true;
                         });
 
-        findPreference(UserPreferences.PREF_HIDDEN_DRAWER_ITEMS)
-                .setOnPreferenceClickListener(preference -> {
-                    new DrawerPreferencesDialog(getContext(), null).show();
-                    return true;
-                });
-
         findPreference(UserPreferences.PREF_FULL_NOTIFICATION_BUTTONS)
                 .setOnPreferenceClickListener(preference -> {
                     showFullNotificationButtonsDialog();
@@ -106,23 +98,6 @@ public class UserInterfacePreferencesFragment extends AnimatedPreferenceFragment
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             findPreference(UserPreferences.PREF_PERSISTENT_NOTIFICATION).setVisible(false);
         }
-
-        findPreference(UserPreferences.PREF_BOTTOM_NAVIGATION).setOnPreferenceChangeListener((preference, newValue) -> {
-            if (newValue instanceof Boolean && !(Boolean) newValue) {
-                new MaterialAlertDialogBuilder(getContext())
-                        .setMessage(R.string.bottom_navigation_deprecation_warning)
-                        .setPositiveButton(R.string.yonder_button_ok, null)
-                        .show();
-            }
-            if (newValue instanceof Boolean) {
-                backOpensDrawerToggle((Boolean) newValue);
-            }
-            return true;
-        });
-    }
-
-    private void backOpensDrawerToggle(boolean bottomNavigationEnabled) {
-        findPreference(UserPreferences.PREF_BACK_OPENS_DRAWER).setEnabled(!bottomNavigationEnabled);
     }
 
     private void showFullNotificationButtonsDialog() {

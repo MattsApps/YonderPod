@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.activity.MainActivity;
 import de.danoeh.antennapod.model.feed.Feed;
+import de.danoeh.antennapod.ui.appstartintent.MainActivityStarter;
 import de.test.antennapod.EspressoTestUtils;
 import org.junit.After;
 import org.junit.Before;
@@ -55,8 +56,8 @@ public class TextOnlyFeedsTest {
     public void testMarkAsPlayedList() throws Exception {
         uiTestUtils.addLocalFeedData(false);
         final Feed feed = uiTestUtils.hostedFeeds.get(0);
-        EspressoTestUtils.setLaunchScreen("" + feed.getId());
-        activityRule.launchActivity(new Intent());
+        activityRule.launchActivity(new Intent()
+                .putExtra(MainActivityStarter.EXTRA_FEED_ID, feed.getId()));
         onView(withText(feed.getItemAtIndex(0).getTitle())).perform(click());
         onView(isRoot()).perform(waitForView(withText(R.string.mark_read_no_media_label), 3000));
         onView(allOf(withText(R.string.mark_read_no_media_label), isDisplayed())).perform(click());

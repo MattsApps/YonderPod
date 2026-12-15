@@ -169,6 +169,13 @@ public class WorldsFragment extends Fragment {
         }
     }
 
+    /** 1.0.23: moves to a world without sliding, while the player covers the worlds. */
+    public void jumpToWorld(int world) {
+        if (pager != null && pages.contains(world)) {
+            pager.setCurrentItem(pages.positionOf(world), false);
+        }
+    }
+
     public void showPage(int page) {
         if (pager == null) {
             return;

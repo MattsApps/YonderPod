@@ -12,7 +12,6 @@ import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
 import androidx.preference.PreferenceManager;
 
-import de.danoeh.antennapod.model.feed.FeedOrder;
 import org.json.JSONArray;
 import org.json.JSONException;
 
@@ -32,7 +31,6 @@ import de.danoeh.antennapod.model.download.ProxyConfig;
 import de.danoeh.antennapod.model.feed.FeedCounter;
 import de.danoeh.antennapod.model.feed.FeedPreferences;
 import de.danoeh.antennapod.model.feed.SortOrder;
-import de.danoeh.antennapod.model.feed.SubscriptionsFilter;
 import de.danoeh.antennapod.model.feed.VolumeAdaptionSetting;
 
 /**
@@ -60,9 +58,6 @@ public abstract class UserPreferences {
     private static final String PREF_SHELF_LEFT = "prefShelfLeft";
     private static final String PREF_SHELF_RIGHT = "prefShelfRight";
     private static final String PREF_SHELF_TIP_SHOWN = "prefShelfTipShown";
-    public static final String PREF_HIDDEN_DRAWER_ITEMS = "prefHiddenDrawerItems";
-    public static final String PREF_DRAWER_ITEM_ORDER = "prefDrawerItemOrder";
-    public static final String PREF_DRAWER_FEED_ORDER = "prefDrawerFeedOrder";
     public static final String PREF_DRAWER_FEED_COUNTER = "prefDrawerFeedIndicator";
     public static final String PREF_EXPANDED_NOTIFICATION = "prefExpandNotify";
     public static final String PREF_USE_EPISODE_COVER = "prefEpisodeCover";
@@ -70,9 +65,6 @@ public abstract class UserPreferences {
     public static final String PREF_PERSISTENT_NOTIFICATION = "prefPersistNotify";
     public static final String PREF_FULL_NOTIFICATION_BUTTONS = "prefFullNotificationButtons";
     private static final String PREF_SHOW_DOWNLOAD_REPORT = "prefShowDownloadReport";
-    public static final String PREF_DEFAULT_PAGE = "prefDefaultPage";
-    public static final String PREF_FILTER_FEED = "prefSubscriptionsFilter";
-    public static final String PREF_SUBSCRIPTION_TITLE = "prefSubscriptionTitle";
     public static final String PREF_BACK_OPENS_DRAWER = "prefBackButtonOpensDrawer";
     public static final String PREF_BOTTOM_NAVIGATION = "prefBottomNavigation";
     private static final String PREF_PARENTAL_CONTROL_PASSWORD = "prefParentalControlPassword";
@@ -129,7 +121,6 @@ public abstract class UserPreferences {
     // Other
     private static final String PREF_DATA_FOLDER = "prefDataFolder";
     public static final String PREF_DELETE_REMOVES_FROM_QUEUE = "prefDeleteRemovesFromQueue";
-    public static final String PREF_DOWNLOADS_BUTTON_ACTION = "prefDownloadsButtonAction";
     private static final String PREF_AUTOMATIC_EXPORT_FOLDER = "prefAutomaticExportFolder";
 
     // Mediaplayer
@@ -152,7 +143,6 @@ public abstract class UserPreferences {
     public static final int NOTIFICATION_BUTTON_PLAYBACK_SPEED = 4;
     public static final int NOTIFICATION_BUTTON_SLEEP_TIMER = 5;
     public static final int EPISODE_CACHE_SIZE_UNLIMITED = -1;
-    public static final String DEFAULT_PAGE_REMEMBER = "remember";
 
     private static Context context;
     private static SharedPreferences prefs;
@@ -317,38 +307,6 @@ public abstract class UserPreferences {
         return Build.VERSION.SDK_INT >= 31 && prefs.getBoolean(PREF_TINTED_COLORS, false);
     }
 
-    public static List<String> getHiddenDrawerItems() {
-        String hiddenItems = prefs.getString(PREF_HIDDEN_DRAWER_ITEMS, "");
-        return new ArrayList<>(Arrays.asList(TextUtils.split(hiddenItems, ",")));
-    }
-
-    public static List<String> getVisibleDrawerItemOrder() {
-        String itemOrderStr = prefs.getString(PREF_DRAWER_ITEM_ORDER, "");
-        List<String> itemOrderTags = new ArrayList<>(Arrays.asList(TextUtils.split(itemOrderStr, ",")));
-        List<String> hiddenItemTags = getHiddenDrawerItems();
-        String[] sectionTags = context.getResources().getStringArray(R.array.nav_drawer_section_tags);
-        Arrays.sort(sectionTags, (String a, String b) -> Integer.signum(
-                indexOfOrMaxValue(itemOrderTags, a) - indexOfOrMaxValue(itemOrderTags, b)));
-        List<String> finalItemTags = new ArrayList<>();
-        for (String sectionTag: sectionTags) {
-            if (hiddenItemTags.contains(sectionTag)) {
-                continue;
-            }
-            finalItemTags.add(sectionTag);
-        }
-        return finalItemTags;
-    }
-
-    private static int indexOfOrMaxValue(List<String> haystack, String needle) {
-        int index = haystack.indexOf(needle);
-        return index == -1 ? Integer.MAX_VALUE : index;
-    }
-
-    public static void setDrawerItemOrder(List<String> hiddenItems, List<String> visibleItemsOrder) {
-        prefs.edit().putString(PREF_HIDDEN_DRAWER_ITEMS, TextUtils.join(",", hiddenItems)).apply();
-        prefs.edit().putString(PREF_DRAWER_ITEM_ORDER, TextUtils.join(",", visibleItemsOrder)).apply();
-    }
-
     public static List<Integer> getFullNotificationButtons() {
         String[] buttons = TextUtils.split(
                 prefs.getString(PREF_FULL_NOTIFICATION_BUTTONS,
@@ -388,20 +346,6 @@ public abstract class UserPreferences {
 
     public static boolean showSleepTimerOnFullNotification() {
         return showButtonOnFullNotification(NOTIFICATION_BUTTON_SLEEP_TIMER);
-    }
-
-    public static FeedOrder getFeedOrder() {
-        String value = prefs.getString(PREF_DRAWER_FEED_ORDER, "" + FeedOrder.COUNTER.id);
-        return FeedOrder.fromOrdinal(Integer.parseInt(value));
-    }
-
-    public static void setFeedOrder(FeedOrder feedOrder) {
-        prefs.edit().putString(PREF_DRAWER_FEED_ORDER, "" + feedOrder.id).apply();
-    }
-
-    public static FeedCounter getFeedCounterSetting() {
-        String value = prefs.getString(PREF_DRAWER_FEED_COUNTER, "" + FeedCounter.SHOW_NEW.id);
-        return FeedCounter.fromOrdinal(Integer.parseInt(value));
     }
 
     public static void setFeedCounterSetting(FeedCounter counter) {
@@ -561,10 +505,6 @@ public abstract class UserPreferences {
      */
     public static boolean shouldDeleteRemoveFromQueue() {
         return prefs.getBoolean(PREF_DELETE_REMOVES_FROM_QUEUE, true);
-    }
-
-    public static boolean shouldDownloadsButtonActionPlay() {
-        return prefs.getBoolean(PREF_DOWNLOADS_BUTTON_ACTION, false);
     }
 
     public static float getPlaybackSpeed() {
@@ -869,22 +809,6 @@ public abstract class UserPreferences {
         }
     }
 
-    public static String getDefaultPage() {
-        return prefs.getString(PREF_DEFAULT_PAGE, "HomeFragment");
-    }
-
-    public static void setDefaultPage(String defaultPage) {
-        prefs.edit().putString(PREF_DEFAULT_PAGE, defaultPage).apply();
-    }
-
-    public static boolean backButtonOpensDrawer() {
-        return prefs.getBoolean(PREF_BACK_OPENS_DRAWER, false);
-    }
-
-    public static boolean isBottomNavigationEnabled() {
-        return true;
-    }
-
     public static void setBottomNavigationEnabled(boolean enabled) {
         prefs.edit().putBoolean(PREF_BOTTOM_NAVIGATION, enabled).apply();
     }
@@ -956,30 +880,6 @@ public abstract class UserPreferences {
         return SortOrder.fromCodeString(sortOrderStr);
     }
 
-    /**
-     * Sets the sort order for the downloads.
-     */
-    public static void setDownloadsSortedOrder(SortOrder sortOrder) {
-        prefs.edit().putString(PREF_DOWNLOADS_SORTED_ORDER, "" + sortOrder.code).apply();
-    }
-
-    public static SubscriptionsFilter getSubscriptionsFilter() {
-        String value = prefs.getString(PREF_FILTER_FEED, "");
-        return new SubscriptionsFilter(value);
-    }
-
-    public static void setSubscriptionsFilter(SubscriptionsFilter value) {
-        prefs.edit().putString(PREF_FILTER_FEED, value.serialize()).apply();
-    }
-
-    public static boolean shouldShowSubscriptionTitle() {
-        return prefs.getBoolean(PREF_SUBSCRIPTION_TITLE, false);
-    }
-
-    public static void setShouldShowSubscriptionTitle(boolean show) {
-        prefs.edit().putBoolean(PREF_SUBSCRIPTION_TITLE, show).apply();
-    }
-
     public static void setPrefGlobalSortedOrder(SortOrder sortOrder) {
         prefs.edit().putString(PREF_GLOBAL_DEFAULT_SORTED_ORDER, "" + sortOrder.code).apply();
     }
@@ -989,10 +889,6 @@ public abstract class UserPreferences {
                 "" + SortOrder.DATE_NEW_OLD.code));
     }
 
-    public static void setAllEpisodesSortOrder(SortOrder s) {
-        prefs.edit().putString(PREF_SORT_ALL_EPISODES, "" + s.code).apply();
-    }
-
     public static SortOrder getAllEpisodesSortOrder() {
         return SortOrder.fromCodeString(prefs.getString(PREF_SORT_ALL_EPISODES,
                 "" + SortOrder.DATE_NEW_OLD.code));
@@ -1000,9 +896,5 @@ public abstract class UserPreferences {
 
     public static String getPrefFilterAllEpisodes() {
         return prefs.getString(PREF_FILTER_ALL_EPISODES, "");
-    }
-
-    public static void setPrefFilterAllEpisodes(String filter) {
-        prefs.edit().putString(PREF_FILTER_ALL_EPISODES, filter).apply();
     }
 }

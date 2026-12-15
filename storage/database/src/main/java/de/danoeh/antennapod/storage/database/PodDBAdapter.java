@@ -582,6 +582,10 @@ public class PodDBAdapter {
         }
     }
 
+    private static long lastPlayedTimeHistory(FeedMedia media) {
+        return media.getLastPlayedTimeHistory() != null ? media.getLastPlayedTimeHistory().getTime() : 0;
+    }
+
     public void setFeedMediaPlaybackInformation(FeedMedia media) {
         if (media.getId() != 0) {
             ContentValues values = new ContentValues();
@@ -589,7 +593,8 @@ public class PodDBAdapter {
             values.put(KEY_DURATION, media.getDuration());
             values.put(KEY_PLAYED_DURATION, media.getPlayedDuration());
             values.put(KEY_LAST_PLAYED_TIME_STATISTICS, media.getLastPlayedTimeStatistics());
-            values.put(KEY_LAST_PLAYED_TIME_HISTORY, media.getLastPlayedTimeHistory().getTime());
+            // 1.0.23: null until it's first played (undo of a delete failed here on never-played episodes)
+            values.put(KEY_LAST_PLAYED_TIME_HISTORY, lastPlayedTimeHistory(media));
             db.update(TABLE_NAME_FEED_MEDIA, values, KEY_ID + "=?",
                     new String[]{String.valueOf(media.getId())});
         } else {
@@ -600,7 +605,7 @@ public class PodDBAdapter {
     public void setFeedMediaLastPlayedTimeHistory(FeedMedia media) {
         if (media.getId() != 0) {
             ContentValues values = new ContentValues();
-            values.put(KEY_LAST_PLAYED_TIME_HISTORY, media.getLastPlayedTimeHistory().getTime());
+            values.put(KEY_LAST_PLAYED_TIME_HISTORY, lastPlayedTimeHistory(media));
             values.put(KEY_PLAYED_DURATION, media.getPlayedDuration());
             db.update(TABLE_NAME_FEED_MEDIA, values, KEY_ID + "=?",
                     new String[]{String.valueOf(media.getId())});
@@ -1162,29 +1167,9 @@ public class PodDBAdapter {
         return db.rawQuery(query, null);
     }
 
-    public Cursor getRandomEpisodesCursor(int limit, int seed) {
-        long oneHourAgo = System.currentTimeMillis() - 1000L * 3600L;
-        final String allItems = SELECT_FEED_ITEMS_AND_MEDIA
-                + " WHERE (" + KEY_READ + " = " + FeedItem.NEW + " OR " + KEY_READ + " = " + FeedItem.UNPLAYED + ") "
-                    // Only from the last two years. Older episodes often contain broken covers and stuff like that
-                    + " AND " + KEY_PUBDATE + " > " + (System.currentTimeMillis() - 1000L * 3600L * 24L * 356L * 2)
-                    // Hide episodes that have been played but not completed
-                    + " AND (" + KEY_LAST_PLAYED_TIME_STATISTICS + " == 0"
-                        + " OR " + KEY_LAST_PLAYED_TIME_STATISTICS + " > " + oneHourAgo + ")"
-                    + " AND " + SELECT_WHERE_FEED_IS_SUBSCRIBED;
-        final String query = "SELECT MAX(" + randomEpisodeNumber(seed) + "), * FROM (" + allItems + ")"
-                + " GROUP BY " + KEY_FEED
-                + " ORDER BY " + randomEpisodeNumber(seed * 3) + " DESC LIMIT " + limit;
-        return db.rawQuery(query, null);
-    }
-
     /**
      * SQLite does not support random seeds. Create our own "random" number based on that seed and the item ID
      */
-    private String randomEpisodeNumber(int seed) {
-        return "((" + SELECT_KEY_ITEM_ID + " * " + seed + ") % 46471)";
-    }
-
     public final Cursor getFeedItemFromMediaIdCursor(long mediaId) {
         final String query = SELECT_FEED_ITEMS_AND_MEDIA
                 + " WHERE " + SELECT_KEY_MEDIA_ID + " = " + mediaId;
@@ -1208,23 +1193,6 @@ public class PodDBAdapter {
         }
         final String query = SELECT_FEED_ITEMS_AND_MEDIA
                 + " WHERE " + SELECT_KEY_ITEM_ID + " IN (" + TextUtils.join(",", ids) + ")";
-        return db.rawQuery(query, null);
-    }
-
-    public final Cursor getFeedItemCursorByUrl(List<String> urls) {
-        if (urls.size() > IN_OPERATOR_MAXIMUM) {
-            throw new IllegalArgumentException("number of IDs must not be larger than " + IN_OPERATOR_MAXIMUM);
-        }
-        StringBuilder urlsString = new StringBuilder();
-        for (int i = 0; i < urls.size(); i++) {
-            if (i != 0) {
-                urlsString.append(",");
-            }
-            urlsString.append(DatabaseUtils.sqlEscapeString(urls.get(i)));
-        }
-        final String query = SELECT_FEED_ITEMS_AND_MEDIA
-                + " WHERE " + KEY_DOWNLOAD_URL + " IN (" + urlsString + ")"
-                + " ORDER BY " + KEY_LAST_PLAYED_TIME_HISTORY + " DESC";
         return db.rawQuery(query, null);
     }
 
@@ -1303,21 +1271,6 @@ public class PodDBAdapter {
                 + " ON " + TABLE_NAME_FEED_ITEMS + "." + KEY_FEED + "=" + TABLE_NAME_FEEDS + "." + KEY_ID
                 + " WHERE " + TABLE_NAME_FEEDS + "." + KEY_STATE + "!=" + Feed.STATE_NOT_SUBSCRIBED
                 + " GROUP BY " + TABLE_NAME_FEEDS + "." + KEY_ID;
-        return db.rawQuery(query, null);
-    }
-
-    public final Cursor getTimeBetweenReleaseAndPlayback(long timeFilterFrom, long timeFilterTo) {
-        final String from = " FROM " + TABLE_NAME_FEED_ITEMS
-                + JOIN_FEED_ITEM_AND_MEDIA
-                + " WHERE " + TABLE_NAME_FEED_MEDIA + "." + KEY_LAST_PLAYED_TIME_STATISTICS + ">=" + timeFilterFrom
-                        + " AND " + TABLE_NAME_FEED_ITEMS + "." + KEY_PUBDATE + ">=" + timeFilterFrom
-                        + " AND " + TABLE_NAME_FEED_MEDIA + "." + KEY_LAST_PLAYED_TIME_STATISTICS + "<" + timeFilterTo;
-        final String query = "SELECT " + TABLE_NAME_FEED_MEDIA + "." + KEY_LAST_PLAYED_TIME_STATISTICS
-                + " - " + TABLE_NAME_FEED_ITEMS + "." + KEY_PUBDATE + " AS diff"
-                + from
-                + " ORDER BY diff ASC"
-                + " LIMIT 1"
-                + " OFFSET (SELECT count(*)/2 " + from + ")";
         return db.rawQuery(query, null);
     }
 

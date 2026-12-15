@@ -54,7 +54,10 @@ public class WelcomeActivity extends AppCompatActivity {
     private static final String KEY_CRASH_NEVER = "crashNever";
     private static final int PAGES = 6;
 
+    private static final String KEY_BATTERY_VISITED = "battery_visited";
+
     private ViewPager2 pager;
+    private boolean batteryVisited;
     private final ActivityResultLauncher<String> notificationPermission = registerForActivityResult(
             new ActivityResultContracts.RequestPermission(), granted -> refreshPage());
 
@@ -123,6 +126,7 @@ public class WelcomeActivity extends AppCompatActivity {
         setTheme(ThemeSwitcher.getNoTitleTheme(this));
         super.onCreate(savedInstanceState);
         setContentView(R.layout.welcome_activity);
+        batteryVisited = savedInstanceState != null && savedInstanceState.getBoolean(KEY_BATTERY_VISITED, false);
         pager = findViewById(R.id.welcomePager);
         pager.setAdapter(new RecyclerView.Adapter<RecyclerView.ViewHolder>() {
             @NonNull
@@ -160,6 +164,42 @@ public class WelcomeActivity extends AppCompatActivity {
         findViewById(R.id.welcomeSkip).setOnClickListener(v -> finish());
     }
 
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putBoolean(KEY_BATTERY_VISITED, batteryVisited);
+    }
+
+    /** 1.0.23: back from the battery settings, the battery button shows whether the change was made. */
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (batteryVisited) {
+            refreshPage();
+            pager.postDelayed(this::refreshPage, 1500); // some phones take a moment to apply it
+        }
+    }
+
+    private void showBattery(LinearLayout actions) {
+        Runnable openSettings = () -> {
+            batteryVisited = true;
+            UpdateScheduleFragment.fixBatteryOptimisation(this);
+        };
+        if (!UpdateScheduler.isBatteryOptimised(this)) {
+            if (batteryVisited) {
+                action(actions, R.string.welcome_battery_done, R.string.welcome_battery_done_why, false,
+                        openSettings);
+            }
+        } else if (batteryVisited) {
+            // Samsung's Unrestricted doesn't put Zennor on Android's own list (see BatteryHelp), and there's no way
+            // to tell whether it was chosen, so the second step is offered.
+            action(actions, R.string.welcome_battery_list, R.string.welcome_battery_list_why, true, () ->
+                    BatteryHelp.openAndroidList(this));
+        } else {
+            action(actions, R.string.welcome_battery, R.string.welcome_battery_why, true, openSettings);
+        }
+    }
+
     private void refreshPage() {
         if (pager != null && pager.getAdapter() != null) {
             pager.getAdapter().notifyItemChanged(pager.getCurrentItem());
@@ -194,10 +234,7 @@ public class WelcomeActivity extends AppCompatActivity {
                     action(actions, R.string.welcome_notifications, R.string.welcome_notifications_why, true, () ->
                             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS));
                 }
-                if (UpdateScheduler.isBatteryOptimised(this)) {
-                    action(actions, R.string.welcome_battery, R.string.welcome_battery_why, true, () ->
-                            UpdateScheduleFragment.fixBatteryOptimisation(this));
-                }
+                showBattery(actions);
                 break;
             case 3:
                 title.setText(R.string.welcome_download_title);

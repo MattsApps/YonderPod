@@ -147,14 +147,18 @@ public final class RadioStationDialog {
     }
 
     private static void showReport(Context context, RewindReport report, TextView label, TextView detail) {
-        label.setVisibility(report.label != null ? View.VISIBLE : View.GONE);
-        label.setText(report.label);
-        if (report.liveOnly) {
-            // 1.0.16: battery help (its button opens Yonder's own settings page, never the one-tap request).
-            label.setOnClickListener(v -> BatteryHelp.show(context));
-        }
+        showLabel(context, report, label, View.GONE);
         detail.setVisibility(report.detail != null ? View.VISIBLE : View.GONE);
         detail.setText(report.detail);
+    }
+
+    /** The recording line, here and on the station's page (1.0.23). */
+    static void showLabel(Context context, RewindReport report, TextView label, int visibilityWithoutOne) {
+        label.setVisibility(report.label != null ? View.VISIBLE : visibilityWithoutOne);
+        label.setText(report.label);
+        // 1.0.16: battery help (its button opens Yonder's own settings page, never the one-tap request).
+        label.setOnClickListener(report.liveOnly ? v -> BatteryHelp.show(context) : null);
+        label.setClickable(report.liveOnly);
     }
 
     private static RewindWindow checkQuietly(String url) {

@@ -10,5 +10,6 @@
     <item name="pending_intent_allow_stream_this_time" type="id"/>
     <item name="pending_intent_playback_speed" type="id"/>
     <item name="pending_intent_player_activity" type="id"/>
+    <item name="pending_intent_playing_world" type="id"/>
     <item name="pending_intent_video_player" type="id"/>
 </resources>

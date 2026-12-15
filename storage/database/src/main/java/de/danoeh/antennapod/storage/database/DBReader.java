@@ -294,18 +294,6 @@ public final class DBReader {
         }
     }
 
-    public static synchronized List<FeedItem> getRandomEpisodes(int limit, int seed) {
-        PodDBAdapter adapter = PodDBAdapter.getInstance();
-        adapter.open();
-        try (FeedItemCursor cursor = new FeedItemCursor(adapter.getRandomEpisodesCursor(limit, seed))) {
-            List<FeedItem> items = extractItemlistFromCursor(cursor);
-            loadFeedDataOfFeedItemList(items);
-            return items;
-        } finally {
-            adapter.close();
-        }
-    }
-
     /**
      * Loads the download log from the database.
      *
@@ -558,18 +546,6 @@ public final class DBReader {
         }
     }
 
-    public static synchronized List<FeedItem> getFeedItemsWithUrl(List<String> urls) {
-        PodDBAdapter adapter = PodDBAdapter.getInstance();
-        adapter.open();
-        try (FeedItemCursor itemCursor = new FeedItemCursor(adapter.getFeedItemCursorByUrl(urls))) {
-            List<FeedItem> items = extractItemlistFromCursor(itemCursor);
-            loadFeedDataOfFeedItemList(items);
-            return items;
-        } finally {
-            adapter.close();
-        }
-    }
-
     public static class MonthlyStatisticsItem {
         private int year = 0;
         private int month = 0;
@@ -672,17 +648,6 @@ public final class DBReader {
         }
         adapter.close();
         return result;
-    }
-
-    public static synchronized long getTimeBetweenReleaseAndPlayback(long timeFilterFrom, long timeFilterTo) {
-        PodDBAdapter adapter = PodDBAdapter.getInstance();
-        adapter.open();
-        try (Cursor cursor = adapter.getTimeBetweenReleaseAndPlayback(timeFilterFrom, timeFilterTo)) {
-            cursor.moveToFirst();
-            long result = cursor.getLong(0);
-            adapter.close();
-            return result;
-        }
     }
 
     public static synchronized Map<Long, Integer> getRecentUnplayedCounts(long since) {
@@ -804,45 +769,6 @@ public final class DBReader {
                 queueSize, numNewItems, numDownloadedItems, feedCounters);
         adapter.close();
         return result;
-    }
-
-    public static synchronized List<NavDrawerData.TagItem> getAllTags(int feedState) {
-        Map<String, NavDrawerData.TagItem> tags = new HashMap<>();
-        List<Feed> allFeeds = getFeedList();
-        List<Feed> feeds = new ArrayList<>();
-        for (Feed feed : allFeeds) {
-            if (feed.getState() == feedState) {
-                feeds.add(feed);
-            }
-        }
-        NavDrawerData.TagItem untaggedTag = new NavDrawerData.TagItem(FeedPreferences.TAG_UNTAGGED);
-        for (Feed feed : feeds) {
-            if (feed.getPreferences().getTags().isEmpty() || (feed.getPreferences().getTags().size()) == 1
-                    && feed.getPreferences().getTags().contains(FeedPreferences.TAG_ROOT)) {
-                untaggedTag.addFeed(feed, 0);
-            }
-            for (String tag : feed.getPreferences().getTags()) {
-                if (FeedPreferences.TAG_ROOT.equals(tag)) {
-                    continue;
-                }
-                if (!tags.containsKey(tag)) {
-                    tags.put(tag, new NavDrawerData.TagItem(tag));
-                }
-                tags.get(tag).addFeed(feed, 0);
-            }
-        }
-        List<NavDrawerData.TagItem> tagsSorted = new ArrayList<>(tags.values());
-        Collections.sort(tagsSorted, (o1, o2) -> o1.getTitle().compareToIgnoreCase(o2.getTitle()));
-        // Root tag here means "all feeds", this is different from the nav drawer.
-        NavDrawerData.TagItem rootTag = new NavDrawerData.TagItem(FeedPreferences.TAG_ROOT);
-        for (Feed feed : feeds) {
-            rootTag.addFeed(feed, 0);
-        }
-        tagsSorted.add(0, rootTag);
-        if (!untaggedTag.getFeeds().isEmpty()) {
-            tagsSorted.add(untaggedTag);
-        }
-        return tagsSorted;
     }
 
     public static synchronized List<FeedItem> searchFeedItems(final long feedId, final String query,

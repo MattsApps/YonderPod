@@ -5,6 +5,7 @@ import androidx.test.espresso.intent.rule.IntentsTestRule;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.activity.MainActivity;
+import de.danoeh.antennapod.ui.appstartintent.MainActivityStarter;
 import de.danoeh.antennapod.ui.screen.queue.QueueFragment;
 import de.test.antennapod.EspressoTestUtils;
 import org.junit.Before;
@@ -33,8 +34,8 @@ public class QueueFragmentTest {
     public void setUp() {
         EspressoTestUtils.clearPreferences();
         EspressoTestUtils.clearDatabase();
-        EspressoTestUtils.setLaunchScreen(QueueFragment.TAG);
-        activityRule.launchActivity(new Intent());
+        activityRule.launchActivity(new Intent()
+                .putExtra(MainActivityStarter.EXTRA_FRAGMENT_TAG, QueueFragment.TAG));
     }
 
     @Test

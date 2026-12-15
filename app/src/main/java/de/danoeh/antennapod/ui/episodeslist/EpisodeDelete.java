@@ -220,13 +220,14 @@ public final class EpisodeDelete {
                             Log.d(TAG, "Undo: episode " + k.itemId + " has gone");
                             continue;
                         }
-                        if (k.queuePosition >= 0) {
-                            DBWriter.addQueueItemAt(app, k.itemId, k.queuePosition).get();
-                        }
                         media.setPosition(k.position);
                         DBWriter.setFeedMediaPlaybackInformation(media).get();
                         DBWriter.markItemsPlayed(k.playState, false,
                                 Collections.singletonList(media.getItem())).get();
+                        // 1.0.23: after it's unplayed again, as the smart play drops played episodes.
+                        if (k.queuePosition >= 0) {
+                            DBWriter.addQueueItemAt(app, k.itemId, k.queuePosition).get();
+                        }
                     } catch (Exception e) {
                         Log.e(TAG, "Undo failed for episode " + k.itemId, e);
                     }

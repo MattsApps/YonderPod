@@ -7,7 +7,6 @@ import android.media.AudioManager;
 import android.content.Context;
 import android.os.Bundle;
 import android.os.SystemClock;
-import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.KeyEvent;
 import android.view.MenuItem;
@@ -19,16 +18,13 @@ import android.widget.FrameLayout;
 import android.widget.RelativeLayout;
 import androidx.activity.BackEventCompat;
 import androidx.activity.OnBackPressedCallback;
-import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StyleRes;
-import androidx.appcompat.app.ActionBarDrawerToggle;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
-import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentContainerView;
 import androidx.fragment.app.FragmentManager;
@@ -41,6 +37,7 @@ import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.snackbar.Snackbar;
+import de.danoeh.antennapod.BuildConfig;
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.event.EpisodeDownloadEvent;
 import de.danoeh.antennapod.event.FeedUpdateRunningEvent;
@@ -57,6 +54,8 @@ import androidx.appcompat.app.AppCompatActivity;
 import de.danoeh.antennapod.playback.service.PlaybackController;
 import de.danoeh.antennapod.storage.databasemaintenanceservice.DatabaseMaintenanceWorker;
 import de.danoeh.antennapod.storage.importexport.AutomaticDatabaseExportWorker;
+import de.danoeh.antennapod.model.feed.FeedMedia;
+import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.storage.preferences.PlaybackPreferences;
 import de.danoeh.antennapod.smartplay.app.BooksTendFragment;
 import de.danoeh.antennapod.smartplay.app.PodcastsTendFragment;
@@ -69,37 +68,30 @@ import de.danoeh.antennapod.smartplay.app.WorldSurface;
 import de.danoeh.antennapod.smartplay.app.MovingFragment;
 import de.danoeh.antennapod.smartplay.app.WorldsFragment;
 import de.danoeh.antennapod.smartplay.app.WelcomeActivity;
+import de.danoeh.antennapod.smartplay.worlds.WorldPages;
 import de.danoeh.antennapod.smartplay.app.YonderBackupWorker;
 import de.danoeh.antennapod.smartplay.app.CarModeAutoOpener;
 import de.danoeh.antennapod.storage.preferences.ControlsPreferences;
-import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.ui.appstartintent.MainActivityStarter;
 import de.danoeh.antennapod.ui.appstartintent.MediaButtonStarter;
 import de.danoeh.antennapod.ui.common.NavigationToolbarActivity;
 import de.danoeh.antennapod.ui.common.Palette;
 import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 import de.danoeh.antennapod.ui.common.ThemeUtils;
-import de.danoeh.antennapod.ui.discovery.DiscoveryFragment;
 import de.danoeh.antennapod.ui.screen.FavoritesFragment;
-import de.danoeh.antennapod.ui.screen.AddFeedFragment;
-import de.danoeh.antennapod.ui.screen.AllEpisodesFragment;
 import de.danoeh.antennapod.ui.screen.PlaybackHistoryFragment;
-import de.danoeh.antennapod.ui.screen.download.CompletedDownloadsFragment;
 import de.danoeh.antennapod.ui.screen.download.DownloadLogFragment;
-import de.danoeh.antennapod.ui.screen.drawer.BottomNavigation;
-import de.danoeh.antennapod.ui.screen.drawer.NavDrawerFragment;
-import de.danoeh.antennapod.ui.screen.drawer.NavigationNames;
 import de.danoeh.antennapod.ui.screen.episode.ItemPagerFragment;
 import de.danoeh.antennapod.ui.screen.feed.FeedItemlistFragment;
-import de.danoeh.antennapod.ui.screen.home.HomeFragment;
 import de.danoeh.antennapod.ui.screen.playback.audio.AudioPlayerFragment;
-import de.danoeh.antennapod.ui.screen.preferences.PreferenceActivity;
 import de.danoeh.antennapod.ui.screen.queue.QueueFragment;
-import de.danoeh.antennapod.ui.screen.subscriptions.SubscriptionFragment;
 import de.danoeh.antennapod.ui.statistics.StatisticsFragment;
 import de.danoeh.antennapod.ui.common.BottomSheetBackPressedCallback;
 import de.danoeh.antennapod.ui.common.LockableBottomSheetBehavior;
-import org.apache.commons.lang3.ArrayUtils;
+import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
+import io.reactivex.rxjava3.core.Maybe;
+import io.reactivex.rxjava3.disposables.Disposable;
+import io.reactivex.rxjava3.schedulers.Schedulers;
 import org.greenrobot.eventbus.EventBus;
 import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
@@ -133,11 +125,8 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
     private static final String KEY_WORLDS_HIDDEN = "worlds_hidden";
     private static final String KEY_SHEETS = "sheets";
     private static final String KEY_WORLD = "world";
+    private static final String KEY_STATE_VERSION = "state_version";
 
-    private @Nullable DrawerLayout drawerLayout;
-    private @Nullable ActionBarDrawerToggle drawerToggle;
-    private BottomNavigation bottomNavigation;
-    private View navDrawer;
     private LockableBottomSheetBehavior<FragmentContainerView> sheetBehavior;
     private BottomSheetBackPressedCallback bottomSheetBackPressedCallback;
     private OnBackPressedCallback openDefaultPageBackPressedCallback;
@@ -158,6 +147,11 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
     public void onCreate(Bundle savedInstanceState) {
         lastTheme = ThemeSwitcher.getNoTitleTheme(this);
         setTheme(lastTheme);
+        if (savedInstanceState != null
+                && savedInstanceState.getInt(KEY_STATE_VERSION, 0) != BuildConfig.VERSION_CODE) {
+            // 1.0.23: screens saved by another version may be gone (the old Home screen), so start afresh.
+            savedInstanceState = null;
+        }
         if (savedInstanceState != null) {
             ensureGeneratedViewIdGreaterThan(savedInstanceState.getInt(KEY_GENERATED_VIEW_ID, 0));
         }
@@ -183,6 +177,8 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
                     addSheet(SheetView.create(this, id), false);
                 }
             }
+        } else if (getIntent().getBooleanExtra(MainActivityStarter.EXTRA_OPEN_PLAYING_WORLD, false)) {
+            currentWorld = PlayingWorld.last(this); // starts there, so the worlds don't jump once it's looked up
         }
         mainSheet.setPalette(sheetPalette());
         mainView.setVisibility(sheetsOpen ? View.VISIBLE : View.INVISIBLE);
@@ -190,48 +186,7 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
         getSupportFragmentManager().registerFragmentLifecycleCallbacks(sheetBinder, false);
         checkFirstLaunch();
 
-        drawerLayout = findViewById(R.id.drawer_layout);
-        navDrawer = findViewById(R.id.navDrawerFragment);
-        bottomNavigation = new BottomNavigation(findViewById(R.id.bottomNavigationView)) {
-            @Override
-            public void onItemSelected(@IdRes int itemId) {
-                sheetBehavior.setState(BottomSheetBehavior.STATE_COLLAPSED);
-                if (itemId == R.id.bottom_navigation_settings) {
-                    startActivity(new Intent(MainActivity.this, PreferenceActivity.class));
-                    return;
-                }
-                loadFragment(NavigationNames.getBottomNavigationFragmentTag(itemId), null);
-            }
-        };
-        if (UserPreferences.isBottomNavigationEnabled()) {
-            bottomNavigation.buildMenu();
-            if (drawerLayout == null) { // Tablet mode
-                navDrawer.setVisibility(View.GONE);
-            } else {
-                drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED);
-            }
-            drawerLayout = null;
-            bottomNavigation.onCreateView();
-            bottomNavigation.hide();
-        } else {
-            bottomNavigation.hide();
-            bottomNavigation = null;
-            setNavDrawerSize();
-        }
         openDefaultPageBackPressedCallback = new OpenDefaultPageBackPressedCallback();
-        if (drawerLayout != null) {
-            drawerLayout.addDrawerListener(new DrawerLayout.SimpleDrawerListener() {
-                @Override
-                public void onDrawerOpened(View drawerView) {
-                    updateMainBackCallbackEnabledState();
-                }
-
-                @Override
-                public void onDrawerClosed(View drawerView) {
-                    updateMainBackCallbackEnabledState();
-                }
-            });
-        }
 
         // Consume navigation bar insets - we apply them in setPlayerVisible()
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main_view), (v, insets) -> {
@@ -245,28 +200,10 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
         final FragmentManager fm = getSupportFragmentManager();
         fm.addOnBackStackChangedListener(this::updateMainBackCallbackEnabledState);
         if (fm.findFragmentByTag(MAIN_FRAGMENT_TAG) == null) {
-            if (!UserPreferences.DEFAULT_PAGE_REMEMBER.equals(UserPreferences.getDefaultPage())) {
-                loadFragment(UserPreferences.getDefaultPage(), null);
-            } else {
-                String lastFragment = NavDrawerFragment.getLastNavFragment(this);
-                if (ArrayUtils.contains(getResources().getStringArray(R.array.nav_drawer_section_tags), lastFragment)) {
-                    loadFragment(lastFragment, null);
-                } else {
-                    try {
-                        loadFeedFragmentById(Integer.parseInt(lastFragment), null);
-                    } catch (NumberFormatException e) {
-                        // it's not a number, this happens if we removed
-                        // a label from the NAV_DRAWER_TAGS
-                        // give them a nice default...
-                        loadFragment(HomeFragment.TAG, null);
-                    }
-                }
-            }
+            loadFragment(tendFor(currentWorld));
         }
 
         FragmentTransaction transaction = fm.beginTransaction();
-        NavDrawerFragment navDrawerFragment = new NavDrawerFragment();
-        transaction.replace(R.id.navDrawerFragment, navDrawerFragment, NavDrawerFragment.TAG);
         playerWorld = PlayingWorld.last(this);
         transaction.replace(R.id.audioplayerFragment, newPlayer(playerWorld), AudioPlayerFragment.TAG);
         transaction.replace(R.id.worlds_container, WorldsFragment.newInstance(currentWorld), WorldsFragment.TAG);
@@ -362,6 +299,7 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
         outState.putInt(KEY_GENERATED_VIEW_ID, View.generateViewId());
         outState.putBoolean(KEY_WORLDS_HIDDEN, worldsHidden());
         outState.putInt(KEY_WORLD, currentWorld);
+        outState.putInt(KEY_STATE_VERSION, BuildConfig.VERSION_CODE);
         int[] sheets = new int[childSheets.size()];
         for (int i = 0; i < sheets.length; i++) {
             sheets[i] = childSheets.get(i).contentId();
@@ -414,32 +352,11 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
 
     @Override
     public void setupToolbarToggle(@NonNull MaterialToolbar toolbar, boolean displayUpArrow) {
-        if (drawerLayout != null) { // Tablet layout does not have a drawer
-            if (drawerToggle != null) {
-                drawerLayout.removeDrawerListener(drawerToggle);
-            }
-            drawerToggle = new ActionBarDrawerToggle(this, drawerLayout, toolbar,
-                    R.string.drawer_open, R.string.drawer_close);
-            drawerLayout.addDrawerListener(drawerToggle);
-            drawerToggle.syncState();
-            drawerToggle.setDrawerIndicatorEnabled(!displayUpArrow);
-            drawerToggle.setToolbarNavigationClickListener(v -> getSupportFragmentManager().popBackStack());
-        } else if (!displayUpArrow) {
+        if (!displayUpArrow) {
             toolbar.setNavigationIcon(null);
         } else {
             toolbar.setNavigationIcon(ThemeUtils.getDrawableFromAttr(this, R.attr.homeAsUpIndicator));
             toolbar.setNavigationOnClickListener(v -> getSupportFragmentManager().popBackStack());
-        }
-    }
-
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
-        if (drawerLayout != null && drawerToggle != null) {
-            drawerLayout.removeDrawerListener(drawerToggle);
-        }
-        if (bottomNavigation != null) {
-            bottomNavigation.onDestroyView();
         }
     }
 
@@ -452,10 +369,6 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
             edit.putBoolean(PREF_IS_FIRST_LAUNCH, false);
             edit.apply();
         }
-    }
-
-    public boolean isDrawerOpen() {
-        return drawerLayout != null && navDrawer != null && drawerLayout.isDrawerOpen(navDrawer);
     }
 
     public LockableBottomSheetBehavior<FragmentContainerView> getBottomSheet() {
@@ -536,21 +449,14 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
         playerContent.setPadding(systemBarInsets.left, systemBarInsets.top, systemBarInsets.right, 0);
     }
 
-    public Fragment createFragmentInstance(String tag, Bundle args) {
+    /** Zennor's screen for a tag from a shortcut or notification, or null for one of AntennaPod's old screens. */
+    @Nullable
+    private Fragment createFragmentInstance(String tag, Bundle args) {
         Log.d(TAG, "loadFragment(tag: " + tag + ", args: " + args + ")");
         Fragment fragment;
         switch (tag) {
-            case HomeFragment.TAG:
-                fragment = new HomeFragment();
-                break;
             case QueueFragment.TAG:
                 fragment = new QueueFragment();
-                break;
-            case AllEpisodesFragment.TAG:
-                fragment = new AllEpisodesFragment();
-                break;
-            case CompletedDownloadsFragment.TAG:
-                fragment = new CompletedDownloadsFragment();
                 break;
             case PlaybackHistoryFragment.TAG:
                 fragment = new PlaybackHistoryFragment();
@@ -558,26 +464,14 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
             case FavoritesFragment.TAG:
                 fragment = new FavoritesFragment();
                 break;
-            case AddFeedFragment.TAG:
-                fragment = new AddFeedFragment();
-                break;
-            case SubscriptionFragment.TAG:
-                fragment = new SubscriptionFragment();
-                break;
             case StatisticsFragment.TAG:
                 fragment = new StatisticsFragment();
                 break;
             case RadioFragment.TAG:
                 fragment = new RadioFragment();
                 break;
-            case DiscoveryFragment.TAG:
-                fragment = new DiscoveryFragment();
-                break;
             default:
-                // default to home screen
-                fragment = new HomeFragment();
-                args = null;
-                break;
+                return null;
         }
         if (args != null) {
             fragment.setArguments(args);
@@ -585,20 +479,11 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
         return fragment;
     }
 
-    public void loadFragment(String tag, Bundle args) {
-        NavDrawerFragment.saveLastNavFragment(this, tag);
-        if (bottomNavigation != null) {
-            bottomNavigation.updateSelectedItem(tag);
-        }
-        loadFragment(createFragmentInstance(tag, args));
-    }
-
     public void loadFeedFragmentById(long feedId, Bundle args) {
         Fragment fragment = FeedItemlistFragment.newInstance(feedId);
         if (args != null) {
             fragment.setArguments(args);
         }
-        NavDrawerFragment.saveLastNavFragment(this, String.valueOf(feedId));
         loadFragment(fragment);
     }
 
@@ -616,19 +501,12 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
         // not commit anything in an AsyncTask, but that's a bigger
         // change than we want now.
         t.commitNowAllowingStateLoss();
-
-        if (drawerLayout != null) { // Tablet layout does not have a drawer
-            drawerLayout.closeDrawer(navDrawer);
-        }
         updateMainBackCallbackEnabledState();
     }
 
-    public void loadChildFragment(Fragment fragment, String navigationTag) {
+    public void loadChildFragment(Fragment fragment) {
         Objects.requireNonNull(fragment);
         TendRows.statusBar(this, sheetPalette());
-        if (navigationTag != null && bottomNavigation != null) {
-            bottomNavigation.updateSelectedItem(navigationTag);
-        }
         // 1.0.21: the page knows which world's sheet it opens on, so a show page opened in Radio can use Radio's
         // colours (kept in its arguments, so it survives the page being recreated).
         if (!fragment.isAdded() && !fragment.isStateSaved()) {
@@ -767,18 +645,6 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
         }
     };
 
-    public void loadChildFragment(Fragment fragment) {
-        loadChildFragment(fragment, null);
-    }
-
-    @Override
-    protected void onPostCreate(Bundle savedInstanceState) {
-        super.onPostCreate(savedInstanceState);
-        if (drawerToggle != null) { // Tablet layout does not have a drawer
-            drawerToggle.syncState();
-        }
-    }
-
     private void restartActivity() {
         finish();
         startActivity(new Intent(this, MainActivity.class));
@@ -787,36 +653,17 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
-        if (drawerToggle != null) { // Tablet layout does not have a drawer
-            drawerToggle.onConfigurationChanged(newConfig);
-        }
-        setNavDrawerSize();
-
         @StyleRes int requiredTheme = ThemeSwitcher.getNoTitleTheme(this);
         if (requiredTheme != lastTheme) {
             restartActivity();
         }
     }
 
-    private void setNavDrawerSize() {
-        if (drawerToggle == null) { // Tablet layout does not have a drawer
-            return;
-        }
-        float screenPercent = getResources().getInteger(R.integer.nav_drawer_screen_size_percent) * 0.01f;
-        int width = (int) (getScreenWidth() * screenPercent);
-        int maxWidth = (int) getResources().getDimension(R.dimen.nav_drawer_max_screen_size);
-
-        navDrawer.getLayoutParams().width = Math.min(width, maxWidth);
-    }
-
-    private int getScreenWidth() {
-        DisplayMetrics displayMetrics = new DisplayMetrics();
-        getWindowManager().getDefaultDisplay().getMetrics(displayMetrics);
-        return displayMetrics.widthPixels;
-    }
-
     @Override
     protected void onRestoreInstanceState(@NonNull Bundle savedInstanceState) {
+        if (savedInstanceState.getInt(KEY_STATE_VERSION, 0) != BuildConfig.VERSION_CODE) {
+            return;
+        }
         super.onRestoreInstanceState(savedInstanceState);
 
         if (getBottomSheet().getState() == BottomSheetBehavior.STATE_EXPANDED) {
@@ -844,13 +691,8 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
         carModeAutoOpener.start();
         handleNavIntent();
 
-        boolean hasBottomNavigation = bottomNavigation != null;
-        if (lastTheme != ThemeSwitcher.getNoTitleTheme(this)
-                || hasBottomNavigation != UserPreferences.isBottomNavigationEnabled()) {
+        if (lastTheme != ThemeSwitcher.getNoTitleTheme(this)) {
             restartActivity();
-        }
-        if (UserPreferences.getHiddenDrawerItems().contains(NavDrawerFragment.getLastNavFragment(this))) {
-            loadFragment(UserPreferences.getDefaultPage(), null);
         }
         NextUpQuestions.showPending(this);
     }
@@ -886,9 +728,7 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
 
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
-        if (drawerToggle != null && drawerToggle.onOptionsItemSelected(item)) { // Tablet layout does not have a drawer
-            return true;
-        } else if (item.getItemId() == android.R.id.home) {
+        if (item.getItemId() == android.R.id.home) {
             if (getSupportFragmentManager().getBackStackEntryCount() > 0) {
                 getSupportFragmentManager().popBackStack();
             }
@@ -902,33 +742,85 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
         openDefaultPageBackPressedCallback.setEnabled(worldsHidden());
     }
 
-    private boolean worldsHidden() {
+    public boolean worldsHidden() {
         return sheetsOpen;
     }
 
     public void openWorld(int world) {
+        loadTend(world);
+        hideWorlds();
+    }
+
+    /** Puts a world's own page on the main sheet, without showing the sheet. */
+    private void loadTend(int world) {
+        setWorld(world);
+        loadFragment(tendFor(world));
+    }
+
+    private void setWorld(int world) {
         currentWorld = world;
         Palette palette = sheetPalette();
         mainSheet.setPalette(palette);
         for (SheetView sheet : childSheets) {
             sheet.setPalette(palette);
         }
+    }
+
+    private static Fragment tendFor(int world) {
         if (world == WorldSurface.RADIO) {
-            loadFragment(RadioFragment.TAG, null);
-        } else {
-            loadFragment(world == WorldSurface.BOOKS ? new BooksTendFragment() : new PodcastsTendFragment());
+            return new RadioFragment();
+        }
+        return world == WorldSurface.BOOKS ? new BooksTendFragment() : new PodcastsTendFragment();
+    }
+
+    /** A main page that has nothing under it was closed (its show was deleted): the world page takes its place. */
+    public void openCurrentWorld() {
+        openWorld(currentWorld);
+    }
+
+    /**
+     * 1.0.23: a tap on the widget or the playback notification opens the world of what's loaded. Looked up here,
+     * as playerWorld is only as fresh as the last time the player was drawn.
+     */
+    private void openPlayingWorld() {
+        goHome(false);
+        sheetBehavior.setState(BottomSheetBehavior.STATE_COLLAPSED);
+        Context app = getApplicationContext();
+        Disposable ignored = Maybe.fromCallable(() -> {
+            FeedMedia media = DBReader.getFeedMedia(PlaybackPreferences.getCurrentlyPlayingFeedMediaId());
+            return media != null ? PlayingWorld.of(app, media) : null;
+        })
+                .subscribeOn(Schedulers.io())
+                .observeOn(AndroidSchedulers.mainThread())
+                .subscribe(world -> {
+                    Fragment worlds = getSupportFragmentManager().findFragmentByTag(WorldsFragment.TAG);
+                    if (!isFinishing() && !isDestroyed() && worlds instanceof WorldsFragment) {
+                        ((WorldsFragment) worlds).jumpToWorld(world);
+                    }
+                }, error -> Log.e(TAG, Log.getStackTraceString(error)));
+    }
+
+    /** 1.0.23: opening the player from the worlds leaves the playing world's page under it. */
+    private void hideWorldsUnderPlayer() {
+        if (!worldsHidden() && currentWorld != playerWorld) {
+            loadTend(playerWorld);
         }
         hideWorlds();
     }
 
     public void openPlayer() {
-        hideWorlds();
+        hideWorldsUnderPlayer();
         sheetBehavior.setState(BottomSheetBehavior.STATE_EXPANDED);
         bottomSheetCallback.onSlide(null, 1.0f);
     }
 
     public void openPlaylist() {
-        loadFragment(QueueFragment.TAG, null);
+        Fragment worlds = getSupportFragmentManager().findFragmentByTag(WorldsFragment.TAG);
+        if (!worldsHidden() && worlds instanceof WorldsFragment
+                && WorldPages.isWorld(((WorldsFragment) worlds).currentPage())) {
+            setWorld(((WorldsFragment) worlds).currentPage()); // in the colours of the world it's opened from
+        }
+        loadFragment(new QueueFragment());
         hideWorlds();
     }
 
@@ -1038,7 +930,6 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
 
         @Override
         public void handleOnBackPressed() {
-            String defaultPage = UserPreferences.getDefaultPage();
             SheetView top = closingSheet != null ? closingSheet : topSheet();
             closingSheet = null;
             if (top != mainSheet && getSupportFragmentManager().getBackStackEntryCount() > 0) {
@@ -1050,11 +941,6 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
                 });
             } else if (worldsHidden()) {
                 showWorlds();
-            } else if (!NavDrawerFragment.getLastNavFragment(MainActivity.this).equals(defaultPage)
-                    && !UserPreferences.DEFAULT_PAGE_REMEMBER.equals(defaultPage)) {
-                loadFragment(defaultPage, null);
-            } else if (UserPreferences.backButtonOpensDrawer() && drawerLayout != null && bottomNavigation == null) {
-                drawerLayout.openDrawer(navDrawer);
             } else {
                 finish();
             }
@@ -1067,9 +953,6 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
         Snackbar snackbar;
         if (getBottomSheet().getState() == BottomSheetBehavior.STATE_EXPANDED) {
             snackbar = Snackbar.make(findViewById(android.R.id.content), event.message, Snackbar.LENGTH_LONG);
-            if (findViewById(R.id.bottomNavigationView).getVisibility() == View.VISIBLE) {
-                snackbar.setAnchorView(findViewById(R.id.bottomNavigationView));
-            }
         } else {
             snackbar = Snackbar.make(findViewById(R.id.main_content_view), event.message, Snackbar.LENGTH_LONG);
             if (findViewById(R.id.audioplayerFragment).getVisibility() == View.VISIBLE) {
@@ -1113,8 +996,6 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
         Intent intent = getIntent();
         if (intent.hasExtra(MainActivityStarter.EXTRA_EPISODE_ID) || intent.hasExtra(MainActivityStarter.EXTRA_FEED_ID)
                 || intent.hasExtra(MainActivityStarter.EXTRA_FRAGMENT_TAG) || intent.getData() != null
-                || intent.getBooleanExtra(MainActivityStarter.EXTRA_OPEN_PLAYER, false)
-                || intent.getBooleanExtra(MainActivityStarter.EXTRA_OPEN_DRAWER, false)
                 || intent.getBooleanExtra(MainActivityStarter.EXTRA_OPEN_DOWNLOAD_LOGS, false)) {
             hideWorlds();
         }
@@ -1139,22 +1020,21 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
         } else if (intent.hasExtra(MainActivityStarter.EXTRA_FRAGMENT_TAG)) {
             String tag = intent.getStringExtra(MainActivityStarter.EXTRA_FRAGMENT_TAG);
             Bundle args = intent.getBundleExtra(MainActivityStarter.EXTRA_FRAGMENT_ARGS);
-            if (tag != null) {
-                if (intent.getBooleanExtra(MainActivityStarter.EXTRA_CLEAR_BACK_STACK, true)) {
-                    loadFragment(tag, null);
-                } else {
-                    loadChildFragment(createFragmentInstance(tag, args), tag);
-                }
+            boolean clearBackStack = intent.getBooleanExtra(MainActivityStarter.EXTRA_CLEAR_BACK_STACK, true);
+            Fragment screen = tag == null ? null : createFragmentInstance(tag, clearBackStack ? null : args);
+            if (screen == null) {
+                // 1.0.23: the new-episodes notification, and shortcuts pinned to AntennaPod's old screens
+                openWorld(WorldSurface.PODCASTS);
+            } else if (clearBackStack) {
+                loadFragment(screen);
+            } else {
+                loadChildFragment(screen);
             }
             sheetBehavior.setState(BottomSheetBehavior.STATE_COLLAPSED);
-        } else if (intent.getBooleanExtra(MainActivityStarter.EXTRA_OPEN_PLAYER, false)) {
-            sheetBehavior.setState(BottomSheetBehavior.STATE_EXPANDED);
-            bottomSheetCallback.onSlide(null, 1.0f);
+        } else if (intent.getBooleanExtra(MainActivityStarter.EXTRA_OPEN_PLAYING_WORLD, false)) {
+            openPlayingWorld();
         }
 
-        if (intent.getBooleanExtra(MainActivityStarter.EXTRA_OPEN_DRAWER, false) && drawerLayout != null) {
-            drawerLayout.open();
-        }
         if (intent.getBooleanExtra(MainActivityStarter.EXTRA_OPEN_DOWNLOAD_LOGS, false)) {
             new DownloadLogFragment().show(getSupportFragmentManager(), DownloadLogFragment.TAG);
         }

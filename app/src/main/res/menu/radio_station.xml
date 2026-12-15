@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+      xmlns:custom="http://schemas.android.com/apk/res-auto">
+
+    <item
+        android:id="@+id/station_edit"
+        android:title="@string/radio_edit"
+        custom:showAsAction="never" />
+
+    <item
+        android:id="@+id/station_delete"
+        android:title="@string/radio_delete"
+        custom:showAsAction="never" />
+
+</menu>

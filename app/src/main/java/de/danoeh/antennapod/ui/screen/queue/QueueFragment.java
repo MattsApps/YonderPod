@@ -47,6 +47,7 @@ import de.danoeh.antennapod.actionbutton.PauseActionButton;
 import de.danoeh.antennapod.playback.service.PlaybackStatus;
 import de.danoeh.antennapod.smartplay.app.SmartPlayHours;
 import de.danoeh.antennapod.smartplay.app.RecordingGaps;
+import de.danoeh.antennapod.smartplay.app.SmartPlayEditorFragment;
 import de.danoeh.antennapod.smartplay.app.SmartPlayQueueManager;
 import de.danoeh.antennapod.smartplay.app.SmartPlayStore;
 import de.danoeh.antennapod.smartplay.app.SmartPlaysFragment;
@@ -308,6 +309,10 @@ public class QueueFragment extends Fragment implements MaterialToolbar.OnMenuIte
         final int itemId = item.getItemId();
         if (itemId == R.id.queue_lock) {
             toggleQueueLock();
+            return true;
+        } else if (itemId == R.id.smartplay_edit) {
+            ((MainActivity) getActivity()).loadChildFragment(
+                    SmartPlayEditorFragment.newInstance(SmartPlayQueueManager.getInstance().getActiveId()));
             return true;
         } else if (itemId == R.id.smartplay_rebuild) {
             SmartPlayQueueManager.getInstance().rebuildNow();
