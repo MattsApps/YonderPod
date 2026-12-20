@@ -36,6 +36,7 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -968,6 +969,30 @@ public final class Recordings {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
+    /**
+     * 1.0.24: the phone has just restarted: any live show that's on now (or about to start) starts recording before
+     * anything else is done. Android lets a background app start this kind of service (special use) while it's
+     * handling the restart, on its battery list or not, but only for some seconds; saving the piece cut short used
+     * to come first and took longer than that. The service itself saves that piece before it works out what's left.
+     */
+    static void startAfterBoot(Context context) {
+        long now = System.currentTimeMillis();
+        for (RecordingStore.Show show : RecordingStore.getInstance(context).getShows()) {
+            if (show.stopped || !usesLive(show)) {
+                continue;
+            }
+            ShowTimes.Airing airing = ShowTimes.nextEnd(show.spec(), now);
+            if (airing == null || airing.getStart() - RecordingStarts.START_LEAD_MILLIS > now
+                    || airing.getStart() <= show.skipAiring) {
+                continue;
+            }
+            Recorder.noteIn(context.getNoBackupFilesDir(), "Show " + show.id + ": the phone restarted during the show, "
+                    + "starting straight away");
+            RecordingStarts.armNext(context, show.id, show.name, airing.getStart(), airing.getEnd(), now);
+            RecordingService.startPlanned(context, show.id, show.name, airing.getStart(), airing.getEnd());
+        }
+    }
+
     static void tryNow(Context context, RecordingStore.Show show) {
         tryNow(context, show, false);
     }
@@ -1097,6 +1122,7 @@ public final class Recordings {
     static void savedTail(Context context, RecordingStore.Show show, Recorder.Saved saved, ShowTimes.Airing airing,
                           long tailStart, long tailEnd, long covered) {
         RecordingStore store = RecordingStore.getInstance(context);
+        RecordingGaps.pieceSaved(context, saved.file);
         long mainFinished = 0;
         boolean mainHeld = false;
         for (RecordingStore.Pending pending : pendingFor(context, show.id)) {
@@ -1145,8 +1171,19 @@ public final class Recordings {
         EventBus.getDefault().post(new Radio.ChangedEvent());
     }
 
-    /** The note on the newest airing, or null if there isn't one. */
-    static String currentNote(RecordingStore.Show show) {
+    /**
+     * The note on the newest airing, or null if there isn't one. 1.0.24: "Split: 4 mins missed" once a cut-short
+     * recording has a later piece, with the cause on the show's own page (ownPage).
+     */
+    static String currentNote(Context context, RecordingStore.Show show, boolean ownPage) {
+        if (show.lastSavedAiring > 0 && show.lastMissedAiring <= show.lastSavedAiring) {
+            File first = Recorder.finalFile(new File(recordingsRoot(context), String.valueOf(show.id)),
+                    fileName(show, new ShowTimes.Airing(show.lastSavedAiring, show.lastSavedAiring)));
+            RecordingGaps.Record split = RecordingGaps.splitOf(context, first.getAbsolutePath());
+            if (split != null) {
+                return RecordingGaps.splitText(context, split, ownPage);
+            }
+        }
         if (show.status == null || show.status.isEmpty() || show.lastMissedAiring <= 0
                 || show.lastMissedAiring < show.lastSavedAiring) {
             return null;
@@ -1326,6 +1363,25 @@ public final class Recordings {
     private static List<FeedItem> recordingItems(RecordingStore.Show show) {
         Feed feed = DBReader.getFeed(show.feedId, false, 0, Integer.MAX_VALUE);
         return feed == null || feed.getItems() == null ? new ArrayList<>() : feed.getItems();
+    }
+
+    /** 1.0.24: a main recording's saved, unplayed extra parts, in time order (none for anything else). */
+    static List<FeedItem> extraPartsOf(long feedId, String mainGuid) {
+        List<FeedItem> parts = new ArrayList<>();
+        Feed feed = isRecordingGuid(mainGuid) && !isTailGuid(mainGuid)
+                ? DBReader.getFeed(feedId, false, 0, Integer.MAX_VALUE) : null;
+        if (feed == null || feed.getItems() == null) {
+            return parts;
+        }
+        for (FeedItem item : feed.getItems()) {
+            String guid = item.getItemIdentifier();
+            if (isTailGuid(guid) && mainGuid.equals(mainGuidOf(guid)) && !item.isPlayed() && item.getMedia() != null) {
+                parts.add(item);
+            }
+        }
+        Collections.sort(parts, (a, b) -> Long.compare(tailTimes(a.getItemIdentifier())[0],
+                tailTimes(b.getItemIdentifier())[0]));
+        return parts;
     }
 
     private static FeedItem itemWithGuid(RecordingStore.Show show, String guid) {
@@ -1687,7 +1743,8 @@ public final class Recordings {
         return format.format(new Date(airing.getStart()));
     }
 
-    public static String summary(Context context, RecordingStore.Show show) {
+    /** The show's status and next airing: on the station page, or (ownPage) on the show's own page. */
+    public static String summary(Context context, RecordingStore.Show show, boolean ownPage) {
         long now = System.currentTimeMillis();
         List<String> parts = new ArrayList<>();
         RecordingStore.Pending held = null;
@@ -1704,8 +1761,8 @@ public final class Recordings {
                 && RecordingRules.stillInWindow(latest, show.rewindSeconds, now)) {
             parts.add(context.getString(show.allowMobile ? R.string.recording_status_saving_soon
                     : R.string.recording_status_waiting_wifi, dayTime(context, latest.getStart())));
-        } else if (currentNote(show) != null) {
-            parts.add(currentNote(show));
+        } else if (currentNote(context, show, ownPage) != null) {
+            parts.add(currentNote(context, show, ownPage));
         } else if (show.lastSavedAiring > 0) {
             parts.add(context.getString(R.string.recording_status_last_saved, dayTime(context, show.lastSavedAiring)));
         } else {
@@ -1812,6 +1869,21 @@ public final class Recordings {
         return result;
     }
 
+    /**
+     * 1.0.24: what's waiting to play, once per airing: its first piece, whose "listen now" brings the later ones
+     * along (a split show offered "listen now" once for every piece).
+     */
+    public static List<RecordingStore.Pending> waitingFor(Context context, long showId) {
+        Map<Long, RecordingStore.Pending> first = new LinkedHashMap<>();
+        for (RecordingStore.Pending pending : pendingFor(context, showId)) {
+            RecordingStore.Pending before = first.get(pending.airingStart);
+            if (before == null || pending.tailStart < before.tailStart) {
+                first.put(pending.airingStart, pending);
+            }
+        }
+        return new ArrayList<>(first.values());
+    }
+
     public static long playsAt(Context context, RecordingStore.Pending pending) {
         RecordingStore.Show show = RecordingStore.getInstance(context).getShow(pending.showId);
         if (show == null) {
@@ -1838,12 +1910,10 @@ public final class Recordings {
                     pending.covered, pending.tailStart, pending.tailEnd);
             store.deletePending(pending.id);
             WorkManager.getInstance(context).cancelUniqueWork(WORK_PUBLISH + pending.id);
-            if (!pending.isTail()) {
-                // "listen now anyway" brings the airing's extra parts along too, to play after it.
-                for (RecordingStore.Pending tail : pendingFor(context, show.id)) {
-                    if (tail.isTail() && tail.airingStart == pending.airingStart) {
-                        releaseNow(context, tail.id);
-                    }
+            // "listen now anyway" brings the airing's later parts along too, to play after it.
+            for (RecordingStore.Pending tail : pendingFor(context, show.id)) {
+                if (tail.airingStart == pending.airingStart && tail.tailStart > pending.tailStart) {
+                    releaseNow(context, tail.id);
                 }
             }
             EventBus.getDefault().post(new Radio.ChangedEvent());

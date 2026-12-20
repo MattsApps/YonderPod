@@ -2,6 +2,8 @@ package de.danoeh.antennapod.smartplay.app;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 
 import androidx.annotation.Nullable;
@@ -17,8 +19,11 @@ import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.playback.service.NextUpRule;
+import de.danoeh.antennapod.playback.service.PlaybackController;
+import de.danoeh.antennapod.playback.service.PlaybackServiceStarter;
 import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.storage.database.DBWriter;
+import de.danoeh.antennapod.storage.preferences.NextUpPreferences;
 
 /**
  * 1.0.22: Files plays on. A folder plays from the track pressed to its last, then the next folder in Files Tend
@@ -164,6 +169,47 @@ public final class FilesOrder {
             }
         }
         return new NextUpRule.FilesPick(null, false, book ? "no unfinished book left" : "no folder to play");
+    }
+
+    /**
+     * 1.0.24: "Play all" on a folder: from track 1, then on as play on a track does. A folder flagged "Play as a
+     * book" carries on from where it was left instead ("Continue"), or from the start once it's finished. Runs off
+     * the main thread; returns false if there's nothing to play.
+     */
+    static boolean playAll(Context context, Feed feed) {
+        Context app = context.getApplicationContext();
+        FeedItem start = playsAsBook(app, feed.getId()) ? Books.progress(app, feed).next : null;
+        boolean fromStart = start == null;
+        if (fromStart) {
+            for (FeedItem item : Books.chaptersInOrder(app, feed)) {
+                if (item.getMedia() != null) {
+                    start = item;
+                    break;
+                }
+            }
+        }
+        if (start == null || start.getMedia() == null) {
+            return false;
+        }
+        if (fromStart) {
+            fromTheStart(start);
+        }
+        FeedMedia media = start.getMedia();
+        NextUpPreferences.startWorld(media.getId(), NextUpPreferences.WORLD_FILES);
+        new Handler(Looper.getMainLooper()).post(() -> {
+            if (!fromStart) {
+                new PlaybackServiceStarter(app, media).callEvenIfRunning(true).start();
+                return;
+            }
+            PlaybackController.bindToMedia3Service(app, controller -> {
+                if (controller.getCurrentMediaItem() != null
+                        && String.valueOf(media.getId()).equals(controller.getCurrentMediaItem().mediaId)) {
+                    controller.seekTo(0); // already loaded part-way through: the player keeps its own place
+                }
+                new PlaybackServiceStarter(app, media).callEvenIfRunning(true).start();
+            });
+        });
+        return true;
     }
 
     /** A folder track chosen as next starts at its beginning, as an album does. */

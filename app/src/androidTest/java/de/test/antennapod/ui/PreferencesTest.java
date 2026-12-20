@@ -147,24 +147,6 @@ public class PreferencesTest {
     }
 
     @Test
-    public void testBluetoothReconnect() {
-        assumeTrue(Build.VERSION.SDK_INT < 31); // Setting hidden on Android 12+
-        clickPreference(R.string.playback_pref);
-        if (!UserPreferences.isPauseOnHeadsetDisconnect()) {
-            onView(withText(R.string.pref_pauseOnHeadsetDisconnect_title)).perform(click());
-            Awaitility.await().atMost(1000, MILLISECONDS)
-                    .until(UserPreferences::isPauseOnHeadsetDisconnect);
-        }
-        final boolean unpauseOnBluetoothReconnect = UserPreferences.isUnpauseOnBluetoothReconnect();
-        onView(withText(R.string.pref_unpauseOnBluetoothReconnect_title)).perform(click());
-        Awaitility.await().atMost(1000, MILLISECONDS)
-                .until(() -> unpauseOnBluetoothReconnect != UserPreferences.isUnpauseOnBluetoothReconnect());
-        onView(withText(R.string.pref_unpauseOnBluetoothReconnect_title)).perform(click());
-        Awaitility.await().atMost(1000, MILLISECONDS)
-                .until(() -> unpauseOnBluetoothReconnect == UserPreferences.isUnpauseOnBluetoothReconnect());
-    }
-
-    @Test
     public void testContinuousPlayback() {
         clickPreference(R.string.playback_pref);
         final boolean continuousPlayback = UserPreferences.isFollowQueue();

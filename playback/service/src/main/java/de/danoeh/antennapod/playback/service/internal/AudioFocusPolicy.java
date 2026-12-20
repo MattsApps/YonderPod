@@ -24,6 +24,16 @@ public final class AudioFocusPolicy {
         return allowed && pausedByDisconnect && !playWhenReady && hasMedia && !musicActive;
     }
 
+    /**
+     * 1.0.24: a Bluetooth dropout (the same device gone and back within the window) carries on by itself. A window
+     * of 0 is off. Only a pause the disconnect itself caused counts; anything else waits for play.
+     */
+    public static boolean resumesAfterDropout(long windowMillis, boolean pausedByDropout, long pausedForMillis,
+                                              boolean playWhenReady, boolean hasMedia, boolean musicActive) {
+        return windowMillis > 0 && pausedByDropout && pausedForMillis >= 0 && pausedForMillis <= windowMillis
+                && !playWhenReady && hasMedia && !musicActive;
+    }
+
     public static boolean pausedByDisconnect(boolean playWhenReady, boolean becomingNoisy) {
         return !playWhenReady && becomingNoisy;
     }

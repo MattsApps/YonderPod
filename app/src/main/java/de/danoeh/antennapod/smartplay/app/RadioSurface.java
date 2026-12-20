@@ -82,7 +82,7 @@ public class RadioSurface extends WorldSurface {
                 }
             }
             for (RecordingStore.Show show : RecordingStore.getInstance(app).getShows()) {
-                for (RecordingStore.Pending pending : Recordings.pendingFor(app, show.id)) {
+                for (RecordingStore.Pending pending : Recordings.waitingFor(app, show.id)) {
                     Waiting waiting = new Waiting();
                     waiting.pendingId = pending.id;
                     waiting.name = show.name;

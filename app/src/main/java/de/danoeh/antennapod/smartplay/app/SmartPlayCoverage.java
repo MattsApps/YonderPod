@@ -25,17 +25,19 @@ public final class SmartPlayCoverage {
             if (show != null) {
                 chosen.addAll(Recordings.playsInAll(context, show));
             }
-            status = (show != null ? Recordings.summary(context, show)
+            status = (show != null ? Recordings.summary(context, show, true)
                     : context.getString(R.string.recording_stopped)) + "\n";
         }
         Set<String> categories = new HashSet<>(CategoryChips.categoriesOf(feed));
         List<String> names = new ArrayList<>();
         boolean book = !recording && Books.isBook(context, feed.getId());
+        boolean otherWorld = recording || book || LocalFolders.isAddedFiles(feed) || FilesOrder.isFolder(feed);
         for (SmartPlayStore.StoredSmartPlay stored : SmartPlayStore.getInstance(context).getAll()) {
             if (recording && !chosen.contains(stored.getId())) {
                 continue;
             }
-            if (stored.getDefinition().coversFeed(feed.getId(), categories, book)) {
+            // A recorded show ticked or named always plays there, whatever the rules say.
+            if (recording || stored.getDefinition().coversFeed(feed.getId(), categories, otherWorld)) {
                 names.add(stored.getDefinition().getName());
             }
         }

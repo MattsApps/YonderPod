@@ -16,6 +16,8 @@ import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 
+import java.util.TreeMap;
+
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.activity.MainActivity;
 import de.danoeh.antennapod.smartplay.radio.RecordingRules;
@@ -49,6 +51,7 @@ public final class RecordingStarts {
     private static final String PREFS = "ZennorRecordingStarts";
     private static final String KEY_REFUSED = "refused";
     private static final String KEY_NOTICED = "noticed";
+    private static final String KEY_BLOCKED = "blocked";
     private static final String CHANNEL_ID = "recording_problems";
     private static final int NOTIFICATION_BASE = 19_910_000;
 
@@ -81,9 +84,52 @@ public final class RecordingStarts {
         Recorder.noteIn(app.getNoBackupFilesDir(), "Show " + showId + ": Android refused to start the recording ("
                 + reason + ")");
         prefs(app).edit().putLong(KEY_REFUSED + showId, start).apply();
+        blocked(app, showId, start, RecordingGaps.Cause.ANDROID);
         if (System.currentTimeMillis() >= start) {
             notice(app, showId, name, start);
         }
+    }
+
+    /**
+     * 1.0.24: from now on this is what's keeping the airing from recording, so a late start can be put down to
+     * whatever cost the most time (an hour away from Wi-Fi, not the one start Android refused at the end of it).
+     * Kept as "airing start|time:cause,time:cause", one airing per show.
+     */
+    static synchronized void blocked(Context context, long showId, long start, RecordingGaps.Cause cause) {
+        String saved = prefs(context).getString(KEY_BLOCKED + showId, "");
+        String list = saved.startsWith(start + "|") ? saved.substring(saved.indexOf('|') + 1) : "";
+        if (list.endsWith(":" + cause.name())) {
+            return;
+        }
+        prefs(context).edit().putString(KEY_BLOCKED + showId, start + "|" + (list.isEmpty() ? "" : list + ",")
+                + System.currentTimeMillis() + ":" + cause.name()).apply();
+    }
+
+    /** What kept the airing from recording, in time order: when each cause took over. */
+    static TreeMap<Long, RecordingGaps.Cause> blockedTimes(Context context, long showId, long start) {
+        TreeMap<Long, RecordingGaps.Cause> times = new TreeMap<>();
+        String saved = prefs(context).getString(KEY_BLOCKED + showId, "");
+        if (!saved.startsWith(start + "|")) {
+            return times;
+        }
+        for (String part : saved.substring(saved.indexOf('|') + 1).split(",")) {
+            String[] pair = part.split(":");
+            RecordingGaps.Cause cause = pair.length == 2 ? RecordingGaps.Cause.parse(pair[1]) : null;
+            if (cause != null) {
+                try {
+                    times.put(Long.parseLong(pair[0]), cause);
+                } catch (NumberFormatException ignored) {
+                    // A damaged entry is skipped.
+                }
+            }
+        }
+        return times;
+    }
+
+    /** 1.0.24: true if the airing's latest try found no Wi-Fi. */
+    static boolean wasWaitingForWifi(Context context, long showId, long start) {
+        TreeMap<Long, RecordingGaps.Cause> times = blockedTimes(context, showId, start);
+        return !times.isEmpty() && times.lastEntry().getValue() == RecordingGaps.Cause.WIFI;
     }
 
     /** True if a start was refused at any point for the airing that starts at airingStart. */
@@ -123,6 +169,14 @@ public final class RecordingStarts {
         boolean recorded = show.lastSavedAiring >= start || start <= show.skipAiring
                 || Recordings.hasRecordingOf(context, show, start);
         if (!recorded) {
+            if (wasWaitingForWifi(context, showId, start)) {
+                // 1.0.24: nothing for battery help to fix, so no notification.
+                Recorder.noteIn(context.getNoBackupFilesDir(), "Show " + showId + ": the show ended without Wi-Fi");
+                Recordings.missed(context, show, new ShowTimes.Airing(start, end), R.string.recording_missed_wifi,
+                        false);
+                Recordings.scheduleAfter(context, show, end);
+                return;
+            }
             boolean refused = wasRefused(context, showId, start);
             Recorder.noteIn(context.getNoBackupFilesDir(), "Show " + showId + ": the show ended without a recording"
                     + (refused ? " (Android refused to start it)" : ""));

@@ -15,6 +15,7 @@ public final class SmartPlayEpisode {
     private final int position;
     private final long lastPlayedTime;
     private final boolean book;
+    private final boolean podcast;
     private final long showLastPlayed;
 
     private SmartPlayEpisode(Builder builder) {
@@ -28,6 +29,7 @@ public final class SmartPlayEpisode {
         this.position = builder.position;
         this.lastPlayedTime = builder.lastPlayedTime;
         this.book = builder.book;
+        this.podcast = builder.podcast;
         this.showLastPlayed = builder.showLastPlayed;
     }
 
@@ -71,6 +73,11 @@ public final class SmartPlayEpisode {
         return book;
     }
 
+    /** 1.0.24: false for a folder track, an added file, a book chapter or a radio recording. */
+    public boolean isPodcast() {
+        return podcast && !book;
+    }
+
     public long getShowLastPlayed() {
         return showLastPlayed;
     }
@@ -103,6 +110,7 @@ public final class SmartPlayEpisode {
         private int position;
         private long lastPlayedTime;
         private boolean book;
+        private boolean podcast = true;
         private long showLastPlayed;
 
         private Builder(long id, long feedId) {
@@ -147,6 +155,11 @@ public final class SmartPlayEpisode {
 
         public Builder book(boolean book) {
             this.book = book;
+            return this;
+        }
+
+        public Builder podcast(boolean podcast) {
+            this.podcast = podcast;
             return this;
         }
 

@@ -2,6 +2,7 @@ package de.danoeh.antennapod.storage.preferences;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.media.AudioDeviceInfo;
 
 import androidx.annotation.NonNull;
 
@@ -15,8 +16,12 @@ import java.util.concurrent.TimeUnit;
 public final class ControlsPreferences {
     public static final String PREFS = "YonderControls";
     public static final String RESUME_OFF = "off";
-    public static final String RESUME_ANY = "any";
-    public static final String RESUME_CAR = "car";
+    /** 1.0.24: the same device gone and back within a minute. */
+    public static final String RESUME_DROPOUT = "dropout";
+    public static final String RESUME_ALWAYS = "always";
+    /** Before 1.0.24 there was one setting for every device; a device not set since then follows it. */
+    private static final String RESUME_ANY = "any";
+    private static final String RESUME_CAR = "car";
     public static final int TIERS = 3;
     private static final int[] DEFAULT_THRESHOLD_MINUTES = {1, 60, 24 * 60};
     private static final int[] DEFAULT_REWIND_SECONDS = {5, 15, 30};
@@ -29,6 +34,8 @@ public final class ControlsPreferences {
     private static final String KEY_INTERRUPTION_BACK = "interruptionBackSeconds";
     private static final String KEY_DUCK = "duckNotifications";
     private static final String KEY_RESUME = "resumeOnReconnect";
+    private static final String KEY_RESUME_DEVICE = "resumeDevice_";
+    private static final String KEY_RESUME_WIRED = "resumeWired";
     private static final String KEY_CAR_DEVICES = "carDevices";
     private static final String KEY_KNOWN_DEVICES = "knownDevices";
     private static final String KEY_FADE_IN = "fadeIn";
@@ -122,20 +129,30 @@ public final class ControlsPreferences {
         prefs.edit().putBoolean(KEY_DUCK, duck).apply();
     }
 
-    public static String getResumeOnReconnect() {
-        return prefs.getString(KEY_RESUME, RESUME_OFF);
+    /**
+     * What a Bluetooth device does when it reconnects (RESUME_OFF, RESUME_DROPOUT or RESUME_ALWAYS); null for wired
+     * headphones. A Bluetooth device starts on RESUME_DROPOUT, wired headphones on RESUME_OFF.
+     */
+    public static String getResumeMode(String bluetoothName) {
+        String before = prefs.getString(KEY_RESUME, RESUME_OFF);
+        if (bluetoothName == null) {
+            return prefs.getString(KEY_RESUME_WIRED, RESUME_ANY.equals(before) ? RESUME_ALWAYS : RESUME_OFF);
+        }
+        boolean always = RESUME_ANY.equals(before) || (RESUME_CAR.equals(before)
+                && prefs.getStringSet(KEY_CAR_DEVICES, Collections.emptySet()).contains(bluetoothName));
+        return prefs.getString(KEY_RESUME_DEVICE + bluetoothName, always ? RESUME_ALWAYS : RESUME_DROPOUT);
     }
 
-    public static void setResumeOnReconnect(String mode) {
-        prefs.edit().putString(KEY_RESUME, mode).apply();
+    public static void setResumeMode(String bluetoothName, String mode) {
+        prefs.edit().putString(bluetoothName == null ? KEY_RESUME_WIRED : KEY_RESUME_DEVICE + bluetoothName, mode)
+                .apply();
     }
 
-    public static Set<String> getCarDevices() {
-        return new HashSet<>(prefs.getStringSet(KEY_CAR_DEVICES, Collections.emptySet()));
-    }
-
-    public static void setCarDevices(Set<String> devices) {
-        prefs.edit().putStringSet(KEY_CAR_DEVICES, new HashSet<>(devices)).apply();
+    /** Bluetooth earbuds, speakers and cars, classic or LE. */
+    public static boolean isBluetooth(int audioDeviceType) {
+        return audioDeviceType == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
+                || audioDeviceType == AudioDeviceInfo.TYPE_BLE_HEADSET
+                || audioDeviceType == AudioDeviceInfo.TYPE_BLE_SPEAKER;
     }
 
     public static Set<String> getKnownDevices() {

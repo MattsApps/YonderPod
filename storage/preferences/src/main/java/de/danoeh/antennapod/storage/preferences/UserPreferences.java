@@ -86,7 +86,6 @@ public abstract class UserPreferences {
     /** 1.0.11: starting a video episode from inside the app opens the video screen (off: it plays as sound). */
     public static final String PREF_VIDEO_SCREEN_ON_PLAY = "prefVideoScreenOnPlay";
     public static final String PREF_UNPAUSE_ON_HEADSET_RECONNECT = "prefUnpauseOnHeadsetReconnect";
-    public static final String PREF_UNPAUSE_ON_BLUETOOTH_RECONNECT = "prefUnpauseOnBluetoothReconnect";
     public static final String PREF_HARDWARE_FORWARD_BUTTON = "prefHardwareForwardButton";
     public static final String PREF_HARDWARE_PREVIOUS_BUTTON = "prefHardwarePreviousButton";
     public static final String PREF_FOLLOW_QUEUE = "prefFollowQueue";
@@ -450,10 +449,6 @@ public abstract class UserPreferences {
 
     public static boolean isUnpauseOnHeadsetReconnect() {
         return prefs.getBoolean(PREF_UNPAUSE_ON_HEADSET_RECONNECT, true);
-    }
-
-    public static boolean isUnpauseOnBluetoothReconnect() {
-        return prefs.getBoolean(PREF_UNPAUSE_ON_BLUETOOTH_RECONNECT, false);
     }
 
     public static int getHardwareForwardButton() {

@@ -44,13 +44,11 @@
                 android:summary="@string/pref_unpauseOnHeadsetReconnect_sum"
                 android:title="@string/pref_unpauseOnHeadsetReconnect_title"
                 search:ignore="true" />
-        <SwitchPreferenceCompat
-                android:defaultValue="false"
-                android:enabled="true"
-                android:dependency="prefPauseOnHeadsetDisconnect"
-                android:key="prefUnpauseOnBluetoothReconnect"
-                android:summary="@string/pref_unpauseOnBluetoothReconnect_sum"
-                android:title="@string/pref_unpauseOnBluetoothReconnect_title"
+        <!-- 1.0.24: opens the list of devices in Controls. -->
+        <Preference
+                android:key="prefResumeDevicesLauncher"
+                android:summary="@string/controls_reconnect_sum"
+                android:title="@string/controls_reconnect_label"
                 search:ignore="true" />
     </PreferenceCategory>
 

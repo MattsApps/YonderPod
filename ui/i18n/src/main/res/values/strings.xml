@@ -386,7 +386,6 @@
     <string name="pref_episode_cleanup_summary">Episodes that should be eligible for removal if Auto Download needs space for new episodes</string>
     <string name="pref_pauseOnDisconnect_sum">Pause playback when headphones or Bluetooth devices get disconnected</string>
     <string name="pref_unpauseOnHeadsetReconnect_sum">Resume playback when the headphones get reconnected</string>
-    <string name="pref_unpauseOnBluetoothReconnect_sum">Resume playback when bluetooth reconnects</string>
     <string name="pref_hardware_forward_button_title">Forward button</string>
     <string name="pref_hardware_forward_button_summary">Customize the forward button behavior</string>
     <string name="pref_hardware_previous_button_title">Previous button</string>
@@ -426,7 +425,6 @@
     <string name="pref_followQueue_title">Continuous playback</string>
     <string name="pref_pauseOnHeadsetDisconnect_title">Headphones or Bluetooth disconnect</string>
     <string name="pref_unpauseOnHeadsetReconnect_title">Headphones reconnect</string>
-    <string name="pref_unpauseOnBluetoothReconnect_title">Bluetooth reconnect</string>
     <string name="pref_stream_over_download_title">Prefer streaming</string>
     <string name="pref_stream_over_download_sum">Display stream button instead of download button in lists</string>
     <string name="pref_mobileUpdate_title">Use mobile data for</string>
@@ -560,9 +558,9 @@
         <item quantity="one">%d episode</item>
         <item quantity="other">%d episodes</item>
     </plurals>
-    <string name="smartplay_source_all">All feeds</string>
+    <string name="smartplay_source_all">All podcasts</string>
     <string name="smartplay_source_except_option">Everything except…</string>
-    <string name="smartplay_source_all_except">All feeds except %1$s</string>
+    <string name="smartplay_source_all_except">All podcasts except %1$s</string>
     <string name="smartplay_unknown_show">Unknown show</string>
     <string name="smartplay_priority_oldest">Oldest first</string>
     <string name="smartplay_priority_newest">Newest first</string>
@@ -777,12 +775,14 @@
     <string name="controls_notifications_pause">Pause, then resume a little earlier</string>
     <string name="controls_notifications_duck">Lower the volume and keep playing</string>
     <string name="controls_calls_note">Calls always pause playback, and it resumes afterwards.</string>
-    <string name="controls_reconnect_label">Resume when headphones or the car reconnect</string>
+    <string name="controls_reconnect_label">Resume when Bluetooth reconnects</string>
+    <string name="controls_reconnect_sum">Choose for each device: off, after a dropout, or always</string>
     <string name="controls_reconnect_off">Off</string>
-    <string name="controls_reconnect_any">Any headphones or Bluetooth</string>
-    <string name="controls_reconnect_car">Car only</string>
-    <string name="controls_car_devices">Which Bluetooth device is your car?</string>
-    <string name="controls_car_none">Connect your car\'s Bluetooth once while Zennor is open, then choose it here.</string>
+    <string name="controls_reconnect_dropout">After a dropout</string>
+    <string name="controls_reconnect_always">Always</string>
+    <string name="controls_reconnect_wired">Wired headphones</string>
+    <string name="controls_reconnect_none">Connect a Bluetooth device while Zennor is open and it shows here.</string>
+    <string name="controls_reconnect_note">After a dropout: carries on if the same device is back within a minute. Always: carries on when the device connects, up to 10 minutes after playback was cut off. If you paused it yourself, Zennor waits for you to press play.</string>
     <string name="controls_player_title">Player</string>
     <string name="controls_fade_in">Fade in when playback starts</string>
     <string name="controls_keep_screen_on">Keep the screen on while the player is open</string>
@@ -1167,7 +1167,7 @@
         <item quantity="one">%1$s · %2$d book</item>
         <item quantity="other">%1$s · %2$d books</item>
     </plurals>
-    <string name="smartplay_books_not_in_all">Audiobooks aren\'t in All feeds: pick the book or its category. Recorded radio shows only play in the Smart Plays ticked under “Plays in” when you record or edit them.</string>
+    <string name="smartplay_books_not_in_all">All podcasts never picks folders, books or recorded radio shows. To play one here, choose it by name. A recorded show also plays in the Smart Plays ticked under “Plays in”.</string>
     <string name="smartplay_recordings_chosen">Recorded shows chosen for this Smart Play: %1$s.</string>
     <string name="book_not_included">Not in any Smart Play. Books only play through rules that name them.</string>
     <string name="book_progress">Chapter %1$d of %2$d · %3$s left</string>
@@ -1181,6 +1181,8 @@
     <string name="book_speed">Speed: %1$s</string>
     <string name="book_speed_usual">Speed: as usual</string>
     <string name="book_mark">This is a book</string>
+    <string name="folder_play_all">Play all</string>
+    <string name="folder_continue">Continue</string>
     <string name="folder_play_as_book">Play as a book</string>
     <string name="book_mark_finished">Mark book finished</string>
     <string name="book_finished_question">Mark %1$s finished?</string>
@@ -1266,15 +1268,23 @@
     <string name="recording_cut_short_crashed">Cut short — recording stopped at %1$s because Zennor crashed</string>
     <string name="recording_cut_short_android">Cut short — recording stopped at %1$s because Android stopped it</string>
     <string name="recording_cut_short_unknown">Recording stopped early, at %1$s</string>
-    <string name="recording_late_phone_off">Started late — recording began at %1$s because the phone was off</string>
-    <string name="recording_late_closed">Started late — recording began at %1$s because Zennor was closed</string>
-    <string name="recording_late_unknown">Started late — recording began at %1$s</string>
+    <!-- 1.0.24: "Started late, at 12:10 am – not on Wi-Fi", "Split: 4 mins missed – the phone turned off" -->
+    <string name="recording_late">Started late, at %1$s</string>
+    <string name="recording_with_reason">%1$s – %2$s</string>
+    <string name="recording_reason_wifi">not on Wi-Fi</string>
+    <string name="recording_reason_phone_off">the phone was off</string>
+    <string name="recording_reason_phone_turned_off">the phone turned off</string>
+    <string name="recording_reason_closed">Zennor was closed</string>
+    <string name="recording_reason_crashed">Zennor crashed</string>
+    <string name="recording_reason_android_refused">Android didn\'t let Zennor start</string>
+    <string name="recording_reason_android_stopped">Android stopped Zennor</string>
+    <string name="recording_reason_connection">no connection</string>
+    <string name="recording_reason_battery">the phone was saving battery</string>
     <string name="recording_not_recorded_phone_off">Not recorded — the phone was off</string>
     <string name="recording_not_recorded_closed">Not recorded — Zennor was closed</string>
     <string name="recording_not_recorded">Not recorded</string>
     <!-- 1.0.20: recordings start reliably and never fail quietly (drafts; Matt polishes the words on the phone) -->
     <string name="recording_missed_not_started">Missed %1$s – the recording didn\'t start</string>
-    <string name="recording_late_refused">Started late — recording began at %1$s because Android didn\'t let Zennor start it in the background</string>
     <string name="recording_problem_channel">Recording problems</string>
     <string name="recording_problem_title">Couldn\'t record %1$s — tap to fix</string>
     <string name="recording_problem_text">Android didn\'t let Zennor start the recording. Tap to see what to change.</string>
@@ -1944,7 +1954,7 @@
     <string name="help_words_buttons">buttons, headset, headphones, earbuds, bluetooth, car, steering wheel, double press, triple press, long press, skip, next, previous</string>
     <string name="help_words_button_tester">test, tester, buttons, headset, headphones, check</string>
     <string name="help_words_notification_sounds">quieter, quiet, duck, ducking, volume, lower, notification, notifications, message, ping, sound, alert, pause, interruption</string>
-    <string name="help_words_reconnect">reconnect, resume, bluetooth, headphones, car, connect, start again</string>
+    <string name="help_words_reconnect">reconnect, resume, bluetooth, headphones, earbuds, speaker, car, connect, start again, dropout, drop out, cut out, glitch, carry on</string>
     <string name="help_words_car_mode">car, driving, android auto, bluetooth, big buttons</string>
     <string name="help_words_fade_in">fade, gentle, start, volume</string>
     <string name="help_words_skip_silence">silence, silences, skip silence, gaps, pauses, quiet bits, trim, shorter, voice, talky, radio, recording</string>
@@ -2010,7 +2020,7 @@
     <string name="help_topic_find_book">Finding an audiobook</string>
     <string name="help_about_find_book">Use the search at the top of Files Tend to find free audiobooks on LibriVox by title, author or genre, then Listen to this book.</string>
     <string name="help_topic_own_files">Adding your own audio files</string>
-    <string name="help_about_own_files">Add a folder at the top of Files Tend. A folder plays in order, like an album or a book: track 1 to the last, with no shuffle. Your files are never deleted unless you allow it. Files you open with Zennor or share to it go in Added files. The Files screen shows whatever you played last: a book, a folder at the track you\'re up to, or one added file. Zennor isn\'t a music player: for music, put an app like Spotify at the edges (Tune → worlds). Keep your own audiobooks in a folder? Long-press it in Files Tend, or use ⋮ on its page, and tick Play as a book: it then resumes where you left it and leads on to your next unfinished book.</string>
+    <string name="help_about_own_files">Add a folder at the top of Files Tend. A folder plays in order, like an album or a book: track 1 to the last, with no shuffle. Your files are never deleted unless you allow it. Files you open with Zennor or share to it go in Added files. The Files screen shows whatever you played last: a book, a folder at the track you\'re up to, or one added file. Zennor isn\'t a music player: for music, put an app like Spotify at the edges (Tune → worlds). Keep your own audiobooks in a folder? Long-press it in Files Tend, or use ⋮ on its page, and tick Play as a book: it then resumes where you left it and leads on to your next unfinished book. Long-press a folder for Play all, which starts at track 1; a folder that plays as a book has Continue instead. Folders and books only play in a Smart Play if you name them in its rules or add a track with Add to playlist; what plays next then comes from that Smart Play.</string>
     <string name="help_topic_files_tend">Files Tend</string>
     <string name="help_about_files_tend">Swipe up from Files. The search at the top finds free audiobooks on LibriVox. Under it is your audio: add a folder, your folders, and Added files (files you opened with Zennor or shared to it). Then your books, with how far you are.</string>
     <string name="help_topic_find_station">Finding a radio station</string>
@@ -2036,7 +2046,7 @@
     <string name="help_topic_smart_play_switch">Switching Smart Plays</string>
     <string name="help_about_smart_play_switch">Podcasts Tend shows “Smart Plays: playing from” with the one you’re playing from highlighted. Tap another to move the highlight: what’s playing carries on to its end, shown at the top of the new list, then the new Smart Play takes over. Nothing is left behind in the ones you tap through. Tap the highlighted one to open its list.</string>
     <string name="help_topic_add_to_playlist">Play next or Add to playlist</string>
-    <string name="help_about_add_to_playlist">Play next puts an episode straight after the one playing, in the Smart Play you’re playing from. Add to playlist asks which Smart Play, then puts it next to play there, after any you’ve already added, so several play in the order you added them. Episodes you add belong to that Smart Play only, and they stay when it rebuilds. Anything you add yourself plays, even if the Smart Play would never include it.</string>
+    <string name="help_about_add_to_playlist">Play next puts an episode straight after the one playing, in the Smart Play you’re playing from. Add to playlist asks which Smart Play, then puts it next to play there, after any you’ve already added, so several play in the order you added them. Episodes you add belong to that Smart Play only, and they stay when it rebuilds. Anything you add yourself plays, even if the Smart Play would never include it: a folder track, a book chapter or a radio recording too.</string>
     <string name="help_topic_detours">Playing something else for a while</string>
     <string name="help_about_detours">Play an episode from a show page, search or elsewhere and it plays straight away without joining any playlist. When it ends, Zennor goes back to the episode it interrupted, then the Smart Play carries on. It waits for you if you pause it, until you start something else.</string>
     <string name="help_topic_smart_play_build">Building a Smart Play</string>
@@ -2068,19 +2078,19 @@
     <string name="help_topic_radio_short_names">Station display names</string>
     <string name="help_about_radio_short_names">The display name is what Radio shows in big letters.</string>
     <string name="help_topic_radio_mix_in">Recordings in other Smart Plays</string>
-    <string name="help_about_radio_mix_in">Recordings are always in Radio. To mix a recorded show into Smart Plays too, tick them under “Plays in”, in Record a show or Edit recording, or from the show page’s ⋯ menu. In the ones you tick it plays like any other show, so their All feeds, category and show rules pick it up, and any extra part plays straight after it. With none ticked, it plays only in Radio. It never turns up anywhere else.</string>
+    <string name="help_about_radio_mix_in">Recordings are always in Radio. To mix a recorded show into Smart Plays too, tick them under “Plays in”, in Record a show or Edit recording, or from the show page’s ⋯ menu. In the ones you tick, its recordings are added at the end of the list, with any extra part straight after. To choose where it plays, name the show in a Smart Play’s rules or make it a priority show. All podcasts never picks it. To add just one recording, long-press it and choose Add to playlist. Otherwise it plays only in Radio.</string>
     <string name="help_topic_book_pages">Book pages</string>
     <string name="help_about_book_pages">How far through you are, the chapters, and Continue listening.</string>
     <string name="help_topic_book_extras">Bookmarks and a speed for each book</string>
     <string name="help_about_book_extras">Bookmarks, a speed for each book, Mark book finished, and chapters kept ready ahead.</string>
     <string name="help_topic_book_delete">Deleting a book or folder</string>
-    <string name="help_about_book_delete">Long-press it in Files Tend: Refresh, then Delete book or Remove folder. Removing a folder only takes it out of Zennor; your files stay on the phone. To remove one added file, use its menu in Added files; to remove them all, long-press Added files. Only Zennor\'s copies are deleted, never the originals.</string>
+    <string name="help_about_book_delete">Long-press it in Files Tend, then choose Delete book or Remove folder. Removing a folder only takes it out of Zennor; your files stay on the phone. To remove one added file, use its menu in Added files; to remove them all, long-press Added files. Only Zennor\'s copies are deleted, never the originals.</string>
     <string name="help_topic_sleep">Sleep</string>
     <string name="help_about_sleep">The one-tap timer, fading out, shaking for more time, stopping at a set time, and bedtime.</string>
     <string name="help_topic_buttons">Headset and car buttons</string>
     <string name="help_about_buttons">Choose what each press does, test your buttons, and why some headsets keep double presses for themselves.</string>
     <string name="help_topic_interruptions">Calls, notifications and Bluetooth</string>
-    <string name="help_about_interruptions">Calls pause and resume. Notification sounds can pause or just lower the volume. Going back a little when you resume, and reconnecting headphones.</string>
+    <string name="help_about_interruptions">Calls pause and resume. Notification sounds can pause or just lower the volume. Going back a little when you resume, and reconnecting headphones. Under Resume when Bluetooth reconnects, each device has its own choice. After a dropout (the usual) carries on if the same device is back within a minute; Always suits a speaker or the car; Off waits for you. If you pause it yourself, it stays paused.</string>
     <string name="help_topic_car_mode">Car mode</string>
     <string name="help_about_car_mode">Big buttons for the car, opening by itself when your car\'s Bluetooth connects.</string>
     <string name="help_topic_speed">Playback speed</string>
@@ -2116,7 +2126,7 @@
     <string name="help_topic_updates_missed">Refreshes didn\'t run</string>
     <string name="help_about_updates_missed">Battery optimisation, Samsung\'s sleeping apps, and the Wi-Fi and charging conditions.</string>
     <string name="help_topic_recording_missed">A recording was missed</string>
-    <string name="help_about_recording_missed">Why a recording can be missed or cut short, and what to check.</string>
+    <string name="help_about_recording_missed">Why a recording can be missed, split or cut short, and what to check. Split means it stopped, then picked up again: the minutes are what’s missing in between. Cut short means nothing came after it stopped. If there’s no Wi-Fi when a live show starts, Zennor checks again every 5 minutes while it’s on and records what’s left.</string>
     <string name="help_topic_wont_play">A stream or episode won\'t play</string>
     <string name="help_about_wont_play">Dead links, stations blocked outside their country, and mobile data settings.</string>
     <string name="help_topic_storage">Running out of storage</string>
@@ -2173,6 +2183,11 @@
         <item quantity="one">%d min missed</item>
         <item quantity="other">%d mins missed</item>
     </plurals>
+    <string name="recording_status_split">Split: %1$s</string>
+    <plurals name="recording_status_split_places">
+        <item quantity="one">Split: %1$s across %2$d place</item>
+        <item quantity="other">Split: %1$s across %2$d places</item>
+    </plurals>
     <string name="missed_in_places">%1$s, %2$s</string>
     <string name="missed_and_cut_short">%1$s, and cut short</string>
     <plurals name="missed_places">
@@ -2183,6 +2198,10 @@
     <string name="missed_cause_paused">Your phone probably paused Zennor in the background.</string>
     <string name="missed_cause_connection">Your phone probably lost its internet connection.</string>
     <string name="missed_cause_android">Android probably stopped Zennor.</string>
+    <string name="missed_cause_wifi">Your phone wasn\'t on Wi-Fi.</string>
+    <string name="missed_cause_phone_off">Your phone was off.</string>
+    <string name="missed_cause_closed">Zennor was closed.</string>
+    <string name="missed_cause_crashed">Zennor crashed.</string>
     <string name="missed_cause_unknown">I\'m afraid I\'m not sure.</string>
     <string name="radio_checking_feed_quality">Checking feed quality</string>
     <string name="radio_best_for_recording">Best for recording</string>

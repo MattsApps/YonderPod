@@ -73,6 +73,7 @@ public class SmartPlayQueueManager {
     private static final String KEY_QUEUE_OWNER = "queueOwner";
     private static final String KEY_UPGRADED_0936 = "upgraded0936";
     private static final String KEY_CLEANED_1022 = "otherWorldsCleared1022";
+    private static final String KEY_CLEANED_1024 = "otherWorldsCleared1024";
     private static final String MEMORY_PREFS = "SmartPlayPlaylists";
     private static final String KEY_MEMORY = "memory";
 
@@ -131,6 +132,7 @@ public class SmartPlayQueueManager {
             }
             return pick;
         });
+        NextUpRule.setSmartPlayOrigin(instance::playedFromSmartPlay);
         NextUpRule.setWorldNext((finished, world) -> {
             if (world == NextUpPreferences.WORLD_FILES) {
                 return null;
@@ -162,6 +164,7 @@ public class SmartPlayQueueManager {
         executor.execute(this::activeSmartPlay);
         executor.execute(this::upgradeOnce);
         executor.execute(this::cleanUpOtherWorldsOnce);
+        executor.execute(this::dropUninvitedOnce);
         executor.execute(this::purge);
         executor.execute(this::clearPerFeedQueueActionOnce);
         scheduleUpdate();
@@ -227,6 +230,36 @@ public class SmartPlayQueueManager {
             Log.d(TAG, "1.0.22: cleared " + wrong.size() + " other-world item(s) from the smart plays " + wrong);
         } catch (Exception e) {
             Log.e(TAG, "Could not clear other-world items", e);
+        }
+    }
+
+    /**
+     * 1.0.24: folder tracks, added files and book chapters that "All feeds" used to pick leave the list once. Those
+     * added by hand, or from a folder or book its rules name, stay. (A list otherwise keeps what it has until it runs
+     * out or is rebuilt. Recordings already have to be ticked, named or added by hand, or purge drops them.)
+     */
+    private void dropUninvitedOnce() {
+        if (state.getBoolean(KEY_CLEANED_1024, false)) {
+            return;
+        }
+        try {
+            SmartPlayDefinition definition = activeSmartPlay();
+            List<Long> handAdded = memoryCopy().handAddedIds(state.getLong(KEY_ACTIVE_ID, -1));
+            List<FeedItem> queue = DBReader.getQueue();
+            List<FeedItem> kept = new ArrayList<>();
+            for (FeedItem item : queue) {
+                if (handAdded.contains(item.getId()) || !isFilesItem(item) || definition.coversFeed(item.getFeedId(),
+                        new HashSet<>(CategoryChips.categoriesOf(item.getFeed())), true)) {
+                    kept.add(item);
+                }
+            }
+            if (kept.size() < queue.size()) {
+                DBWriter.setQueue(kept).get();
+            }
+            state.edit().putBoolean(KEY_CLEANED_1024, true).apply();
+            Log.d(TAG, "1.0.24: " + (queue.size() - kept.size()) + " folder track(s) or chapter(s) left the list");
+        } catch (Exception e) {
+            Log.e(TAG, "Could not clear folder tracks from the list", e);
         }
     }
 
@@ -457,11 +490,24 @@ public class SmartPlayQueueManager {
         update(true);
     }
 
-    private boolean isFilesItem(long itemId) {
-        if (itemId < 0) {
-            return false;
+    /**
+     * 1.0.24: true if a folder track or book chapter played from a podcast smart play's list, so what comes next is
+     * the smart play's. inList: it's in the list now. A book's own hidden smart play isn't a podcast one.
+     */
+    private boolean playedFromSmartPlay(FeedItem finished, boolean inList) {
+        long origin = memoryCopy().originOf(finished.getId());
+        if (origin < 0 && inList) {
+            origin = state.getLong(KEY_ACTIVE_ID, -1);
         }
-        FeedItem item = DBReader.getFeedItem(itemId);
+        SmartPlayStore.StoredSmartPlay stored = origin >= 0 ? store.get(origin) : null;
+        return stored != null && !AutoSmartPlays.isHidden(context, stored);
+    }
+
+    private boolean isFilesItem(long itemId) {
+        return itemId >= 0 && isFilesItem(DBReader.getFeedItem(itemId));
+    }
+
+    private boolean isFilesItem(@Nullable FeedItem item) {
         if (item == null) {
             return false;
         }
@@ -527,38 +573,76 @@ public class SmartPlayQueueManager {
     /** Play next: straight after the current episode, in the highlighted Smart Play. */
     public void playNext(FeedItem item) {
         executor.execute(() -> {
-            try {
-                List<FeedItem> queue = DBReader.getQueue();
-                long playingMediaId = PlaybackPreferences.getCurrentlyPlayingFeedMediaId();
-                int existing = -1;
-                for (int i = 0; i < queue.size(); i++) {
-                    if (queue.get(i).getId() == item.getId()) {
-                        existing = i;
-                    }
-                }
-                if (existing >= 0) {
-                    queue.remove(existing);
-                }
-                int target = 0;
-                for (int i = 0; i < queue.size(); i++) {
-                    FeedMedia media = queue.get(i).getMedia();
-                    if (media != null && media.getId() == playingMediaId) {
-                        target = i + 1;
-                    }
-                }
-                editStore.unmarkRemoved(item.getId());
-                long active = state.getLong(KEY_ACTIVE_ID, -1);
-                int slot = target;
-                editMemory(m -> m.handAdd(active, item.getId(), slot));
-                if (existing >= 0) {
-                    DBWriter.moveQueueItem(existing, target, true).get();
-                } else {
-                    DBWriter.addQueueItemAt(context, item.getId(), target).get();
-                }
-            } catch (Exception e) {
-                Log.e(TAG, "Play next failed", e);
+            makePlayable(item);
+            // Each goes straight after the playing episode, so a recording's parts are added last part first.
+            List<FeedItem> adding = withExtraParts(item);
+            for (int i = adding.size() - 1; i >= 0; i--) {
+                playNextNow(adding.get(i));
             }
         });
+    }
+
+    /**
+     * 1.0.24: a recording added by hand brings its extra parts, each added by hand too, so they play after it in
+     * that smart play (the show itself may not play there).
+     */
+    private static List<FeedItem> withExtraParts(FeedItem item) {
+        List<FeedItem> all = new ArrayList<>();
+        all.add(item);
+        Feed feed = item.getFeed() != null ? item.getFeed() : DBReader.getFeed(item.getFeedId(), false, 0, 0);
+        if (Recordings.isRecordingsFeed(feed)) {
+            all.addAll(Recordings.extraPartsOf(feed.getId(), item.getItemIdentifier()));
+        }
+        return all;
+    }
+
+    /**
+     * 1.0.24: a folder track already played once (an album heard before) counts as unplayed again when it's added by
+     * hand, as a smart play drops anything played.
+     */
+    private void makePlayable(FeedItem item) {
+        if (!item.isPlayed() || !isFilesItem(item)) {
+            return;
+        }
+        try {
+            DBWriter.markItemsPlayed(FeedItem.UNPLAYED, true, Collections.singletonList(item)).get();
+        } catch (Exception e) {
+            Log.e(TAG, "Could not mark " + item.getTitle() + " unplayed", e);
+        }
+    }
+
+    private void playNextNow(FeedItem item) {
+        try {
+            List<FeedItem> queue = DBReader.getQueue();
+            long playingMediaId = PlaybackPreferences.getCurrentlyPlayingFeedMediaId();
+            int existing = -1;
+            for (int i = 0; i < queue.size(); i++) {
+                if (queue.get(i).getId() == item.getId()) {
+                    existing = i;
+                }
+            }
+            if (existing >= 0) {
+                queue.remove(existing);
+            }
+            int target = 0;
+            for (int i = 0; i < queue.size(); i++) {
+                FeedMedia media = queue.get(i).getMedia();
+                if (media != null && media.getId() == playingMediaId) {
+                    target = i + 1;
+                }
+            }
+            editStore.unmarkRemoved(item.getId());
+            long active = state.getLong(KEY_ACTIVE_ID, -1);
+            int slot = target;
+            editMemory(m -> m.handAdd(active, item.getId(), slot));
+            if (existing >= 0) {
+                DBWriter.moveQueueItem(existing, target, true).get();
+            } else {
+                DBWriter.addQueueItemAt(context, item.getId(), target).get();
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Play next failed", e);
+        }
     }
 
     /**
@@ -569,7 +653,15 @@ public class SmartPlayQueueManager {
     public void addToPlaylist(long smartPlayId, List<FeedItem> items) {
         executor.execute(() -> {
             long active = state.getLong(KEY_ACTIVE_ID, -1);
+            List<FeedItem> adding = new ArrayList<>();
             for (FeedItem item : items) {
+                for (FeedItem part : withExtraParts(item)) {
+                    adding.removeIf(added -> added.getId() == part.getId());
+                    adding.add(part);
+                }
+            }
+            for (FeedItem item : adding) {
+                makePlayable(item);
                 if (item.getMedia() == null || item.getMedia().isLiveRadio()) {
                     continue;
                 }
@@ -888,8 +980,9 @@ public class SmartPlayQueueManager {
             }
             long playingItemId = playingItemId(itemsById);
             Map<Long, Set<Long>> playsIn = Recordings.playsInByFeed(context);
-            Set<Long> detour = detourKept(queue);
-            Set<Long> dead = deadIds(itemsById.values(), playingItemId, playsIn, detour);
+            Set<Long> keptHere = detourKept(queue);
+            keptHere.addAll(handAddedIds); // 1.0.24: a recording added by hand stays, whatever the show plays in
+            Set<Long> dead = deadIds(itemsById.values(), playingItemId, playsIn, keptHere);
             itemsById.keySet().removeAll(dead);
             editStore.forget(dead);
             List<SmartPlayEpisode> candidates = convertAll(itemsById, streamFeeds);
@@ -986,18 +1079,20 @@ public class SmartPlayQueueManager {
         Books.detectNewBooks(context, allFeeds);
         Set<Long> books = Books.bookIds(context);
         Map<Long, Long> bookLastPlayed = Books.lastPlayedPerBook(context, books);
-        Map<Long, Set<Long>> playsIn = Recordings.playsInByFeed(context);
-        Set<Long> notInAllFeeds = new HashSet<>(books);
-        for (FeedItem item : itemsById.values()) {
-            if (Recordings.isRecordingsFeed(item.getFeed()) && !chosenHere(playsIn, item.getFeedId())) {
-                notInAllFeeds.add(item.getFeedId());
+        // 1.0.24: "All podcasts" means podcasts: folders, added files, books and recorded shows are only picked by
+        // name, or added by hand.
+        Set<Long> otherWorlds = new HashSet<>();
+        for (Feed feed : allFeeds) {
+            if (Recordings.isRecordingsFeed(feed) || LocalFolders.isAddedFiles(feed) || FilesOrder.isFolder(feed)) {
+                otherWorlds.add(feed.getId());
             }
         }
         List<SmartPlayEpisode> candidates = new ArrayList<>();
         for (FeedItem item : itemsById.values()) {
             SmartPlayEpisode episode = SmartPlayEpisodeConverter.convert(item,
                     streamFeeds.contains(item.getFeedId()), streamingAllowed, playOrderDates.get(item.getId()),
-                    notInAllFeeds.contains(item.getFeedId()), lastPlayed(bookLastPlayed, item.getFeedId()));
+                    books.contains(item.getFeedId()), !otherWorlds.contains(item.getFeedId()),
+                    lastPlayed(bookLastPlayed, item.getFeedId()));
             if (episode != null) {
                 candidates.add(episode);
             }
@@ -1027,8 +1122,9 @@ public class SmartPlayQueueManager {
             }
             long playingItemId = playingItemId(inQueue);
             Map<Long, Set<Long>> playsIn = Recordings.playsInByFeed(context);
-            Set<Long> detour = detourKept(queue);
-            Set<Long> dead = deadIds(queue, playingItemId, playsIn, detour);
+            Set<Long> keptHere = detourKept(queue);
+            keptHere.addAll(memoryCopy().handAddedIds(state.getLong(KEY_ACTIVE_ID, -1)));
+            Set<Long> dead = deadIds(queue, playingItemId, playsIn, keptHere);
             Set<Long> forget = new HashSet<>(dead);
             List<FeedItem> remembered = new ArrayList<>();
             for (long id : memoryCopy().allHandAddedIds()) {

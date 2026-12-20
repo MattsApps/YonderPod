@@ -881,7 +881,7 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
             RecordingStore.Show show = Recordings.isRecordingsFeed(shownFeed)
                     ? RecordingStore.getInstance(appContext).showForFeed(shownFeed.getId()) : null;
             List<RecordingStore.Pending> waiting = show != null
-                    ? Recordings.pendingFor(appContext, show.id) : new ArrayList<>();
+                    ? Recordings.waitingFor(appContext, show.id) : new ArrayList<>();
             recordingInfo = Recordings.isRecordingsFeed(shownFeed) ? Recordings.pageInfo(appContext, show) : "";
             recordingStopped = show != null && show.stopped;
             recordingCutShort = Recordings.cutShortRow(appContext, show);

@@ -19,6 +19,7 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.Pattern;
 
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.playback.base.RecordingStatus;
@@ -55,7 +56,13 @@ public final class RecordingGaps {
     }
 
     public enum Cause {
-        BATTERY, PAUSED, CONNECTION, ANDROID, UNKNOWN;
+        BATTERY, PAUSED, CONNECTION, ANDROID, UNKNOWN,
+        /** 1.0.24: known for certain, so they're named whenever they cost the most. */
+        WIFI, PHONE_OFF, CLOSED, CRASHED;
+
+        boolean isCertain() {
+            return this == WIFI || this == PHONE_OFF || this == CLOSED || this == CRASHED;
+        }
 
         @Nullable
         static Cause parse(@Nullable String name) {
@@ -108,7 +115,30 @@ public final class RecordingGaps {
                     bestMillis = entry.getValue();
                 }
             }
-            return total > 0 && bestMillis >= total * CLEAR_SHARE ? best : Cause.UNKNOWN;
+            return total > 0 && (best.isCertain() || bestMillis >= total * CLEAR_SHARE) ? best : Cause.UNKNOWN;
+        }
+
+        /** 1.0.24: the known cause that cost the most time, or UNKNOWN when none is known. */
+        Cause biggestCause() {
+            Cause best = Cause.UNKNOWN;
+            long bestMillis = 0;
+            for (Map.Entry<Cause, Long> entry : causes.entrySet()) {
+                if (entry.getKey() != Cause.UNKNOWN && entry.getValue() > bestMillis) {
+                    best = entry.getKey();
+                    bestMillis = entry.getValue();
+                }
+            }
+            return best;
+        }
+
+        /** Adds another piece's missed time to this one. */
+        void addAll(Record other) {
+            missedMillis += other.missedMillis;
+            places += other.places;
+            for (Map.Entry<Cause, Long> entry : other.causes.entrySet()) {
+                Long before = causes.get(entry.getKey());
+                causes.put(entry.getKey(), (before != null ? before : 0L) + entry.getValue());
+            }
         }
 
         String writeCauses() {
@@ -334,6 +364,118 @@ public final class RecordingGaps {
         record.cutAt = at;
         record.stoppedCause = cause;
         store.putGaps(saved.getAbsolutePath(), record);
+        Record split = all(context).get(splitKey(saved.getAbsolutePath()));
+        if (split != null && isLaterPiece(saved.getAbsolutePath())) {
+            split = copyOf(split);
+            split.cutShort = true; // the last piece stopped early too, and nothing has come after it yet
+            store.putGaps(splitKey(saved.getAbsolutePath()), split);
+        }
+    }
+
+    // 1.0.24: split recordings. A recording that stopped and picked up again is saved in pieces ("<airing>" and
+    // "<airing>_from_<time>"). When a later piece is saved, one extra row, "split:<airing>", holds the total missed
+    // across the pieces, so it's still right once the first piece has played and deleted itself.
+    private static final String SPLIT = "split:";
+    private static final Pattern LATER_PIECE = Pattern.compile("_from_\\d{6}(?=\\.[^./]+$)");
+
+    private static boolean isLaterPiece(String file) {
+        return LATER_PIECE.matcher(file).find();
+    }
+
+    /** The file of the airing's first piece. */
+    private static String firstPiece(String file) {
+        return LATER_PIECE.matcher(file).replaceFirst("");
+    }
+
+    private static String splitKey(String file) {
+        return SPLIT + firstPiece(file);
+    }
+
+    /**
+     * The piece cut short most recently before then, of the airing this file belongs to, or null. The gap before a
+     * third piece counts from the second one, not from the first.
+     */
+    @Nullable
+    static Record lastCut(Context context, File file, long before) {
+        String first = firstPiece(file.getAbsolutePath());
+        Record last = null;
+        for (Map.Entry<String, Record> entry : all(context).entrySet()) {
+            Record record = entry.getValue();
+            if (record.cutShort && record.cutAt > 0 && record.cutAt < before && !entry.getKey().startsWith(SPLIT)
+                    && first.equals(firstPiece(entry.getKey())) && (last == null || record.cutAt > last.cutAt)) {
+                last = record;
+            }
+        }
+        return last;
+    }
+
+    /**
+     * A later piece of an airing has been saved: if what came before it was cut short, the airing is now split, not
+     * cut short. An extra part added by making a finished show longer isn't a split.
+     */
+    static void pieceSaved(Context context, File saved) {
+        String file = saved.getAbsolutePath();
+        Record piece = all(context).get(file);
+        Record first = all(context).get(firstPiece(file));
+        if (!isLaterPiece(file) || piece == null || first == null) {
+            return;
+        }
+        Record before = all(context).get(splitKey(file));
+        if (before == null && !first.cutShort) {
+            return;
+        }
+        Record split = copyOf(before != null ? before : first);
+        split.addAll(piece);
+        split.cutShort = false;
+        split.stoppedCause = null;
+        RecordingStore.getInstance(context).putGaps(splitKey(file), split);
+        Log.d(TAG, "Split recording: " + split.describe());
+    }
+
+    /** The whole airing's row if this recording was split, or null. */
+    @Nullable
+    public static Record splitOf(Context context, @Nullable String file) {
+        return file != null ? all(context).get(splitKey(file)) : null;
+    }
+
+    /** "Split: 4 mins missed", "Split: 6 mins missed across 2 places"; on its own page the cause follows. */
+    public static String splitText(Context context, Record split, boolean withCause) {
+        String missed = minutesMissed(context, split);
+        String text = split.places > 1
+                ? context.getResources().getQuantityString(R.plurals.recording_status_split_places, split.places,
+                        missed, split.places)
+                : context.getString(R.string.recording_status_split, missed);
+        if (split.cutShort) {
+            text = context.getString(R.string.missed_and_cut_short, text);
+        }
+        String reason = withCause ? reason(context, split.biggestCause(), true) : null;
+        return reason != null ? context.getString(R.string.recording_with_reason, text, reason) : text;
+    }
+
+    /** A cause in a few words after a dash, or null when it isn't known. stopped: it ended a recording. */
+    @Nullable
+    static String reason(Context context, Cause cause, boolean stopped) {
+        switch (cause) {
+            case WIFI:
+                return context.getString(R.string.recording_reason_wifi);
+            case PHONE_OFF:
+                return context.getString(stopped ? R.string.recording_reason_phone_turned_off
+                        : R.string.recording_reason_phone_off);
+            case CLOSED:
+                return context.getString(R.string.recording_reason_closed);
+            case CRASHED:
+                return context.getString(R.string.recording_reason_crashed);
+            case ANDROID:
+                return context.getString(stopped ? R.string.recording_reason_android_stopped
+                        : R.string.recording_reason_android_refused);
+            case CONNECTION:
+                return context.getString(R.string.recording_reason_connection);
+            case BATTERY:
+            case PAUSED:
+                return context.getString(R.string.recording_reason_battery);
+            default:
+                return null;
+        }
     }
 
     /**
@@ -451,6 +593,10 @@ public final class RecordingGaps {
         if (file == null) {
             return null;
         }
+        Record split = splitOf(context, file);
+        if (split != null) {
+            return splitText(context, split, false); // 1.0.24
+        }
         Record record = all(context).get(file);
         return record != null ? status(context, record) : null;
     }
@@ -490,6 +636,14 @@ public final class RecordingGaps {
                 return context.getString(R.string.missed_cause_connection);
             case ANDROID:
                 return context.getString(R.string.missed_cause_android);
+            case WIFI:
+                return context.getString(R.string.missed_cause_wifi);
+            case PHONE_OFF:
+                return context.getString(R.string.missed_cause_phone_off);
+            case CLOSED:
+                return context.getString(R.string.missed_cause_closed);
+            case CRASHED:
+                return context.getString(R.string.missed_cause_crashed);
             default:
                 return context.getString(R.string.missed_cause_unknown);
         }

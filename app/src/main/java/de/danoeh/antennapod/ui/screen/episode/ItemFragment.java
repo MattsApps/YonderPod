@@ -314,9 +314,13 @@ public class ItemFragment extends Fragment {
             viewBinding.recordingMissedCause.setVisibility(View.GONE);
             return;
         }
-        viewBinding.recordingMissed.setText(RecordingGaps.line(requireContext(), record));
+        RecordingGaps.Record split = RecordingGaps.splitOf(requireContext(), item.getMedia().getLocalFileUrl());
+        viewBinding.recordingMissed.setText(split != null ? RecordingGaps.splitText(requireContext(), split, true)
+                : RecordingGaps.line(requireContext(), record));
         viewBinding.recordingMissed.setVisibility(View.VISIBLE);
-        String cause = RecordingGaps.causeLine(requireContext(), record);
+        // 1.0.24: a split recording's line already names the cause; only the battery causes, which open help, add more.
+        String cause = split == null || record.mainCause().isBattery()
+                ? RecordingGaps.causeLine(requireContext(), record) : null;
         viewBinding.recordingMissedCause.setVisibility(cause != null ? View.VISIBLE : View.GONE);
         viewBinding.recordingMissedCause.setText(cause);
         if (cause != null && record.mainCause().isBattery()) {

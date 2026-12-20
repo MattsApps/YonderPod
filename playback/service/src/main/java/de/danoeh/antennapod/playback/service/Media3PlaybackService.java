@@ -166,6 +166,14 @@ public class Media3PlaybackService extends MediaLibraryService {
     private ButtonPressHandler buttonPressHandler;
     private AudioDeviceCallback audioDeviceCallback;
     private boolean pausedByDisconnect = false;
+    // 1.0.24: for a dropout: when losing the sound output paused playback, and the device that went
+    // (elapsedRealtime). Kept only in memory, so nothing resumes after the service stops or is killed.
+    private long disconnectPausedAt = 0;
+    private String lostDevice = null;
+    private long lostDeviceAt = 0;
+    private static final long DROPOUT_MILLIS = 60_000L;
+    /** The "sound output gone" pause and the device going arrive separately, up to this far apart. */
+    private static final long SAME_DISCONNECT_MILLIS = 15_000L;
     private long suppressionStartedAt = 0;
     private DuckingFocus duckingFocus;
     private float duckFactor = 1.0f;
@@ -670,6 +678,7 @@ public class Media3PlaybackService extends MediaLibraryService {
             Log.d(TAG, "Audio focus: playWhenReady " + playWhenReady + ", reason " + reason);
             pausedByDisconnect = AudioFocusPolicy.pausedByDisconnect(playWhenReady,
                     reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY);
+            disconnectPausedAt = pausedByDisconnect ? SystemClock.elapsedRealtime() : 0;
             if (AudioFocusPolicy.holdsFocus(playWhenReady)) {
                 applyAudioAttributes();
             } else {
@@ -2370,6 +2379,16 @@ public class Media3PlaybackService extends MediaLibraryService {
                     onAudioDeviceConnected(device);
                 }
             }
+
+            @Override
+            public void onAudioDevicesRemoved(AudioDeviceInfo[] removedDevices) {
+                for (AudioDeviceInfo device : removedDevices) {
+                    if (isBluetoothOutput(device) || isWiredOutput(device)) {
+                        lostDevice = deviceKey(device);
+                        lostDeviceAt = SystemClock.elapsedRealtime();
+                    }
+                }
+            }
         };
         audioManager.registerAudioDeviceCallback(audioDeviceCallback, new Handler(Looper.getMainLooper()));
     }
@@ -2382,28 +2401,57 @@ public class Media3PlaybackService extends MediaLibraryService {
         audioDeviceCallback = null;
     }
 
-    private void onAudioDeviceConnected(AudioDeviceInfo device) {
-        if (!device.isSink()) {
-            return;
-        }
+    private static String deviceName(AudioDeviceInfo device) {
+        return device.getProductName() != null ? device.getProductName().toString() : "";
+    }
+
+    private static boolean isBluetoothOutput(AudioDeviceInfo device) {
+        return device.isSink() && ControlsPreferences.isBluetooth(device.getType());
+    }
+
+    private static boolean isWiredOutput(AudioDeviceInfo device) {
         int type = device.getType();
-        boolean bluetooth = type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP;
-        boolean wired = type == AudioDeviceInfo.TYPE_WIRED_HEADSET || type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES
-                || type == AudioDeviceInfo.TYPE_USB_HEADSET;
-        if (!bluetooth && !wired) {
+        return device.isSink() && (type == AudioDeviceInfo.TYPE_WIRED_HEADSET
+                || type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES || type == AudioDeviceInfo.TYPE_USB_HEADSET);
+    }
+
+    /** How a device is told apart from others: a Bluetooth one by name, wired headphones all alike. */
+    private static String deviceKey(AudioDeviceInfo device) {
+        return isBluetoothOutput(device) ? "bluetooth:" + deviceName(device) : "wired";
+    }
+
+    /**
+     * 1.0.24: each device has its own choice. "Always" carries on whenever it connects after a disconnect paused
+     * playback. "After a dropout" only if it's the device that went, back within a minute. Never after a pause of
+     * the listener's own, and never once the service has stopped (10 minutes paused).
+     */
+    private void onAudioDeviceConnected(AudioDeviceInfo device) {
+        boolean bluetooth = isBluetoothOutput(device);
+        if (!bluetooth && !isWiredOutput(device)) {
             return;
         }
-        String name = device.getProductName() != null ? device.getProductName().toString() : "";
+        String name = deviceName(device);
         if (bluetooth) {
             ControlsPreferences.rememberDevice(name);
         }
         buttonPressHandler.onDeviceConnected(bluetooth, name);
-        String mode = ControlsPreferences.getResumeOnReconnect();
-        boolean allowed = ControlsPreferences.RESUME_ANY.equals(mode)
-                || (ControlsPreferences.RESUME_CAR.equals(mode) && bluetooth
-                    && ControlsPreferences.getCarDevices().contains(name));
-        if (player != null && AudioFocusPolicy.resumesOnReconnect(allowed, pausedByDisconnect,
-                player.getPlayWhenReady(), currentPlayable != null, isMusicActive())) {
+        if (!pausedByDisconnect || player == null) {
+            return;
+        }
+        String mode = ControlsPreferences.getResumeMode(bluetooth ? name : null);
+        long pausedFor = SystemClock.elapsedRealtime() - disconnectPausedAt;
+        boolean dropout = deviceKey(device).equals(lostDevice)
+                && Math.abs(lostDeviceAt - disconnectPausedAt) <= SAME_DISCONNECT_MILLIS;
+        boolean hasMedia = currentPlayable != null;
+        boolean resume = AudioFocusPolicy.resumesOnReconnect(ControlsPreferences.RESUME_ALWAYS.equals(mode),
+                true, player.getPlayWhenReady(), hasMedia, isMusicActive())
+                || AudioFocusPolicy.resumesAfterDropout(ControlsPreferences.RESUME_DROPOUT.equals(mode)
+                        ? DROPOUT_MILLIS : 0, dropout, pausedFor, player.getPlayWhenReady(), hasMedia,
+                        isMusicActive());
+        Log.d(TAG, "Reconnected " + pausedFor / 1000 + " s after the pause (" + mode + ", "
+                + (dropout ? "the device that went" : "not the device that went") + "): "
+                + (resume ? "carrying on" : "waiting for play"));
+        if (resume) {
             pausedByDisconnect = false;
             player.play();
         }

@@ -206,8 +206,8 @@ public class RadioStationFragment extends Fragment {
                 ShowBlock block = new ShowBlock();
                 block.show = show;
                 block.times = Recordings.timesLine(app, show);
-                block.status = Recordings.summary(app, show);
-                block.waiting = Recordings.pendingFor(app, show.id);
+                block.status = Recordings.summary(app, show, false);
+                block.waiting = Recordings.waitingFor(app, show.id);
                 block.cutShort = Recordings.cutShortRow(app, show);
                 Feed feed = DBReader.getFeed(show.feedId, false, 0, 0);
                 block.latest = feed == null ? new ArrayList<>() : DBReader.getFeedItemList(feed,

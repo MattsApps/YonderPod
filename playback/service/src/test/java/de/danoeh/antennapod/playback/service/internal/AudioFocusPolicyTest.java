@@ -51,6 +51,21 @@ public class AudioFocusPolicyTest {
     }
 
     @Test
+    public void dropoutResumesOnlyInsideItsWindow() {
+        assertTrue(AudioFocusPolicy.resumesAfterDropout(60_000, true, 4_000, false, true, false));
+        assertFalse(AudioFocusPolicy.resumesAfterDropout(60_000, true, 61_000, false, true, false));
+        assertTrue(AudioFocusPolicy.resumesAfterDropout(600_000, true, 61_000, false, true, false));
+        assertFalse(AudioFocusPolicy.resumesAfterDropout(0, true, 4_000, false, true, false));
+    }
+
+    @Test
+    public void dropoutNeverResumesAPauseOfYourOwnOrOverAnotherApp() {
+        assertFalse(AudioFocusPolicy.resumesAfterDropout(60_000, false, 4_000, false, true, false));
+        assertFalse(AudioFocusPolicy.resumesAfterDropout(60_000, true, 4_000, false, true, true));
+        assertFalse(AudioFocusPolicy.resumesAfterDropout(60_000, true, 4_000, false, false, false));
+    }
+
+    @Test
     public void permanentFocusLossIsNotADisconnectPause() {
         assertFalse(AudioFocusPolicy.pausedByDisconnect(false, false));
         assertTrue(AudioFocusPolicy.pausedByDisconnect(false, true));

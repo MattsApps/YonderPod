@@ -10,6 +10,7 @@ import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.smartplay.app.ControlsSettingsFragment;
+import de.danoeh.antennapod.smartplay.app.SettingHighlight;
 import de.danoeh.antennapod.smartplay.app.SleepSettingsFragment;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.ui.preferences.screen.AnimatedPreferenceFragment;
@@ -51,7 +52,15 @@ public class PlaybackPreferencesFragment extends AnimatedPreferenceFragment {
         });
         findPreference("prefHardwareButtonsCategory").setVisible(false);
         findPreference(UserPreferences.PREF_UNPAUSE_ON_HEADSET_RECONNECT).setVisible(false);
-        findPreference(UserPreferences.PREF_UNPAUSE_ON_BLUETOOTH_RECONNECT).setVisible(false);
+        findPreference("prefResumeDevicesLauncher").setOnPreferenceClickListener(preference -> {
+            ControlsSettingsFragment controls = new ControlsSettingsFragment();
+            SettingHighlight.text(controls, getString(R.string.controls_reconnect_label));
+            getParentFragmentManager().beginTransaction()
+                    .replace(getId(), controls)
+                    .addToBackStack(getString(R.string.controls_title))
+                    .commit();
+            return true;
+        });
         findPreference("prefEnqueueDownloaded").setVisible(false);
         findPreference("prefSkipKeepsEpisode").setVisible(false);
         findPreference(UserPreferences.PREF_ENQUEUE_LOCATION).setVisible(false);
@@ -77,7 +86,6 @@ public class PlaybackPreferencesFragment extends AnimatedPreferenceFragment {
         });
         if (Build.VERSION.SDK_INT >= 31) {
             findPreference(UserPreferences.PREF_UNPAUSE_ON_HEADSET_RECONNECT).setVisible(false);
-            findPreference(UserPreferences.PREF_UNPAUSE_ON_BLUETOOTH_RECONNECT).setVisible(false);
         }
 
         buildEnqueueLocationPreference();

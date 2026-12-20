@@ -238,6 +238,10 @@ public class BooksTendFragment extends Fragment {
      */
     private void offerActions(View anchor, Feed feed, boolean book) {
         PopupMenu menu = new PopupMenu(requireContext(), anchor);
+        if (!book) {
+            menu.getMenu().add(0, 4, 0, FilesOrder.playsAsBook(requireContext(), feed.getId())
+                    ? R.string.folder_continue : R.string.folder_play_all);
+        }
         menu.getMenu().add(0, 1, 0, R.string.show_menu_refresh);
         menu.getMenu().add(0, 2, 1, book ? R.string.tend_delete_book : R.string.tend_remove_folder);
         if (!book) {
@@ -248,6 +252,9 @@ public class BooksTendFragment extends Fragment {
         menu.setOnMenuItemClickListener(item -> {
             if (item.getItemId() == 1) {
                 ShowActions.refresh(requireContext(), feed);
+            } else if (item.getItemId() == 4) {
+                Context app = requireContext().getApplicationContext();
+                Schedulers.io().scheduleDirect(() -> FilesOrder.playAll(app, feed));
             } else if (item.getItemId() == 3) {
                 FilesOrder.setPlaysAsBook(requireContext(), feed.getId(),
                         !FilesOrder.playsAsBook(requireContext(), feed.getId()));

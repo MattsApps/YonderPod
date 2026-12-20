@@ -11,12 +11,13 @@ public abstract class EpisodeSource {
     }
 
     public boolean covers(SmartPlayEpisode episode) {
-        return coversFeed(episode.getFeedId(), episode.getCategories(), episode.isBook());
+        return coversFeed(episode.getFeedId(), episode.getCategories(), !episode.isPodcast());
     }
 
     public abstract boolean coversFeed(long feedId, Set<String> categories);
 
-    public boolean coversFeed(long feedId, Set<String> categories, boolean book) {
+    /** otherWorld: a folder, added files, a book or a recorded show, which "All podcasts" never covers (1.0.24). */
+    public boolean coversFeed(long feedId, Set<String> categories, boolean otherWorld) {
         return coversFeed(feedId, categories);
     }
 
@@ -49,8 +50,8 @@ public abstract class EpisodeSource {
         }
 
         @Override
-        public boolean coversFeed(long feedId, Set<String> categories, boolean book) {
-            return !book;
+        public boolean coversFeed(long feedId, Set<String> categories, boolean otherWorld) {
+            return !otherWorld;
         }
 
         @Override

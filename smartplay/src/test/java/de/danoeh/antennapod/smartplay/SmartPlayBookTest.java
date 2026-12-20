@@ -48,6 +48,19 @@ public class SmartPlayBookTest {
     }
 
     @Test
+    public void allPodcastsNeverPicksOtherWorldsButNamingThemDoes() {
+        SmartPlayEpisode track = SmartPlayEpisode.builder(20, 7).pubDate(9).downloaded(true).podcast(false).build();
+        List<SmartPlayEpisode> candidates = Arrays.asList(track, podcast(1, 5));
+        SmartPlayDefinition all = single(SmartPlayRule.Order.LATEST, 5, EpisodeSource.allFeeds());
+        assertEquals(Collections.singletonList(1L), ids(engine.rebuild(all, candidates)));
+        SmartPlayDefinition named = single(SmartPlayRule.Order.LATEST, 5, EpisodeSource.feed(7));
+        assertEquals(Collections.singletonList(20L), ids(engine.rebuild(named, candidates)));
+        SmartPlayDefinition priority = SmartPlayDefinition.builder("Test").priorityFeed(7)
+                .rule(SmartPlayRule.of(SmartPlayRule.Order.LATEST, 1, EpisodeSource.allFeeds())).build();
+        assertEquals(Arrays.asList(20L, 1L), ids(engine.rebuild(priority, candidates)));
+    }
+
+    @Test
     public void halfPlayedChapterStaysOutOfAllFeedsList() {
         List<SmartPlayEpisode> candidates = Arrays.asList(
                 chapter(10, PRIDE, 1).position(5000).lastPlayedTime(100).build(), podcast(1, 5));

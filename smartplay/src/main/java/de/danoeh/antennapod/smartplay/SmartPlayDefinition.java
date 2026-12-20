@@ -67,7 +67,8 @@ public final class SmartPlayDefinition {
     }
 
     public boolean covers(SmartPlayEpisode episode) {
-        return !isBlocked(episode) && coversFeed(episode.getFeedId(), episode.getCategories(), episode.isBook());
+        return !isBlocked(episode) && coversFeed(episode.getFeedId(), episode.getCategories(),
+                !episode.isPodcast());
     }
 
     public boolean coversFeed(long feedId, Set<String> categories, boolean book) {

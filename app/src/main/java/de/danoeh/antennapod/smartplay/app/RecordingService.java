@@ -154,6 +154,11 @@ public class RecordingService extends Service {
         if (showId < 0) {
             return;
         }
+        if (isRunning(showId)) {
+            // Already starting or recording: the service would ignore it, but Android could refuse it, and that
+            // isn't a recording that couldn't start (1.0.24).
+            return;
+        }
         Intent intent = new Intent(context, RecordingService.class);
         intent.putExtra(Recordings.KEY_SHOW, showId);
         intent.putExtra(Recordings.KEY_NAME, name);
@@ -325,13 +330,13 @@ public class RecordingService extends Service {
         Control control = new Control(airing.getStart(), airing.getEnd(), stopAt);
         control.extra = extra;
         CONTROLS.put(show.id, control);
-        RecordingStarts.started(context, show.id, airing.getStart());
         // So pages showing "recording the rest" under a cut-short part catch up as soon as it starts.
         EventBus.getDefault().post(new Radio.ChangedEvent());
         File folder = null;
         File part = null;
         RecordingLocks locks = null;
         Recorder.Stats stats = new Recorder.Stats();
+        boolean waitingForWifi = false;
         try {
             FeedItem station = DBReader.getFeedItem(show.stationItemId);
             ConnectivityManager connectivity = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
@@ -339,12 +344,23 @@ public class RecordingService extends Service {
                 return;
             }
             if (!show.allowMobile && connectivity != null && connectivity.isActiveNetworkMetered()) {
+                RecordingStarts.blocked(context, show.id, airing.getStart(), RecordingGaps.Cause.WIFI);
+                Recorder.noteIn(context.getNoBackupFilesDir(), "Show " + show.id + ": not on Wi-Fi, so not recording");
                 if (!extra) {
-                    Recordings.missed(context, show, airing, R.string.recording_missed_wifi, false);
+                    Recordings.note(context, show.id, airing.getStart(), getString(
+                            R.string.recording_status_waiting_wifi, Recordings.dayTime(context, airing.getStart())));
                 }
+                // 1.0.24: Wi-Fi may come back while the show is on, so the alarm keeps trying. It used to give up on
+                // the whole airing (George FM, 16 Dec: 53 minutes lost). The last check says if it was missed.
+                waitingForWifi = true;
                 return;
             }
-            String late = extra ? null : RecordingRecovery.lateText(context, show, airing, began);
+            // 1.0.24: logged and noted only now, past the Wi-Fi check ("started" used to show for one that didn't).
+            RecordingStarts.started(context, show.id, airing.getStart());
+            if (!extra && RecordingStarts.wasWaitingForWifi(context, show.id, airing.getStart())) {
+                Recordings.note(context, show.id, airing.getStart(), ""); // no longer waiting
+            }
+            RecordingRecovery.Late late = extra ? null : RecordingRecovery.late(context, show, airing, began);
             folder = Recordings.folder(context, show);
             part = Recorder.partFile(folder, extra ? Recordings.tailFileName(show, airing, extraStart)
                     : Recordings.fileName(show, airing));
@@ -363,20 +379,24 @@ public class RecordingService extends Service {
                     control.stopAt - System.currentTimeMillis());
             control.locks = locks;
             // 1.0.15: what the recording misses, counted inside the show only (not the padding).
-            RecordingGaps.Watch watch = RecordingGaps.begin(context, part, extra ? extraStart : airing.getStart(),
+            RecordingGaps.Watch watch = RecordingGaps.begin(context, part, airing.getStart(),
                     extra ? extraEnd : control.end);
             control.watch = watch;
             if (late != null) {
                 // Yonder wasn't running when the show began (or Android refused to start it, 1.0.20).
-                watch.missingBetween(airing.getStart(), began,
-                        RecordingStarts.wasRefused(context, show.id, airing.getStart()) ? RecordingGaps.Cause.ANDROID
-                                : RecordingRecovery.stoppedCause(context, -1, airing.getStart(), began));
+                // 1.0.24: each stretch counts towards its own cause.
+                for (Map.Entry<Long, RecordingGaps.Cause> entry : late.causes.entrySet()) {
+                    Long next = late.causes.higherKey(entry.getKey());
+                    watch.missingBetween(entry.getKey(), next != null ? next : began, entry.getValue());
+                }
             } else if (extra) {
-                // The rest of a show cut short: the time Yonder wasn't running before it picked up again.
-                RecordingGaps.Record main = RecordingGaps.forFile(context,
-                        Recorder.finalFile(folder, Recordings.fileName(show, airing)).getAbsolutePath());
+                // The rest of a show cut short: the time Yonder wasn't running before it picked up again. 1.0.24: the
+                // watch covers the airing from its start, not from this part's, or this gap falls outside it and
+                // counts as nothing (so it has since 1.0.15).
+                RecordingGaps.Record main = RecordingGaps.lastCut(context,
+                        Recorder.finalFile(folder, Recordings.fileName(show, airing)), extraStart);
                 // 1.0.21: any gap counts as missed, however short (it was only counted over 30 seconds).
-                if (main != null && main.cutShort && main.cutAt > 0 && extraStart > main.cutAt) {
+                if (main != null) {
                     watch.missingBetween(main.cutAt, extraStart,
                             main.stoppedCause != null ? main.stoppedCause : RecordingGaps.Cause.UNKNOWN);
                 }
@@ -429,7 +449,7 @@ public class RecordingService extends Service {
                 Recordings.note(context, show.id, airing.getStart(), getString(cutShort
                         ? R.string.recording_cut_short_android : R.string.recording_cut_short_unknown, time));
             } else if (late != null) {
-                Recordings.note(context, show.id, airing.getStart(), late);
+                Recordings.note(context, show.id, airing.getStart(), late.text);
             }
         } catch (Recorder.UnsupportedException e) {
             if (!control.discard && !extra) {
@@ -463,7 +483,12 @@ public class RecordingService extends Service {
             if (latest != null) {
                 latest.preferLiveNext = false;
                 RecordingStore.getInstance(context).setPreferLive(latest.id, false);
-                Recordings.scheduleAfter(context, latest, control.end);
+                long now = System.currentTimeMillis();
+                if (waitingForWifi && !control.discard && !latest.stopped && now < control.end) {
+                    RecordingStarts.armNext(context, show.id, latest.name, airing.getStart(), control.end, now);
+                } else {
+                    Recordings.scheduleAfter(context, latest, control.end);
+                }
             }
             finished(show.id);
         }

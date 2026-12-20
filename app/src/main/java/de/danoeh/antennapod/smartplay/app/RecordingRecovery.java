@@ -17,7 +17,9 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.model.feed.Feed;
@@ -159,22 +161,30 @@ final class RecordingRecovery {
         if (cutShort) {
             Recordings.note(context, show.id, airing.getStart(), cutShortText(context, stoppedAt, unfinished.pid));
             RecordingGaps.markCutShort(context, saved.file, stoppedAt,
-                    stoppedAt < bootTime() ? RecordingGaps.Cause.UNKNOWN
+                    stoppedAt < bootTime() ? RecordingGaps.Cause.PHONE_OFF
                             : stoppedCause(context, unfinished.pid, stoppedAt - 60_000L, Long.MAX_VALUE));
         }
     }
 
     /**
      * 1.0.15: why Yonder wasn't running, as a gap cause. Only Android's own record (Android 11 and newer) of
-     * ending Yonder's process to free memory or resources counts as "Android stopped it"; the phone turning
-     * off, the listener closing Yonder, a crash or no record at all is "not sure".
+     * ending Yonder's process to free memory or resources counts as "Android stopped it". 1.0.24: the phone turning
+     * off, the listener closing Zennor and a crash are named too; no record at all is "not sure".
      */
     static RecordingGaps.Cause stoppedCause(Context context, int pid, long from, long to) {
         if (bootTime() > from) {
-            return RecordingGaps.Cause.UNKNOWN; // the phone was off
+            return RecordingGaps.Cause.PHONE_OFF;
         }
-        return exitCause(context, pid, from, to) == Cause.ANDROID
-                ? RecordingGaps.Cause.ANDROID : RecordingGaps.Cause.UNKNOWN;
+        switch (exitCause(context, pid, from, to)) {
+            case ANDROID:
+                return RecordingGaps.Cause.ANDROID;
+            case CLOSED:
+                return RecordingGaps.Cause.CLOSED;
+            case CRASHED:
+                return RecordingGaps.Cause.CRASHED;
+            default:
+                return RecordingGaps.Cause.UNKNOWN;
+        }
     }
 
     /** "Cut short — recording stopped at 9:42 because …", as plainly as the cause can be known. */
@@ -195,23 +205,53 @@ final class RecordingRecovery {
         }
     }
 
-    /** "Started late — recording began at 9:20 because …", or null if it wasn't late. */
+    /** A recording that started late: what its missing start is put down to, and the line that says so. */
+    static final class Late {
+        /** Stretches of the missing start, by when each began, up to when the recording began. */
+        final TreeMap<Long, RecordingGaps.Cause> causes;
+        final String text;
+
+        Late(TreeMap<Long, RecordingGaps.Cause> causes, String text) {
+            this.causes = causes;
+            this.text = text;
+        }
+    }
+
+    /**
+     * "Started late, at 12:10 am – not on Wi-Fi", or null if it wasn't late. 1.0.24: with several causes, the one
+     * that cost the most time is named.
+     */
     @Nullable
-    static String lateText(Context context, RecordingStore.Show show, ShowTimes.Airing airing, long began) {
-        if (began <= airing.getStart() + LATE_BY_MILLIS || show.created > airing.getStart()) {
+    static Late late(Context context, RecordingStore.Show show, ShowTimes.Airing airing, long began) {
+        long start = airing.getStart();
+        if (began <= start + LATE_BY_MILLIS || show.created > start) {
             return null;
         }
-        String time = ScheduleText.time(context, began);
-        if (bootTime() > airing.getStart() - RecordingRules.LIVE_PADDING_MILLIS) {
-            return context.getString(R.string.recording_late_phone_off, time);
+        TreeMap<Long, RecordingGaps.Cause> known = RecordingStarts.blockedTimes(context, show.id, start);
+        TreeMap<Long, RecordingGaps.Cause> causes = new TreeMap<>(known.subMap(start, false, began, false));
+        long boot = bootTime();
+        if (boot > start - RecordingRules.LIVE_PADDING_MILLIS && boot < began) {
+            // The phone was off until then. When it went off isn't known, so an earlier cause keeps its time.
+            causes.put(Math.max(start, boot), RecordingGaps.Cause.PHONE_OFF);
+            if (known.floorKey(start) == null && causes.firstKey() >= boot) {
+                causes.put(start, RecordingGaps.Cause.PHONE_OFF);
+            }
         }
-        if (RecordingStarts.wasRefused(context, show.id, airing.getStart())) {
-            return context.getString(R.string.recording_late_refused, time); // 1.0.20
+        if (!causes.containsKey(start)) {
+            causes.put(start, known.floorKey(start) != null ? known.floorEntry(start).getValue()
+                    : closedBefore(context, start) ? RecordingGaps.Cause.CLOSED
+                            : stoppedCause(context, -1, start, began));
         }
-        if (closedBefore(context, airing.getStart())) {
-            return context.getString(R.string.recording_late_closed, time);
+        RecordingGaps.Record total = new RecordingGaps.Record();
+        for (Map.Entry<Long, RecordingGaps.Cause> entry : causes.entrySet()) {
+            Long next = causes.higherKey(entry.getKey());
+            total.add((next != null ? next : began) - entry.getKey(), entry.getValue(), true);
         }
-        return context.getString(R.string.recording_late_unknown, time);
+        String text = context.getString(R.string.recording_late, ScheduleText.time(context, began));
+        String reason = RecordingGaps.reason(context, total.biggestCause(), false);
+        Log.d(TAG, show.name + " started late: " + total.writeCauses());
+        return new Late(causes, reason != null ? context.getString(R.string.recording_with_reason, text, reason)
+                : text);
     }
 
     /**
@@ -225,6 +265,13 @@ final class RecordingRecovery {
                 continue;
             }
             ShowTimes.Airing latest = ShowTimes.latestEnded(show.spec(), now);
+            if (latest != null && latest.getStart() > show.lastSavedAiring && latest.getStart() > show.skipAiring
+                    && RecordingStarts.wasWaitingForWifi(context, show.id, latest.getStart())
+                    && !Recordings.hasRecordingOf(context, show, latest.getStart())) {
+                // 1.0.24: still waiting for Wi-Fi when it ended, and Zennor wasn't running for the last check.
+                Recordings.missed(context, show, latest, R.string.recording_missed_wifi, false);
+                continue;
+            }
             if (latest == null || latest.getStart() <= show.created
                     || latest.getStart() <= Math.max(show.lastSavedAiring, show.lastMissedAiring)
                     || latest.getStart() <= show.skipAiring

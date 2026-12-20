@@ -110,6 +110,21 @@ public final class NextUpRule {
     @Nullable
     private static volatile FilesNext filesNext;
 
+    /**
+     * 1.0.24: whether a folder track or book chapter was put in a podcast smart play on purpose and played from its
+     * list. Then the smart play chooses what's next, not Files.
+     */
+    public interface SmartPlayOrigin {
+        boolean playedFromSmartPlay(FeedItem finished, boolean inList);
+    }
+
+    @Nullable
+    private static volatile SmartPlayOrigin smartPlayOrigin;
+
+    public static void setSmartPlayOrigin(SmartPlayOrigin origin) {
+        smartPlayOrigin = origin;
+    }
+
     public static void setFilesNext(FilesNext next) {
         filesNext = next;
     }
@@ -133,7 +148,10 @@ public final class NextUpRule {
         String reason = "next in the playlist";
         FeedItem next;
         FilesNext files = filesNext;
-        FilesPick pick = files != null ? files.after(finished, keep || !asked || skipped) : null;
+        SmartPlayOrigin origin = smartPlayOrigin;
+        boolean fromSmartPlay = worldOf(finished) == NextUpPreferences.WORLD_SMART_PLAY && origin != null
+                && origin.playedFromSmartPlay(finished, contains(queue, finished.getId()));
+        FilesPick pick = files != null && !fromSmartPlay ? files.after(finished, keep || !asked || skipped) : null;
         if (pick != null) {
             return inFiles(finished, pick, auto, skipped, keep, questions);
         }

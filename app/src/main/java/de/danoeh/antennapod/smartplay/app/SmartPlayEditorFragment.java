@@ -493,12 +493,13 @@ public class SmartPlayEditorFragment extends Fragment {
             result.mixedIn = new ArrayList<>();
             Map<Long, Set<Long>> playsIn = Recordings.playsInByFeed(requireContext());
             for (Feed feed : subscribed) {
-                if (Recordings.isRecordingsFeed(feed)) {
+                if (LocalFolders.isAddedFiles(feed) || FilesOrder.isFolder(feed)) {
+                    result.recordings.add(feed.getId()); // 1.0.24: All podcasts never picks them
+                } else if (Recordings.isRecordingsFeed(feed)) {
+                    result.recordings.add(feed.getId());
                     Set<Long> chosen = playsIn.get(feed.getId());
                     if (smartPlayId >= 0 && chosen != null && chosen.contains(smartPlayId)) {
                         result.mixedIn.add(title(feed));
-                    } else {
-                        result.recordings.add(feed.getId());
                     }
                 }
             }

@@ -7,6 +7,8 @@ import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.TextUtils;
@@ -17,7 +19,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
-import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.Spinner;
 import android.widget.TextView;
@@ -37,6 +38,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.materialswitch.MaterialSwitch;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
@@ -52,8 +54,8 @@ public class ControlsSettingsFragment extends Fragment {
     private static final int[] THRESHOLD_MINUTES = {1, 2, 5, 15, 30, 60, 180, 360, 720, 1440, 2880, 10080};
     private static final int[] REWIND_SECONDS = {0, 2, 3, 5, 10, 15, 20, 30, 45, 60};
     private static final int[] INTERRUPTION_SECONDS = {0, 1, 2, 3, 5, 10};
-    private static final String[] RESUME_MODES = {ControlsPreferences.RESUME_OFF, ControlsPreferences.RESUME_ANY,
-        ControlsPreferences.RESUME_CAR};
+    private static final String[] RESUME_MODES = {ControlsPreferences.RESUME_OFF,
+        ControlsPreferences.RESUME_DROPOUT, ControlsPreferences.RESUME_ALWAYS};
 
     private View root;
 
@@ -93,7 +95,7 @@ public class ControlsSettingsFragment extends Fragment {
                 && ((AppCompatActivity) getActivity()).getSupportActionBar() != null) {
             ((AppCompatActivity) getActivity()).getSupportActionBar().setTitle(R.string.controls_title);
         }
-        showCarDevices();
+        showResumeDevices();
     }
 
     private void setupButtons(LayoutInflater inflater) {
@@ -120,24 +122,6 @@ public class ControlsSettingsFragment extends Fragment {
         notifications.setSelection(ControlsPreferences.duckNotifications() ? 1 : 0);
         notifications.setOnItemSelectedListener(listener(position ->
                 ControlsPreferences.setDuckNotifications(position == 1)));
-
-        List<String> resumeOptions = new ArrayList<>();
-        resumeOptions.add(getString(R.string.controls_reconnect_off));
-        resumeOptions.add(getString(R.string.controls_reconnect_any));
-        resumeOptions.add(getString(R.string.controls_reconnect_car));
-        Spinner reconnect = root.findViewById(R.id.controls_reconnect);
-        reconnect.setAdapter(adapter(resumeOptions));
-        int selected = 0;
-        for (int i = 0; i < RESUME_MODES.length; i++) {
-            if (RESUME_MODES[i].equals(ControlsPreferences.getResumeOnReconnect())) {
-                selected = i;
-            }
-        }
-        reconnect.setSelection(selected);
-        reconnect.setOnItemSelectedListener(listener(position -> {
-            ControlsPreferences.setResumeOnReconnect(RESUME_MODES[position]);
-            showCarDevices();
-        }));
     }
 
     private final ActivityResultLauncher<String> bluetoothPermission =
@@ -215,35 +199,36 @@ public class ControlsSettingsFragment extends Fragment {
                 .show();
     }
 
-    private void showCarDevices() {
-        View car = root.findViewById(R.id.controls_car);
-        boolean carOnly = ControlsPreferences.RESUME_CAR.equals(ControlsPreferences.getResumeOnReconnect());
-        car.setVisibility(carOnly ? View.VISIBLE : View.GONE);
-        LinearLayout list = root.findViewById(R.id.controls_car_list);
+    /** 1.0.24: each Bluetooth device Zennor has played through, and wired headphones, with its own choice. */
+    private void showResumeDevices() {
+        AudioManager audio = (AudioManager) requireContext().getSystemService(Context.AUDIO_SERVICE);
+        if (audio != null) {
+            for (AudioDeviceInfo device : audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+                if (ControlsPreferences.isBluetooth(device.getType()) && device.getProductName() != null) {
+                    ControlsPreferences.rememberDevice(device.getProductName().toString());
+                }
+            }
+        }
+        LinearLayout list = root.findViewById(R.id.controls_reconnect_list);
         list.removeAllViews();
         Set<String> known = new TreeSet<>(ControlsPreferences.getKnownDevices());
-        Set<String> chosen = ControlsPreferences.getCarDevices();
-        if (known.isEmpty()) {
-            TextView none = new TextView(requireContext());
-            none.setText(R.string.controls_car_none);
-            list.addView(none);
-            return;
-        }
+        root.findViewById(R.id.controls_reconnect_none).setVisibility(known.isEmpty() ? View.VISIBLE : View.GONE);
         for (String name : known) {
-            CheckBox box = new CheckBox(requireContext());
-            box.setText(name);
-            box.setChecked(chosen.contains(name));
-            box.setOnCheckedChangeListener((button, checked) -> {
-                Set<String> devices = ControlsPreferences.getCarDevices();
-                if (checked) {
-                    devices.add(name);
-                } else {
-                    devices.remove(name);
-                }
-                ControlsPreferences.setCarDevices(devices);
-            });
-            list.addView(box);
+            addResumeRow(list, name, name);
         }
+        addResumeRow(list, getString(R.string.controls_reconnect_wired), null);
+    }
+
+    private void addResumeRow(LinearLayout list, String label, @Nullable String bluetoothName) {
+        List<String> options = new ArrayList<>();
+        options.add(getString(R.string.controls_reconnect_off));
+        options.add(getString(R.string.controls_reconnect_dropout));
+        options.add(getString(R.string.controls_reconnect_always));
+        Spinner spinner = addRow(list, label);
+        spinner.setAdapter(adapter(options));
+        spinner.setSelection(Arrays.asList(RESUME_MODES).indexOf(ControlsPreferences.getResumeMode(bluetoothName)));
+        spinner.setOnItemSelectedListener(listener(position ->
+                ControlsPreferences.setResumeMode(bluetoothName, RESUME_MODES[position])));
     }
 
     private void setupRewind(LayoutInflater inflater) {
