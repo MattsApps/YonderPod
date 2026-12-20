@@ -34,6 +34,48 @@ public abstract class NetworkUtils {
         }
     }
 
+    /**
+     * 1.0.25: no network that Android has confirmed reaches the internet (aeroplane mode, no signal, Wi-Fi
+     * without internet). Used only for what streams: the playlist's clouds, Stream buttons, the offline message
+     * and offline skipping. networkAvailable() below said "connected" in aeroplane mode on Matt's Samsung.
+     */
+    /** 1.0.25: what isOffline() saw, for the log (offline-log.command). */
+    public static String describeNetwork() {
+        ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (cm == null) {
+            return "no connectivity manager";
+        }
+        Network network = cm.getActiveNetwork();
+        if (network == null) {
+            return "no active network";
+        }
+        NetworkCapabilities capabilities = cm.getNetworkCapabilities(network);
+        if (capabilities == null) {
+            return "active network " + network + ", no capabilities";
+        }
+        return "active network " + network + ", internet "
+                + capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) + ", validated "
+                + capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) + ", wifi "
+                + capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) + ", cellular "
+                + capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) + ", vpn "
+                + capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN);
+    }
+
+    public static boolean isOffline() {
+        ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (cm == null) {
+            return false;
+        }
+        Network network = cm.getActiveNetwork();
+        if (network == null) {
+            return true;
+        }
+        NetworkCapabilities capabilities = cm.getNetworkCapabilities(network);
+        return capabilities == null
+                || !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                || !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+    }
+
     public static boolean networkAvailable() {
         ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
         NetworkInfo info = cm.getActiveNetworkInfo();

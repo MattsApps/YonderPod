@@ -123,6 +123,7 @@ public final class Books {
     public static void setBook(Context context, Feed feed, boolean book) {
         SmartPlayStore store = SmartPlayStore.getInstance(context);
         store.setBookState(feed.getId(), book, false);
+        DownloadSettingsRepository.getInstance(context).bookChanged(feed.getId(), book);
         FeedPreferences preferences = feed.getPreferences();
         try {
             if (preferences != null) {

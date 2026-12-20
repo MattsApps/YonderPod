@@ -16,6 +16,11 @@ public final class DownloadPlanner {
     }
 
     public static DownloadPlan plan(ShowDownloadSettings settings, List<DownloadEpisode> episodes, long now) {
+        if (settings.getMode().streams()) {
+            // 1.0.25: a streaming show keeps whatever it already has downloaded (they play as downloads);
+            // they only go if the listener says yes to "Delete downloaded episodes?" or deletes them.
+            return new DownloadPlan(new ArrayList<>(), new ArrayList<>());
+        }
         List<DownloadEpisode> toDelete = new ArrayList<>();
         Set<Long> deleted = new HashSet<>();
         long cutoff = settings.getDeleteOlderThanDays() > 0

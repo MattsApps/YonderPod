@@ -132,6 +132,16 @@
                     app:tint="?attr/colorOnSurfaceVariant"
                     app:srcCompat="@drawable/ic_playlist_play" />
 
+                <!-- 1.0.25: a playlist row that will stream (not downloaded). -->
+                <ImageView
+                    android:id="@+id/ivStreams"
+                    android:layout_width="12sp"
+                    android:layout_height="12sp"
+                    android:contentDescription="@string/stream_label"
+                    android:visibility="gone"
+                    app:tint="?attr/colorOnSurfaceVariant"
+                    app:srcCompat="@drawable/ic_cloud" />
+
                 <TextView
                     android:id="@+id/separatorIcons"
                     android:layout_width="wrap_content"

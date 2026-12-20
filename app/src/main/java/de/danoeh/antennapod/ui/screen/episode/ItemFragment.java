@@ -9,18 +9,12 @@ import android.view.LayoutInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
-import android.widget.TextView;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import com.bumptech.glide.Glide;
 import com.bumptech.glide.load.resource.bitmap.FitCenter;
 import com.bumptech.glide.load.resource.bitmap.RoundedCorners;
 import com.bumptech.glide.request.RequestOptions;
-import com.skydoves.balloon.ArrowOrientation;
-import com.skydoves.balloon.ArrowOrientationRules;
-import com.skydoves.balloon.Balloon;
-import com.skydoves.balloon.BalloonAnimation;
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.actionbutton.CancelDownloadActionButton;
 import de.danoeh.antennapod.actionbutton.DeleteActionButton;
@@ -52,15 +46,12 @@ import de.danoeh.antennapod.playback.service.PlaybackController;
 import de.danoeh.antennapod.playback.service.Media3PlaybackService;
 import de.danoeh.antennapod.playback.service.PlaybackStatus;
 import de.danoeh.antennapod.storage.database.DBReader;
-import de.danoeh.antennapod.storage.preferences.UsageStatistics;
-import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.ui.appstartintent.OnlineFeedviewActivityStarter;
 import de.danoeh.antennapod.ui.cleaner.ShownotesCleaner;
 import de.danoeh.antennapod.ui.common.Converter;
 import de.danoeh.antennapod.ui.common.DateFormatter;
 import de.danoeh.antennapod.ui.common.ImagePlaceholder;
 import de.danoeh.antennapod.smartplay.app.TendRows;
-import de.danoeh.antennapod.ui.common.ThemeUtils;
 import de.danoeh.antennapod.ui.episodes.ImageResourceUtils;
 import de.danoeh.antennapod.ui.screen.feed.FeedItemlistFragment;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
@@ -71,8 +62,6 @@ import org.greenrobot.eventbus.EventBus;
 import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
 
-import java.util.Collections;
-import java.util.Locale;
 
 /**
  * Displays information about a FeedItem and actions.
@@ -155,11 +144,7 @@ public class ItemFragment extends Fragment {
         registerForContextMenu(viewBinding.webvDescription);
         viewBinding.imgvCover.setOnClickListener(v -> openPodcast());
         viewBinding.butAction1.setOnClickListener(v -> {
-            if (actionButton1 instanceof StreamActionButton && !UserPreferences.isStreamOverDownload()
-                    && UsageStatistics.hasSignificantBiasTo(UsageStatistics.ACTION_STREAM)) {
-                showOnDemandConfigBalloon(true);
-                return;
-            } else if (actionButton1 == null) {
+            if (actionButton1 == null) {
                 return; // Not loaded yet
             }
             if (playsInSmartPlayList()) {
@@ -170,11 +155,7 @@ public class ItemFragment extends Fragment {
             actionButton1.onClick(getContext());
         });
         viewBinding.butAction2.setOnClickListener(v -> {
-            if (actionButton2 instanceof DownloadActionButton && UserPreferences.isStreamOverDownload()
-                    && UsageStatistics.hasSignificantBiasTo(UsageStatistics.ACTION_DOWNLOAD)) {
-                showOnDemandConfigBalloon(false);
-                return;
-            } else if (actionButton2 == null) {
+            if (actionButton2 == null) {
                 return; // Not loaded yet
             }
             actionButton2.onClick(getContext());
@@ -188,41 +169,6 @@ public class ItemFragment extends Fragment {
             return true;
         });
         return viewBinding.getRoot();
-    }
-
-    private void showOnDemandConfigBalloon(boolean offerStreaming) {
-        final boolean isLocaleRtl = TextUtils.getLayoutDirectionFromLocale(Locale.getDefault())
-                == View.LAYOUT_DIRECTION_RTL;
-        final Balloon balloon = new Balloon.Builder(getContext())
-                .setArrowOrientation(ArrowOrientation.TOP)
-                .setArrowOrientationRules(ArrowOrientationRules.ALIGN_FIXED)
-                .setArrowPosition(0.25f + ((isLocaleRtl ^ offerStreaming) ? 0f : 0.5f))
-                .setWidthRatio(1.0f)
-                .setMarginLeft(8)
-                .setMarginRight(8)
-                .setBackgroundColor(ThemeUtils.getColorFromAttr(colours(), R.attr.colorSecondary))
-                .setBalloonAnimation(BalloonAnimation.OVERSHOOT)
-                .setLayout(R.layout.popup_bubble_view)
-                .setDismissWhenTouchOutside(true)
-                .setLifecycleOwner(this)
-                .build();
-        final Button positiveButton = balloon.getContentView().findViewById(R.id.balloon_button_positive);
-        final Button negativeButton = balloon.getContentView().findViewById(R.id.balloon_button_negative);
-        final TextView message = balloon.getContentView().findViewById(R.id.balloon_message);
-        message.setText(offerStreaming
-                ? R.string.on_demand_config_stream_text : R.string.on_demand_config_download_text);
-        positiveButton.setOnClickListener(v1 -> {
-            UserPreferences.setStreamOverDownload(offerStreaming);
-            // Update all visible lists to reflect new streaming action button
-            EventBus.getDefault().post(new FeedItemEvent(Collections.emptyList(), true));
-            EventBus.getDefault().post(new MessageEvent(getString(R.string.on_demand_config_setting_changed)));
-            balloon.dismiss();
-        });
-        negativeButton.setOnClickListener(v1 -> {
-            UsageStatistics.doNotAskAgain(UsageStatistics.ACTION_STREAM); // Type does not matter. Both are silenced.
-            balloon.dismiss();
-        });
-        balloon.showAlignBottom(viewBinding.butAction1, 0, (int) (-12 * getResources().getDisplayMetrics().density));
     }
 
     @Override

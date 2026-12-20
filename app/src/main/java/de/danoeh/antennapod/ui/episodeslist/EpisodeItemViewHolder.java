@@ -52,6 +52,8 @@ public class EpisodeItemViewHolder extends RecyclerView.ViewHolder {
     public final ImageView isInQueue;
     private final ImageView isVideo;
     public final ImageView isFavorite;
+    /** 1.0.25: shown on playlist rows that will stream (PlaylistRow). */
+    public final ImageView streams;
     private final ProgressBar progressBar;
     public final View secondaryActionButton;
     public final ImageView secondaryActionIcon;
@@ -80,6 +82,7 @@ public class EpisodeItemViewHolder extends RecyclerView.ViewHolder {
         isInQueue = itemView.findViewById(R.id.ivInPlaylist);
         isVideo = itemView.findViewById(R.id.ivIsVideo);
         isFavorite = itemView.findViewById(R.id.isFavorite);
+        streams = itemView.findViewById(R.id.ivStreams);
         size = itemView.findViewById(R.id.size);
         separatorIcons = itemView.findViewById(R.id.separatorIcons);
         secondaryActionProgress = itemView.findViewById(R.id.secondaryActionProgress);
@@ -113,6 +116,7 @@ public class EpisodeItemViewHolder extends RecyclerView.ViewHolder {
                 DateFormatter.formatForAccessibility(item.getPubDate()), localFile));
         isFavorite.setVisibility(item.isTagged(FeedItem.TAG_FAVORITE) ? View.VISIBLE : View.GONE);
         isInQueue.setVisibility(item.isTagged(FeedItem.TAG_QUEUE) ? View.VISIBLE : View.GONE);
+        streams.setVisibility(View.GONE);
         container.setAlpha(item.isPlayed() ? 0.5f : 1.0f);
 
         ItemActionButton actionButton = ItemActionButton.forItem(item);
@@ -210,6 +214,7 @@ public class EpisodeItemViewHolder extends RecyclerView.ViewHolder {
         isVideo.setVisibility(View.GONE);
         isFavorite.setVisibility(View.GONE);
         isInQueue.setVisibility(View.GONE);
+        streams.setVisibility(View.GONE);
         title.setText("███████");
         pubDate.setText("████");
         duration.setText("████");
@@ -271,7 +276,8 @@ public class EpisodeItemViewHolder extends RecyclerView.ViewHolder {
     public void hideSeparatorIfNecessary() {
         boolean hasIcons = isInQueue.getVisibility() == View.VISIBLE
                 || isVideo.getVisibility() == View.VISIBLE
-                || isFavorite.getVisibility() == View.VISIBLE;
+                || isFavorite.getVisibility() == View.VISIBLE
+                || streams.getVisibility() == View.VISIBLE;
         separatorIcons.setVisibility(hasIcons ? View.VISIBLE : View.GONE);
     }
 }

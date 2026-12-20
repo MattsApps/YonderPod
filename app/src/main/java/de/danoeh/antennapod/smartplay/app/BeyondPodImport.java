@@ -365,7 +365,7 @@ public final class BeyondPodImport {
             if (show.alreadyFollowed) {
                 continue;
             }
-            downloads.set(feed.getId(), show.settings);
+            downloads.setImported(feed.getId(), show.settings); // 1.0.25: matching BeyondPod's defaults follows the usual
             FeedPreferences preferences = feed.getPreferences();
             if (preferences != null && !show.categories.isEmpty()) {
                 preferences.getTags().addAll(show.categories);

@@ -61,6 +61,8 @@ public class Media3MediaButtonReceiver extends MediaButtonReceiver {
                     Log.d(TAG, "Next up: " + (choice.item != null ? choice.item.getTitle() : "nothing"));
                     if (choice.item != null) {
                         handleIntentAndMaybeStartTheService(context, intent);
+                    } else if (choice.offline) {
+                        NextUpRule.sayOffline(context);
                     } else if (choice.nothingNewShow != null) {
                         NextUpRule.sayNothingNew(context, choice.nothingNewShow);
                     }

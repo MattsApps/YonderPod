@@ -10,6 +10,7 @@ import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.model.playback.Playable;
+import de.danoeh.antennapod.net.common.NetworkUtils;
 import de.danoeh.antennapod.playback.service.PlaybackStatus;
 import de.danoeh.antennapod.smartplay.app.RecordingGaps;
 import de.danoeh.antennapod.ui.common.Converter;
@@ -57,6 +58,22 @@ final class PlaylistRow {
         holder.secondaryActionButton.setContentDescription(context.getString(
                 playing ? R.string.pause_label : R.string.play_label));
         holder.secondaryActionButton.setOnClickListener(onPlay);
+        // 1.0.25: a small cloud on rows that will stream; offline, they fade (downloaded rows are unchanged).
+        boolean streams = willStream(item);
+        holder.streams.setVisibility(streams ? View.VISIBLE : View.GONE);
+        holder.hideSeparatorIfNecessary();
+        if (streams && NetworkUtils.isOffline()) {
+            holder.container.setAlpha(OFFLINE_ALPHA);
+        }
+    }
+
+    private static final float OFFLINE_ALPHA = 0.4f;
+
+    /** Not downloaded, so playing it needs the internet (folders, books on the phone and recordings don't). */
+    static boolean willStream(FeedItem item) {
+        FeedMedia media = item.getMedia();
+        return media != null && !media.isDownloaded() && !media.isLiveRadio()
+                && (item.getFeed() == null || !item.getFeed().isLocalFeed());
     }
 
     static void showLeft(EpisodeItemViewHolder holder, int duration, int position) {

@@ -240,14 +240,10 @@ public class WelcomeActivity extends AppCompatActivity {
                 title.setText(R.string.welcome_download_title);
                 body.setText(R.string.welcome_download_body);
                 boolean streaming = DownloadSettingsRepository.getInstance(this).getDefaults().getMode().streams();
-                action(actions, R.string.welcome_download, R.string.welcome_download_why, !streaming, () -> {
-                    setStreamingDefault(false);
-                    refreshPage();
-                });
-                action(actions, R.string.welcome_stream, R.string.welcome_stream_why, streaming, () -> {
-                    setStreamingDefault(true);
-                    refreshPage();
-                });
+                action(actions, R.string.welcome_download, R.string.welcome_download_why, !streaming, () ->
+                        setStreamingDefault(false));
+                action(actions, R.string.welcome_stream, R.string.welcome_stream_why, streaming, () ->
+                        setStreamingDefault(true));
                 break;
             case 4:
                 title.setText(R.string.welcome_free_title);
@@ -266,21 +262,19 @@ public class WelcomeActivity extends AppCompatActivity {
         }
     }
 
+    /**
+     * 1.0.25: the same choice as Usual download settings in Tune. Stream always streams now (it used to do
+     * nothing if the usual mode was manual, work backwards or ignore); every show that follows the usual
+     * settings changes with it, so it's saved off the main thread.
+     */
     private void setStreamingDefault(boolean stream) {
         DownloadSettingsRepository repository = DownloadSettingsRepository.getInstance(this);
-        ShowDownloadSettings defaults = repository.getDefaults();
-        DownloadMode mode = defaults.getMode();
-        if (stream && mode == DownloadMode.LATEST) {
-            mode = DownloadMode.STREAM_LATEST;
-        } else if (stream && mode == DownloadMode.IN_ORDER) {
-            mode = DownloadMode.STREAM_IN_ORDER;
-        } else if (!stream && mode == DownloadMode.STREAM_LATEST) {
-            mode = DownloadMode.LATEST;
-        } else if (!stream && mode == DownloadMode.STREAM_IN_ORDER) {
-            mode = DownloadMode.IN_ORDER;
-        }
-        repository.setDefaults(new ShowDownloadSettings(mode, defaults.getEpisodeCount(), defaults.getKeepAtMost(),
-                defaults.getDeleteOlderThanDays(), defaults.isAllowDeletions()));
+        new Thread(() -> {
+            ShowDownloadSettings defaults = repository.getDefaults();
+            DownloadMode mode = stream ? defaults.getMode().toStream() : defaults.getMode().toDownload();
+            repository.setDefaults(defaults.withMode(mode));
+            runOnUiThread(this::refreshPage);
+        }, "WelcomeDownloads").start();
     }
 
     private void action(LinearLayout parent, int label, int why, boolean primary, Runnable onClick) {

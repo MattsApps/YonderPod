@@ -604,8 +604,8 @@
     <string name="smartplay_restore_draft">Restore draft</string>
     <string name="download_settings_title">Downloads</string>
     <string name="download_settings_edit">Edit download settings</string>
-    <string name="download_defaults_title">Defaults for new shows</string>
-    <string name="download_defaults_link">Change the defaults for new shows</string>
+    <string name="download_defaults_title">Usual download settings</string>
+    <string name="download_defaults_link">Change the usual download settings</string>
     <string name="download_mode_label">Download mode</string>
     <string name="download_list_order_label">List episodes</string>
     <string name="download_list_newest">Newest first</string>
@@ -626,6 +626,15 @@
     <string name="download_age_label">Delete episodes older than this many days (blank = never)</string>
     <string name="download_allow_deletions">Allow episode deletions</string>
     <string name="download_allow_deletions_summary">Off protects every episode of this show from automatic deletion</string>
+    <!-- 1.0.25: set and forget -->
+    <string name="download_same_as_usual_download">Same as usual (download)</string>
+    <string name="download_same_as_usual_stream">Same as usual (stream)</string>
+    <string name="download_same_as_usual_summary">Follows your usual download settings in Tune.</string>
+    <string name="download_summary_same_as_usual">Same as usual: %1$s</string>
+    <string name="download_choice_stream_why">New episodes play over the internet and take no space.</string>
+    <string name="download_switch_delete_question">Delete downloaded episodes?</string>
+    <string name="download_switch_delete_button">Delete</string>
+    <string name="playlist_offline_not_downloaded">This one isn\'t downloaded, and you\'re offline.</string>
     <string name="download_safety_note">Half-played episodes, favourites and episodes in the current Smart Play list are never deleted automatically.</string>
     <string name="download_mark_all">Mark all as downloaded</string>
     <string name="download_mark_all_summary">Start from now: only episodes published after this are downloaded</string>
@@ -1496,7 +1505,7 @@
     <string name="tune_category_schedules">Category schedules</string>
     <string name="tune_category_own">%1$d own</string>
     <string name="tune_downloads">Downloads</string>
-    <string name="tune_download_defaults">Defaults for new shows</string>
+    <string name="tune_download_defaults">Usual download settings</string>
     <string name="tune_auto_download">Automatic download</string>
     <string name="tune_storage">Storage, mobile data and clean-up</string>
     <string name="tune_sleep">Sleep</string>
@@ -1944,7 +1953,7 @@
     <string name="help_words_category_schedules">category, categories, schedule, update, refresh</string>
     <string name="help_words_wifi">wifi, wireless, mobile data, cellular, data, update</string>
     <string name="help_words_charging">charging, charger, battery, power, update</string>
-    <string name="help_words_download_defaults">download, how many, keep, delete, order, oldest, newest, in order, new shows, mode, latest</string>
+    <string name="help_words_download_defaults">download, stream, usual, same as usual, how many, keep, delete, order, oldest, newest, in order, new shows, mode, latest</string>
     <string name="help_words_auto_download">download, automatic, auto, new episodes</string>
     <string name="help_words_storage">storage, space, full, sd card, mobile data, wifi, delete, clean</string>
     <string name="help_words_shake">sleep, timer, shake, more time, extend</string>
@@ -2026,7 +2035,7 @@
     <string name="help_topic_find_station">Finding a radio station</string>
     <string name="help_about_find_station">Search the station directory or paste a stream link. Some stations are offline or only play in their own country.</string>
     <string name="help_topic_subscriptions">How following a show works</string>
-    <string name="help_about_subscriptions">What following means, the new and downloaded counts beside each show, and why episodes list newest first (change it in Tune → Defaults for new shows, or with Sort on a show\'s page).</string>
+    <string name="help_about_subscriptions">What following means, the new and downloaded counts beside each show, and why episodes list newest first (change it in Tune → Usual download settings, or with Sort on a show\'s page).</string>
     <string name="help_topic_show_menu">Refreshing, changing or deleting a show</string>
     <string name="help_about_show_menu">Long-press a show in Podcasts Tend, or use ⋮ on its page: Refresh checks it now and downloads by its own download settings; Download settings; Category; Delete show. Books and folders in Files Tend have Refresh on their long press too. Deleting stops it straight away if it\'s playing and deletes its downloads at once.</string>
     <string name="help_topic_categories">Categories</string>
@@ -2036,7 +2045,7 @@
     <string name="help_topic_download_modes">Download modes</string>
     <string name="help_about_download_modes">Manual, latest, in order, work backwards and the rest, and when to use each.</string>
     <string name="help_topic_show_downloads">Managing a show\'s downloads</string>
-    <string name="help_about_show_downloads">How many to download, how many to keep, deleting by age, and the defaults for new shows.</string>
+    <string name="help_about_show_downloads">How many to download, how many to keep, deleting by age, and the usual download settings that every show follows unless you change it.</string>
     <string name="help_topic_schedules">Refresh schedules</string>
     <string name="help_about_schedules">The daily refresh time, Wi-Fi and charging, and a schedule for each category.</string>
     <string name="help_topic_streaming">Streaming or downloading</string>
@@ -2071,6 +2080,8 @@
     <string name="help_about_radio_record">Record a station\'s show and hear it once it\'s saved, whenever suits you, wherever you are.</string>
     <string name="help_topic_radio_saving">How recordings are saved</string>
     <string name="help_about_radio_saving">Quick burst or recorded live, the alarms permission, Wi-Fi or mobile data, and what “Missed” means.</string>
+    <string name="help_topic_radio_rights">Rights messages instead of a show</string>
+    <string name="help_about_radio_rights">Some stations replace certain shows with a rights message for listeners overseas. Zennor records what the station sends.</string>
     <string name="help_topic_radio_waiting">Recordings waiting for the show to end</string>
     <string name="help_about_radio_waiting">A recording plays as soon as the whole show is saved. If it was cut short while the show was still on, the part already saved waits until the show has ended, so you hear it all at once. “Listen now anyway” plays it straight away.</string>
     <string name="help_topic_radio_keeping">Recordings are for listening later</string>

@@ -23,7 +23,7 @@ import de.danoeh.antennapod.smartplay.schedule.UpdateSchedule;
 
 public class SmartPlayStore extends SQLiteOpenHelper {
     private static final String DATABASE_NAME = "smartplay.db";
-    private static final int DATABASE_VERSION = 6;
+    private static final int DATABASE_VERSION = 7;
     private static final String TABLE_BOOKS = "books";
     private static final String TABLE_BOOKMARKS = "bookmarks";
     private static final String KEY_IS_BOOK = "is_book";
@@ -56,6 +56,9 @@ public class SmartPlayStore extends SQLiteOpenHelper {
     private static final String KEY_KEEP = "keep_at_most";
     private static final String KEY_AGE_DAYS = "delete_older_than_days";
     private static final String KEY_ALLOW_DELETIONS = "allow_deletions";
+    /** 1.0.25: 1 = the show follows the usual download settings, 0 = its own, -1 = not worked out yet. */
+    private static final String KEY_FOLLOWS_USUAL = "follows_usual";
+    public static final int FOLLOWS_USUAL_UNKNOWN = -1;
     private static final String TABLE = "smart_plays";
     private static final String KEY_ID = "id";
     private static final String KEY_NAME = "name";
@@ -106,6 +109,7 @@ public class SmartPlayStore extends SQLiteOpenHelper {
         createLocalTables(db);
         createBookTables(db);
         addKeepAhead(db);
+        addFollowsUsual(db);
     }
 
     @Override
@@ -125,6 +129,9 @@ public class SmartPlayStore extends SQLiteOpenHelper {
         if (oldVersion < 6) {
             addKeepAhead(db);
         }
+        if (oldVersion < 7) {
+            addFollowsUsual(db);
+        }
     }
 
     private static void createBookTables(SQLiteDatabase db) {
@@ -139,6 +146,15 @@ public class SmartPlayStore extends SQLiteOpenHelper {
                 + KEY_POSITION + " INTEGER NOT NULL, "
                 + KEY_NOTE + " TEXT NOT NULL, "
                 + KEY_CREATED + " INTEGER NOT NULL)");
+    }
+
+    /**
+     * 1.0.25: shows saved before "Same as usual" existed are left as not worked out (-1), also when an older
+     * backup is restored; DownloadSettingsRepository decides them the first time it reads them.
+     */
+    private static void addFollowsUsual(SQLiteDatabase db) {
+        db.execSQL("ALTER TABLE " + TABLE_DOWNLOAD_SETTINGS + " ADD COLUMN " + KEY_FOLLOWS_USUAL
+                + " INTEGER NOT NULL DEFAULT " + FOLLOWS_USUAL_UNKNOWN);
     }
 
     private static void addKeepAhead(SQLiteDatabase db) {
@@ -415,7 +431,25 @@ public class SmartPlayStore extends SQLiteOpenHelper {
         return result;
     }
 
-    public synchronized void setDownloadSettings(long feedId, ShowDownloadSettings settings) {
+    /** 1.0.25: which shows follow the usual download settings (1), have their own (0) or aren't worked out. */
+    public synchronized Map<Long, Integer> getFollowsUsual() {
+        Map<Long, Integer> result = new HashMap<>();
+        try (Cursor cursor = getReadableDatabase().query(TABLE_DOWNLOAD_SETTINGS,
+                new String[] {KEY_FEED_ID, KEY_FOLLOWS_USUAL}, null, null, null, null, null)) {
+            while (cursor.moveToNext()) {
+                result.put(cursor.getLong(0), cursor.getInt(1));
+            }
+        }
+        return result;
+    }
+
+    /** 1.0.25: an AntennaPod database was restored, so every show's settings are worked out again. */
+    public synchronized void clearAllDownloadSettings() {
+        getWritableDatabase().delete(TABLE_DOWNLOAD_SETTINGS, null, null);
+        getWritableDatabase().delete(TABLE_DOWNLOAD_HISTORY, null, null);
+    }
+
+    public synchronized void setDownloadSettings(long feedId, ShowDownloadSettings settings, boolean followsUsual) {
         ContentValues values = new ContentValues();
         values.put(KEY_FEED_ID, feedId);
         values.put(KEY_MODE, settings.getMode().name());
@@ -423,6 +457,7 @@ public class SmartPlayStore extends SQLiteOpenHelper {
         values.put(KEY_KEEP, settings.getKeepAtMost());
         values.put(KEY_AGE_DAYS, settings.getDeleteOlderThanDays());
         values.put(KEY_ALLOW_DELETIONS, settings.isAllowDeletions() ? 1 : 0);
+        values.put(KEY_FOLLOWS_USUAL, followsUsual ? 1 : 0);
         getWritableDatabase().insertWithOnConflict(TABLE_DOWNLOAD_SETTINGS, null, values,
                 SQLiteDatabase.CONFLICT_REPLACE);
     }

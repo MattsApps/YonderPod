@@ -397,6 +397,8 @@ public class MediaLibrarySessionCallback implements MediaLibraryService.MediaLib
                         + " (no smart play rebuild)");
                 if (choice.item != null) {
                     media = choice.item.getMedia();
+                } else if (choice.offline && !fallbackToRecentEpisode) {
+                    NextUpRule.sayOffline(context);
                 } else if (choice.nothingNewShow != null && !fallbackToRecentEpisode) {
                     NextUpRule.sayNothingNew(context, choice.nothingNewShow);
                 }

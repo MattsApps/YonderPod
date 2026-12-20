@@ -1,6 +1,9 @@
 package de.danoeh.antennapod.ui.screen.queue;
 
 import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.content.DialogInterface;
 import android.content.SharedPreferences;
 import android.os.Bundle;
@@ -43,6 +46,8 @@ import java.util.Collections;
 import java.util.List;
 
 import de.danoeh.antennapod.R;
+import de.danoeh.antennapod.net.common.NetworkUtils;
+import de.danoeh.antennapod.net.download.serviceinterface.DownloadServiceInterface;
 import de.danoeh.antennapod.actionbutton.PauseActionButton;
 import de.danoeh.antennapod.playback.service.PlaybackStatus;
 import de.danoeh.antennapod.smartplay.app.SmartPlayHours;
@@ -126,6 +131,73 @@ public class QueueFragment extends Fragment implements MaterialToolbar.OnMenuIte
         super.onStart();
         loadItems();
         EventBus.getDefault().register(this);
+        shownOffline = NetworkUtils.isOffline();
+        watchNetwork(true);
+    }
+
+    /**
+     * 1.0.25: cloud rows fade when the phone goes offline and come back when it's online again. Android tells
+     * us a network was lost a moment before it stops being the active one, so the rows are looked at again
+     * a little later rather than straight away (found in testing: they didn't fade in aeroplane mode).
+     */
+    private final ConnectivityManager.NetworkCallback networkCallback = new ConnectivityManager.NetworkCallback() {
+        @Override
+        public void onAvailable(@NonNull Network network) {
+            refreshRowsSoon();
+        }
+
+        @Override
+        public void onLost(@NonNull Network network) {
+            refreshRowsSoon();
+        }
+
+        @Override
+        public void onCapabilitiesChanged(@NonNull Network network, @NonNull NetworkCapabilities capabilities) {
+            refreshRowsSoon(); // the internet confirmed (or lost) after connecting
+        }
+    };
+
+    private static final long NETWORK_SETTLE_MILLIS = 1500;
+    private final Runnable refreshRows = this::refreshRowsIfChanged;
+    /** Only redrawn when offline or online actually changes (capabilities change often, signal included). */
+    private volatile Boolean shownOffline;
+
+    private void refreshRowsSoon() {
+        View view = getView();
+        if (view != null) {
+            view.removeCallbacks(refreshRows);
+            view.postDelayed(refreshRows, NETWORK_SETTLE_MILLIS);
+        }
+    }
+
+    private void refreshRowsIfChanged() {
+        boolean offline = NetworkUtils.isOffline();
+        Log.d("OfflineRows", "Network changed: offline " + offline + ", shown " + shownOffline + " ("
+                + NetworkUtils.describeNetwork() + ")");
+        if (shownOffline != null && shownOffline == offline) {
+            return;
+        }
+        shownOffline = offline;
+        if (recyclerAdapter != null && isAdded()) {
+            recyclerAdapter.notifyDataSetChanged();
+        }
+    }
+
+    private void watchNetwork(boolean watch) {
+        ConnectivityManager manager = (ConnectivityManager) requireContext()
+                .getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (manager == null) {
+            return;
+        }
+        try {
+            if (watch) {
+                manager.registerDefaultNetworkCallback(networkCallback);
+            } else {
+                manager.unregisterNetworkCallback(networkCallback);
+            }
+        } catch (RuntimeException e) {
+            Log.d(TAG, "Network watch: " + e.getMessage());
+        }
     }
 
     @Override
@@ -140,6 +212,7 @@ public class QueueFragment extends Fragment implements MaterialToolbar.OnMenuIte
     public void onStop() {
         super.onStop();
         EventBus.getDefault().unregister(this);
+        watchNetwork(false);
         if (disposable != null) {
             disposable.dispose();
         }
@@ -568,6 +641,11 @@ public class QueueFragment extends Fragment implements MaterialToolbar.OnMenuIte
         if (item == null || item.getMedia() == null) {
             return;
         }
+        if (PlaylistRow.willStream(item) && NetworkUtils.isOffline()) {
+            // 1.0.25: a faded cloud row, offline.
+            EventBus.getDefault().post(new MessageEvent(getString(R.string.playlist_offline_not_downloaded)));
+            return;
+        }
         if (PlaybackStatus.isCurrentlyPlaying(item.getMedia())) {
             new PauseActionButton(item).onClick(requireContext());
         } else {
@@ -584,6 +662,12 @@ public class QueueFragment extends Fragment implements MaterialToolbar.OnMenuIte
         boolean downloaded = item.getMedia() != null && item.getMedia().isDownloaded();
         boolean favourite = item.isTagged(FeedItem.TAG_FAVORITE);
         menu.getMenu().findItem(R.id.remove_item).setVisible(downloaded);
+        // 1.0.25: not downloaded (and not downloading): both Download and Stream.
+        boolean offer = item.getMedia() != null && !downloaded
+                && (item.getFeed() == null || !item.getFeed().isLocalFeed())
+                && !DownloadServiceInterface.get().isDownloadingEpisode(item.getMedia().getDownloadUrl());
+        menu.getMenu().findItem(R.id.download_item).setVisible(offer);
+        menu.getMenu().findItem(R.id.stream_item).setVisible(offer);
         menu.getMenu().findItem(R.id.add_to_favorites_item).setVisible(!favourite);
         menu.getMenu().findItem(R.id.remove_from_favorites_item).setVisible(favourite);
         menu.getMenu().findItem(R.id.share_item).setVisible(item.getFeed() == null || !item.getFeed().isLocalFeed());

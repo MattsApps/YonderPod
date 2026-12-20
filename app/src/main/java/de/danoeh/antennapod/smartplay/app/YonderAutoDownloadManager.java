@@ -65,6 +65,8 @@ public class YonderAutoDownloadManager extends AutoDownloadManager {
                     .apply();
         }
         EventBus.getDefault().register(this);
+        // 1.0.25: episode rows read each show's download or stream setting from memory, so load it early.
+        executor.execute(settings::getAll);
     }
 
     @Override

@@ -8,8 +8,10 @@ import androidx.annotation.StringRes;
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.model.feed.FeedMedia;
+import org.greenrobot.eventbus.EventBus;
+import de.danoeh.antennapod.event.MessageEvent;
+import de.danoeh.antennapod.net.common.NetworkUtils;
 import de.danoeh.antennapod.playback.service.PlaybackServiceStarter;
-import de.danoeh.antennapod.storage.preferences.UsageStatistics;
 
 public class StreamActionButton extends ItemActionButton {
 
@@ -35,7 +37,11 @@ public class StreamActionButton extends ItemActionButton {
         if (media == null) {
             return;
         }
-        UsageStatistics.logAction(UsageStatistics.ACTION_STREAM);
+        if (!media.isDownloaded() && NetworkUtils.isOffline()) {
+            // 1.0.25: every Stream button (show page, episode page, long press) says why instead of failing.
+            EventBus.getDefault().post(new MessageEvent(context.getString(R.string.playlist_offline_not_downloaded)));
+            return;
+        }
 
         RadioRoute.beforePlay(item);
         FilesRoute.beforePlay(item);

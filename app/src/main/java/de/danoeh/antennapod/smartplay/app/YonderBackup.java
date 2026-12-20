@@ -373,6 +373,10 @@ public final class YonderBackup {
                 && version(recordings) > RecordingStore.getInstance(context).getReadableDatabase().getVersion()) {
             throw new TooNewException();
         }
+        if (summary.kind == Kind.ANTENNAPOD) {
+            // 1.0.25: shows are worked out again from their own AntennaPod settings at the next start.
+            DownloadSettingsRepository.forgetForAntennaPodRestore(context);
+        }
         Set<Long> downloadAgain = forgetMissingDownloads(main);
         if (smartPlays.exists()) {
             downloadAgain.addAll(forgetPastDownloads(main, downloadingShows(smartPlays)));

@@ -98,6 +98,16 @@ public class DownloadPlannerTest {
     }
 
     @Test
+    public void streamingKeepsWhatIsAlreadyDownloaded() {
+        List<DownloadEpisode> episodes = Arrays.asList(downloaded(1, 1), downloaded(2, 92), downloaded(3, 93),
+                downloaded(4, 94));
+        for (DownloadMode mode : Arrays.asList(DownloadMode.STREAM_LATEST, DownloadMode.STREAM_IN_ORDER)) {
+            ShowDownloadSettings settings = new ShowDownloadSettings(mode, 1, 2, 1, true);
+            assertTrue(DownloadPlanner.plan(settings, episodes, NOW).getToDelete().isEmpty());
+        }
+    }
+
+    @Test
     public void keepAtMostDeletesOldestButKeepsHalfPlayedFavouritesAndSmartPlay() {
         List<DownloadEpisode> episodes = Arrays.asList(
                 episode(1, 91).downloaded(true).halfPlayed(true).build(),

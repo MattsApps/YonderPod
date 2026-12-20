@@ -6,6 +6,8 @@ import androidx.fragment.app.Fragment;
 
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.model.feed.FeedItem;
+import de.danoeh.antennapod.net.download.serviceinterface.DownloadServiceInterface;
+import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.model.feed.FeedItemFilter;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.ui.episodeslist.EpisodeDelete;
@@ -79,6 +81,12 @@ public class DeleteSwipeAction implements SwipeAction {
 
     @Override
     public void performAction(FeedItem item, Fragment fragment, FeedItemFilter filter, String list) {
+        FeedMedia media = item.getMedia();
+        if (media != null && !media.isDownloaded()
+                && DownloadServiceInterface.get().isDownloadingEpisode(media.getDownloadUrl())) {
+            // 1.0.25: swiped away while still downloading, so the download stops too.
+            DownloadServiceInterface.get().cancel(fragment.requireContext(), media);
+        }
         if (downloaded(item)) {
             EpisodeDelete.delete(fragment.requireActivity(), item);
         } else if (playlist(list)) {

@@ -17,6 +17,7 @@ import java.util.Map;
 import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.model.feed.FeedMedia;
+import de.danoeh.antennapod.net.common.NetworkUtils;
 import de.danoeh.antennapod.smartplay.support.NextInShow;
 import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.storage.preferences.NextUpPreferences;
@@ -56,6 +57,8 @@ public final class NextUpRule {
         @Nullable
         public final String nothingNewShow;
         public final String reason;
+        /** 1.0.25: nothing to play, and something was passed over because it isn't downloaded and we're offline. */
+        public final boolean offline;
 
         Choice(@Nullable FeedItem item, boolean play, int questions, @Nullable String nothingNewShow,
                String reason) {
@@ -64,7 +67,36 @@ public final class NextUpRule {
             this.questions = questions;
             this.nothingNewShow = nothingNewShow;
             this.reason = reason;
+            this.offline = item == null && SKIPPED_OFFLINE.get();
         }
+    }
+
+    /** 1.0.25: set when the rule passes over an episode that would stream while the phone is offline. */
+    private static final ThreadLocal<Boolean> SKIPPED_OFFLINE = ThreadLocal.withInitial(() -> false);
+
+    /**
+     * 1.0.25: offline, an episode that isn't downloaded can't play, so the rule goes on to the next downloaded
+     * one. The one passed over keeps its place, isn't marked played and comes round again. Folders, books on the
+     * phone and recordings are on the phone, so they always can.
+     */
+    static boolean cantPlayOffline(FeedItem item) {
+        FeedMedia media = item.getMedia();
+        if (media == null || media.isDownloaded() || media.isLiveRadio()
+                || (item.getFeed() != null && item.getFeed().isLocalFeed())) {
+            return false;
+        }
+        try {
+            return NetworkUtils.isOffline();
+        } catch (RuntimeException e) {
+            return false; // can't tell: try it, as before
+        }
+    }
+
+    /** "This one isn't downloaded, and you're offline." */
+    public static void sayOffline(Context context) {
+        Context app = context.getApplicationContext();
+        new Handler(Looper.getMainLooper()).post(() -> Toast.makeText(app,
+                app.getString(R.string.playlist_offline_not_downloaded), Toast.LENGTH_LONG).show());
     }
 
     /** Rebuilds the Smart Play and returns the new playlist (empty if nothing came). */
@@ -139,6 +171,7 @@ public final class NextUpRule {
      */
     public static Choice afterEpisode(FeedItem finished, boolean ended, boolean skipped, List<FeedItem> queue,
                                       Rebuild rebuild) {
+        SKIPPED_OFFLINE.set(false);
         boolean asked = NextUpPreferences.isContinuousAsked();
         boolean keep = NextUpPreferences.keepPlaying();
         boolean auto = ended && !skipped;
@@ -262,6 +295,7 @@ public final class NextUpRule {
      * comes before this; this is only for when there isn't one.
      */
     public static Choice whenNothingLoaded() {
+        SKIPPED_OFFLINE.set(false);
         FeedItem next = firstInQueue(DBReader.getQueue(), -1, false, null);
         String reason = "first in the playlist";
         if (next == null && !NextUpPreferences.keepPlaying()) {
@@ -321,7 +355,7 @@ public final class NextUpRule {
         if (resumeId > 0) {
             FeedMedia resume = DBReader.getFeedMedia(resumeId);
             if (resume != null && resume.getItem() != null && !resume.getItem().isPlayed()
-                    && !resume.isLiveRadio()) {
+                    && !resume.isLiveRadio() && !cantPlayOffline(resume.getItem())) {
                 return resume.getItem();
             }
         }
@@ -367,6 +401,10 @@ public final class NextUpRule {
     private static boolean take(FeedItem item, boolean byItself, @Nullable int[] questions) {
         FeedMedia media = item.getMedia();
         if (media == null || media.isLiveRadio()) {
+            return false;
+        }
+        if (cantPlayOffline(item)) {
+            SKIPPED_OFFLINE.set(true);
             return false;
         }
         switch (halfPlayed(item, byItself)) {

@@ -12,7 +12,6 @@ import de.danoeh.antennapod.storage.preferences.ControlsPreferences;
 import de.danoeh.antennapod.storage.preferences.NextUpPreferences;
 import de.danoeh.antennapod.storage.preferences.RadioPreferences;
 import de.danoeh.antennapod.storage.preferences.SleepTimerPreferences;
-import de.danoeh.antennapod.storage.preferences.UsageStatistics;
 import de.danoeh.antennapod.net.common.UserAgentInterceptor;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.net.common.AntennapodHttpClient;
@@ -55,7 +54,6 @@ public class ClientConfigurator {
         ColdStart.timed("database", t);
         t = ColdStart.now();
         UserPreferences.init(context);
-        UsageStatistics.init(context);
         PlaybackPreferences.init(context);
         boolean wasPlaying = PlaybackPreferences.getCurrentPlayerStatus() == PlaybackPreferences.PLAYER_STATUS_PLAYING;
         if (wasPlaying) {

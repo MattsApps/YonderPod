@@ -41,4 +41,16 @@ public final class ShowDownloadSettings {
     public boolean isAllowDeletions() {
         return allowDeletions;
     }
+
+    /** 1.0.25: the same settings with another mode (download or stream switched). */
+    public ShowDownloadSettings withMode(DownloadMode newMode) {
+        return new ShowDownloadSettings(newMode, episodeCount, keepAtMost, deleteOlderThanDays, allowDeletions);
+    }
+
+    /** 1.0.25: every setting the same (how "Same as usual" is worked out for shows saved before it existed). */
+    public boolean sameAs(ShowDownloadSettings other) {
+        return other != null && mode == other.mode && episodeCount == other.episodeCount
+                && keepAtMost == other.keepAtMost && deleteOlderThanDays == other.deleteOlderThanDays
+                && allowDeletions == other.allowDeletions;
+    }
 }

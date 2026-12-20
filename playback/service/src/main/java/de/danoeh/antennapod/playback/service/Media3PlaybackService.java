@@ -2001,6 +2001,11 @@ public class Media3PlaybackService extends MediaLibraryService {
                                 return;
                             }
                             if (choice.item == null) {
+                                if (choice.offline) {
+                                    // 1.0.25: nothing downloaded left to play while offline.
+                                    EpisodeEndLog.note(this, "Offline: nothing downloaded left to play");
+                                    NextUpRule.sayOffline(this);
+                                }
                                 stopWithNothingNext(wasSkipped);
                                 return;
                             }

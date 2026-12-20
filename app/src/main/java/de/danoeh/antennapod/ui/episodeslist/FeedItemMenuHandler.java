@@ -17,6 +17,8 @@ import java.util.Collections;
 import java.util.List;
 
 import de.danoeh.antennapod.R;
+import de.danoeh.antennapod.actionbutton.DownloadActionButton;
+import de.danoeh.antennapod.actionbutton.StreamActionButton;
 import de.danoeh.antennapod.smartplay.app.AddedFiles;
 import de.danoeh.antennapod.smartplay.app.LocalFolders;
 import de.danoeh.antennapod.smartplay.app.AddToSmartPlay;
@@ -74,6 +76,7 @@ public class FeedItemMenuHandler {
         boolean canResetPosition = false;
         boolean canDelete = false;
         boolean canDownload = false;
+        boolean canStream = false;
         boolean canAddFavorite = false;
         boolean canRemoveFavorite = false;
         boolean canShowTranscript = false;
@@ -93,7 +96,11 @@ public class FeedItemMenuHandler {
             canMarkUnplayed |= item.isPlayed();
             canResetPosition |= hasMedia && item.getMedia().getPosition() != 0;
             canDelete |= (hasMedia && item.getMedia().isDownloaded()) || isDownloading;
-            canDownload |= hasMedia && !item.getMedia().isDownloaded() && !isDownloading;
+            canDownload |= hasMedia && !item.getMedia().isDownloaded() && !isDownloading
+                    && !item.getFeed().isLocalFeed();
+            // 1.0.25: anything not downloaded offers both Download and Stream, whatever its show is set to.
+            canStream |= hasMedia && !item.getMedia().isDownloaded() && !isDownloading
+                    && !item.getFeed().isLocalFeed() && !item.getMedia().isLiveRadio();
             canAddFavorite |= !item.isTagged(FeedItem.TAG_FAVORITE);
             canRemoveFavorite |= item.isTagged(FeedItem.TAG_FAVORITE);
             canShowTranscript |= item.hasTranscript();
@@ -102,6 +109,7 @@ public class FeedItemMenuHandler {
 
         if (selectedItems.size() > 1) {
             canPlayNext = false;
+            canStream = false;
             canVisitWebsite = false;
             canShare = false;
             canShowTranscript = false;
@@ -135,6 +143,7 @@ public class FeedItemMenuHandler {
         setItemVisibility(menu, R.id.remove_from_favorites_item, canRemoveFavorite);
         setItemVisibility(menu, R.id.remove_item, canDelete);
         setItemVisibility(menu, R.id.download_item, canDownload);
+        setItemVisibility(menu, R.id.stream_item, canStream);
         setItemVisibility(menu, R.id.transcript_item, canShowTranscript);
 
         if (selectedItems.size() == 1 && selectedItems.get(0).getFeed().getState() == Feed.STATE_NOT_SUBSCRIBED) {
@@ -192,6 +201,10 @@ public class FeedItemMenuHandler {
         @NonNull Context context = ThemeSwitcher.sheetContext(fragment);
         if (menuItemId == R.id.skip_episode_item) {
             context.sendBroadcast(MediaButtonStarter.createIntent(context, KeyEvent.KEYCODE_MEDIA_NEXT));
+        } else if (menuItemId == R.id.download_item) {
+            new DownloadActionButton(selectedItem).onClick(context);
+        } else if (menuItemId == R.id.stream_item) {
+            new StreamActionButton(selectedItem).onClick(context);
         } else if (menuItemId == R.id.remove_item && LocalFolders.isAddedFiles(selectedItem.getFeed())) {
             AddedFiles.confirmRemove(context, selectedItem);
         } else if (menuItemId == R.id.remove_item) {
