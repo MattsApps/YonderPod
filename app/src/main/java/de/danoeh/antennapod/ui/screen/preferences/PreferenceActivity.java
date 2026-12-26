@@ -26,7 +26,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.smartplay.app.ButtonTesterFragment;
-import de.danoeh.antennapod.smartplay.app.ControlsSettingsFragment;
+import de.danoeh.antennapod.smartplay.app.ResumeDevicesFragment;
 import de.danoeh.antennapod.smartplay.app.SettingHighlight;
 import de.danoeh.antennapod.smartplay.app.SheetView;
 import de.danoeh.antennapod.smartplay.app.Sheets;
@@ -188,7 +188,7 @@ public class PreferenceActivity extends ToolbarActivity implements SearchPrefere
         if (fragment instanceof DialogFragment) {
             return;
         }
-        boolean ownTitle = fragment instanceof SleepSettingsFragment || fragment instanceof ControlsSettingsFragment
+        boolean ownTitle = fragment instanceof SleepSettingsFragment || fragment instanceof ResumeDevicesFragment
                 || fragment instanceof UpdateScheduleFragment || fragment instanceof ButtonTesterFragment;
         binding.settingsTitle.setVisibility(ownTitle ? View.GONE : View.VISIBLE);
         ActionBar ab = getSupportActionBar();

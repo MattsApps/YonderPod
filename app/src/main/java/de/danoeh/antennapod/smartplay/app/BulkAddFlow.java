@@ -62,16 +62,19 @@ public final class BulkAddFlow {
         List<ShowResolver.Match> found = new ArrayList<>();
         List<String> spotifyOnly = new ArrayList<>();
         List<String> missing = new ArrayList<>();
+        boolean episodeLink = false;
         for (ShowResolver.Match match : matches) {
             if (match.found()) {
                 found.add(match);
             } else if (match.spotifyOnly) {
                 spotifyOnly.add(match.title);
+            } else if (match.episodeOnly) {
+                episodeLink = true;
             } else {
                 missing.add(match.input);
             }
         }
-        String notes = notes(context, spotifyOnly, missing);
+        String notes = notes(context, spotifyOnly, missing, episodeLink);
         if (found.isEmpty()) {
             new MaterialAlertDialogBuilder(context)
                     .setTitle(R.string.moving_bulk_none)
@@ -105,11 +108,15 @@ public final class BulkAddFlow {
                 .show();
     }
 
-    private static String notes(Context context, List<String> spotifyOnly, List<String> missing) {
+    private static String notes(Context context, List<String> spotifyOnly, List<String> missing,
+                                boolean episodeLink) {
         List<String> parts = new ArrayList<>();
         if (!spotifyOnly.isEmpty()) {
             parts.add(context.getString(R.string.moving_bulk_spotify_only,
                     TextUtils.join(context.getString(R.string.list_separator), spotifyOnly)));
+        }
+        if (episodeLink) {
+            parts.add(context.getString(R.string.moving_spotify_episode));
         }
         if (!missing.isEmpty()) {
             parts.add(context.getString(R.string.moving_bulk_missing,

@@ -162,8 +162,8 @@ public class HelpFragment extends Fragment {
             case HelpIndex.OPEN_TUNE:
                 openSheet(new TuneFragment(), item.target);
                 break;
-            case HelpIndex.OPEN_CONTROLS:
-                openSheet(new ControlsSettingsFragment(), item.target);
+            case HelpIndex.OPEN_DEVICES:
+                openSheet(new DevicesSettingsFragment(), item.target);
                 break;
             case HelpIndex.OPEN_SPEED:
                 openSheet(new SpeedSettingsFragment(), item.target);

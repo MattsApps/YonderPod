@@ -33,7 +33,8 @@ public final class HelpIndex {
     private static final int MAX_RESULTS = 40;
 
     public static final int OPEN_TUNE = 1;
-    public static final int OPEN_CONTROLS = 2;
+    /** Tune › Controls › Devices (1.0.26). */
+    public static final int OPEN_DEVICES = 2;
     public static final int OPEN_SLEEP = 3;
     public static final int OPEN_SCHEDULE = 4;
     public static final int OPEN_BACKUP = 5;
@@ -216,26 +217,14 @@ public final class HelpIndex {
                 R.string.tune_title, R.string.tune_sleep);
         setting(R.string.sleep_bedtime_title, R.string.help_words_bedtime, OPEN_SLEEP,
                 R.string.tune_title, R.string.tune_sleep);
-        setting(R.string.controls_buttons_title, R.string.help_words_buttons, OPEN_CONTROLS,
-                R.string.tune_title, R.string.tune_controls);
-        setting(R.string.controls_test_buttons, R.string.help_words_button_tester, OPEN_CONTROLS,
-                R.string.tune_title, R.string.tune_controls, R.string.controls_buttons_title);
-        setting(R.string.controls_notifications_label, R.string.help_words_notification_sounds, OPEN_CONTROLS,
-                R.string.tune_title, R.string.tune_controls, R.string.controls_interruptions_title);
-        setting(R.string.controls_reconnect_label, R.string.help_words_reconnect, OPEN_CONTROLS,
-                R.string.tune_title, R.string.tune_controls, R.string.controls_interruptions_title);
-        setting(R.string.car_mode_auto, R.string.help_words_car_mode, OPEN_CONTROLS,
-                R.string.tune_title, R.string.tune_controls, R.string.car_mode_title);
-        setting(R.string.controls_fade_in, R.string.help_words_fade_in, OPEN_CONTROLS,
-                R.string.tune_title, R.string.tune_controls, R.string.controls_player_title);
-        setting(R.string.controls_keep_screen_on, R.string.help_words_screen_on, OPEN_CONTROLS,
-                R.string.tune_title, R.string.tune_controls, R.string.controls_player_title);
+        setting(R.string.controls_buttons_title, R.string.help_words_buttons, OPEN_DEVICES,
+                R.string.tune_title, R.string.tune_controls, R.string.tune_devices);
+        setting(R.string.controls_test_buttons, R.string.help_words_button_tester, OPEN_DEVICES,
+                R.string.tune_title, R.string.tune_controls, R.string.tune_devices, R.string.controls_buttons_title);
+        setting(R.string.car_mode_auto, R.string.help_words_car_mode, OPEN_DEVICES,
+                R.string.tune_title, R.string.tune_controls, R.string.tune_devices, R.string.car_mode_title);
         setting(R.string.controls_show_speed, R.string.help_words_speed_button, OPEN_SPEED,
                 R.string.tune_title, R.string.tune_controls, R.string.tune_speed_silences);
-        setting(R.string.controls_rewind, R.string.help_words_rewind, OPEN_CONTROLS,
-                R.string.tune_title, R.string.tune_controls, R.string.controls_advanced);
-        setting(R.string.controls_interruption_back, R.string.help_words_interruption_back, OPEN_CONTROLS,
-                R.string.tune_title, R.string.tune_controls, R.string.controls_advanced);
         setting(R.string.speed_usual, R.string.help_words_speed, OPEN_SPEED,
                 R.string.tune_title, R.string.tune_controls, R.string.tune_speed_silences);
         setting(R.string.controls_skip_silence, R.string.help_words_skip_silence, OPEN_SPEED,
@@ -281,7 +270,7 @@ public final class HelpIndex {
         parse(R.xml.preferences, advanced);
         parse(R.xml.preferences_user_interface, userInterface);
         parse(R.xml.preferences_swipe, userInterface + separator + page(R.xml.preferences_swipe));
-        parse(R.xml.preferences_playback, advanced + separator + page(R.xml.preferences_playback));
+        parse(R.xml.preferences_playback, path(R.string.tune_title, R.string.tune_controls, R.string.tune_playback));
         parse(R.xml.preferences_downloads, downloads);
         parse(R.xml.preferences_autodownload, downloads + separator + page(R.xml.preferences_autodownload));
         parse(R.xml.preferences_auto_deletion, downloads + separator + page(R.xml.preferences_auto_deletion));
@@ -373,6 +362,19 @@ public final class HelpIndex {
             case "prefPlaybackFastForwardDeltaLauncher":
             case "prefPlaybackRewindDeltaLauncher":
                 return R.string.help_words_skip;
+            case "prefRewindOnResume":
+            case "prefRewindStepsLauncher":
+                return R.string.help_words_rewind;
+            case "prefFadeIn":
+                return R.string.help_words_fade_in;
+            case "prefKeepScreenOn":
+                return R.string.help_words_screen_on;
+            case "prefOtherSoundsLauncher":
+                return R.string.help_words_notification_sounds;
+            case "prefInterruptionBackLauncher":
+                return R.string.help_words_interruption_back;
+            case "prefResumeDevicesLauncher":
+                return R.string.help_words_reconnect;
             case "prefPauseOnHeadsetDisconnect":
                 return R.string.help_words_disconnect;
             case "prefAutoDelete":
@@ -496,11 +498,11 @@ public final class HelpIndex {
 
         Group playback = group(R.string.help_group_playback);
         topic(playback, R.string.help_topic_sleep, R.string.help_about_sleep, OPEN_SLEEP, 0);
-        topic(playback, R.string.help_topic_buttons, R.string.help_about_buttons, OPEN_CONTROLS,
+        topic(playback, R.string.help_topic_buttons, R.string.help_about_buttons, OPEN_DEVICES,
                 R.string.controls_buttons_title);
-        topic(playback, R.string.help_topic_interruptions, R.string.help_about_interruptions, OPEN_CONTROLS,
-                R.string.controls_notifications_label);
-        topic(playback, R.string.help_topic_car_mode, R.string.help_about_car_mode, OPEN_CONTROLS,
+        topic(playback, R.string.help_topic_interruptions, R.string.help_about_interruptions, OPEN_ADVANCED,
+                "prefOtherSoundsLauncher", R.xml.preferences_playback);
+        topic(playback, R.string.help_topic_car_mode, R.string.help_about_car_mode, OPEN_DEVICES,
                 R.string.car_mode_auto);
         wordedTopic(playback, R.string.help_topic_speed, R.string.help_about_speed, R.string.help_words_speed,
                 OPEN_SPEED, R.string.speed_usual);

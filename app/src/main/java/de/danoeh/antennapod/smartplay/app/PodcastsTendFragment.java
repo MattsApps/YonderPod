@@ -433,7 +433,23 @@ public class PodcastsTendFragment extends Fragment {
         Context app = requireContext().getApplicationContext();
         PopupMenu menu = new PopupMenu(requireContext(), anchor);
         menu.getMenu().add(0, 0, 0, R.string.tend_category_refresh_nightly).setCheckable(true).setChecked(refreshing);
+        if (!CategoryActions.isReserved(category)) {
+            menu.getMenu().add(0, 1, 1, R.string.tend_category_rename);
+            menu.getMenu().add(0, 2, 2, R.string.tend_category_delete);
+        }
+        Runnable reload = () -> {
+            if (root != null && isAdded()) {
+                load();
+            }
+        };
         menu.setOnMenuItemClickListener(item -> {
+            if (item.getItemId() == 1) {
+                CategoryActions.rename(this, category, reload);
+                return true;
+            } else if (item.getItemId() == 2) {
+                CategoryActions.delete(this, category, reload);
+                return true;
+            }
             disposables.add(Completable.fromAction(() -> UpdateScheduler.setRefreshesEachNight(app, category,
                     !refreshing))
                     .subscribeOn(Schedulers.io())

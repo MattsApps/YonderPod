@@ -146,6 +146,15 @@ public class OnlineFeedViewActivity extends AppCompatActivity {
                 .show());
     }
 
+    /** 1.0.26: one Spotify episode, and its show couldn't be found from it. */
+    private void showSpotifyEpisode() {
+        runOnUiThread(() -> new MaterialAlertDialogBuilder(OnlineFeedViewActivity.this)
+                .setNeutralButton(R.string.yonder_button_ok, (dialog, which) -> finish())
+                .setMessage(R.string.moving_spotify_episode)
+                .setOnDismissListener(dialog1 -> finish())
+                .show());
+    }
+
     private void showNoPodcastFoundError() {
         runOnUiThread(() -> new MaterialAlertDialogBuilder(OnlineFeedViewActivity.this)
                 .setNeutralButton(R.string.yonder_button_ok, (dialog, which) -> finish())
@@ -206,7 +215,8 @@ public class OnlineFeedViewActivity extends AppCompatActivity {
     }
 
     private void lookupUrlAndDownload(String url) {
-        Single<String> lookup = ShowLinks.kind(url) == ShowLinks.SPOTIFY
+        int kind = ShowLinks.kind(url);
+        Single<String> lookup = kind == ShowLinks.SPOTIFY || kind == ShowLinks.SPOTIFY_EPISODE
                 ? ShowResolver.spotifyFeed(url) : PodcastSearcherRegistry.lookupUrl(url);
         download = lookup
                 .subscribeOn(Schedulers.io())
@@ -215,6 +225,8 @@ public class OnlineFeedViewActivity extends AppCompatActivity {
                         error -> {
                             if (error instanceof ShowResolver.SpotifyOnlyException) {
                                 showSpotifyOnly(((ShowResolver.SpotifyOnlyException) error).name);
+                            } else if (error instanceof ShowResolver.SpotifyEpisodeException) {
+                                showSpotifyEpisode();
                             } else if (error instanceof FeedUrlNotFoundException) {
                                 tryToRetrieveFeedUrlBySearch((FeedUrlNotFoundException) error);
                             } else {

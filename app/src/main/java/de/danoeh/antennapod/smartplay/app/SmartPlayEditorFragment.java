@@ -69,7 +69,7 @@ public class SmartPlayEditorFragment extends Fragment {
     private static final String ARG_ID = "smartPlayId";
     private static final int MAX_COUNT = 20;
     private static final int MAX_PER_SHOW = 10;
-    private static final String DRAFT_PREFS = "SmartPlayDrafts";
+    static final String DRAFT_PREFS = "SmartPlayDrafts";
     private static final SmartPlayRule.Order[] ORDERS = {
         SmartPlayRule.Order.LATEST, SmartPlayRule.Order.OLDEST, SmartPlayRule.Order.RANDOM
     };

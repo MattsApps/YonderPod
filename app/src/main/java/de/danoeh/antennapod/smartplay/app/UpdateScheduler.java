@@ -249,26 +249,24 @@ public final class UpdateScheduler {
         save(context, category, mode, stored.getSchedule());
     }
 
-    public static void renameCategory(Context context, String from, String to) {
+    /**
+     * 1.0.26: a category was renamed, and its refresh setting goes with it. Call it on a background thread.
+     */
+    static synchronized void renameCategory(Context context, String from, String to) {
         Context app = context.getApplicationContext();
-        EXECUTOR.execute(() -> {
-            synchronized (UpdateScheduler.class) {
-                SmartPlayStore store = SmartPlayStore.getInstance(app);
-                Map<String, SmartPlayStore.StoredSchedule> schedules = store.getAllSchedules();
-                SmartPlayStore.StoredSchedule stored = schedules.get(from);
-                if (stored == null || from.equals(to)) {
-                    return;
-                }
-                if (!schedules.containsKey(to)) {
-                    store.setSchedule(new SmartPlayStore.StoredSchedule(to, stored.getMode(), stored.getSchedule(),
-                            stored.getSince(), stored.getLastTriggered()));
-                }
-                store.deleteSchedule(from);
-                WorkManager.getInstance(app).cancelUniqueWork(WORK_JOB_PREFIX + from);
-                WorkManager.getInstance(app).cancelUniqueWork(WORK_RUN_PREFIX + from);
-                reschedule(app);
+        SmartPlayStore store = SmartPlayStore.getInstance(app);
+        for (SmartPlayStore.StoredSchedule stored : store.getAllSchedules().values()) {
+            String key = stored.getKey();
+            if (DEFAULT_KEY.equals(key) || !key.equalsIgnoreCase(from) || key.equals(to)) {
+                continue;
             }
-        });
+            store.deleteSchedule(key);
+            WorkManager.getInstance(app).cancelUniqueWork(WORK_JOB_PREFIX + key);
+            WorkManager.getInstance(app).cancelUniqueWork(WORK_RUN_PREFIX + key);
+            store.setSchedule(new SmartPlayStore.StoredSchedule(to, stored.getMode(), stored.getSchedule(),
+                    stored.getSince(), stored.getLastTriggered()));
+        }
+        reschedule(app);
     }
 
     public static void forgetUnusedCategoriesAfter(Context context, List<Future<?>> writes) {

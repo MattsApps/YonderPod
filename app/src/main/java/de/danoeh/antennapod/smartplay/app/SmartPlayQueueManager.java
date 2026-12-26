@@ -597,11 +597,16 @@ public class SmartPlayQueueManager {
     }
 
     /**
-     * 1.0.24: a folder track already played once (an album heard before) counts as unplayed again when it's added by
-     * hand, as a smart play drops anything played.
+     * An episode already played counts as unplayed again, from the beginning, when it's added by hand, as a smart
+     * play drops anything played. Folder tracks and book chapters since 1.0.24, podcasts since 1.0.26 (adding it
+     * says "I want to hear this soon"). A recording plays once, so it's left as it is.
      */
     private void makePlayable(FeedItem item) {
-        if (!item.isPlayed() || !isFilesItem(item)) {
+        if (!item.isPlayed()) {
+            return;
+        }
+        Feed feed = item.getFeed() != null ? item.getFeed() : DBReader.getFeed(item.getFeedId(), false, 0, 0);
+        if (Recordings.isRecordingsFeed(feed)) {
             return;
         }
         try {

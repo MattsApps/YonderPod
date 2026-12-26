@@ -26,6 +26,11 @@ public final class ShowResolver {
     private static final Pattern OG_TITLE_REVERSED = Pattern.compile(
             "<meta[^>]+content=[\"']([^\"']*)[\"'][^>]+property=[\"']og:title[\"']", Pattern.CASE_INSENSITIVE);
 
+    private static final Pattern DESCRIPTION = Pattern.compile(
+            "<meta[^>]+(?:property|name)=\"(?:og:)?description\"[^>]+content=\"([^\"]*)\"", Pattern.CASE_INSENSITIVE);
+    private static final Pattern DESCRIPTION_REVERSED = Pattern.compile(
+            "<meta[^>]+content=\"([^\"]*)\"[^>]+(?:property|name)=\"(?:og:)?description\"", Pattern.CASE_INSENSITIVE);
+
     public static final class Match {
         public final String input;
         public final int kind;
@@ -36,6 +41,8 @@ public final class ShowResolver {
         public String feedUrl;
         public boolean spotifyOnly;
         public boolean closest;
+        /** 1.0.26: a link to one Spotify episode, and its page didn't say which show it's from. */
+        public boolean episodeOnly;
 
         Match(String input, int kind) {
             this.input = input;
@@ -56,12 +63,22 @@ public final class ShowResolver {
         }
     }
 
+    /** 1.0.26: a link to one Spotify episode whose show couldn't be worked out. */
+    public static class SpotifyEpisodeException extends IOException {
+        public SpotifyEpisodeException() {
+            super("Spotify episode link");
+        }
+    }
+
     private ShowResolver() {
     }
 
     public static Single<String> spotifyFeed(String url) {
         return Single.fromCallable(() -> {
             Match match = resolve(url);
+            if (match.episodeOnly) {
+                throw new SpotifyEpisodeException();
+            }
             if (match.feedUrl == null) {
                 throw new SpotifyOnlyException(match.title);
             }
@@ -88,6 +105,16 @@ public final class ShowResolver {
                         match.title = name;
                         search(name, match, true);
                         match.spotifyOnly = match.feedUrl == null;
+                    }
+                    break;
+                case ShowLinks.SPOTIFY_EPISODE:
+                    match.episodeOnly = true;
+                    String show = spotifyEpisodeShow(url);
+                    if (show != null) {
+                        match.title = show;
+                        search(show, match, true);
+                        match.spotifyOnly = match.feedUrl == null;
+                        match.episodeOnly = false;
                     }
                     break;
                 case ShowLinks.NAME:
@@ -159,6 +186,23 @@ public final class ShowResolver {
             fill(match, first);
             match.closest = true;
         }
+    }
+
+    /** The show's name, from the public page of one of its episodes (the same site as a show link). */
+    @Nullable
+    private static String spotifyEpisodeShow(String url) throws IOException {
+        String page = get("https://open.spotify.com/episode/" + ShowLinks.spotifyEpisodeId(url));
+        for (Pattern pattern : new Pattern[] {DESCRIPTION, DESCRIPTION_REVERSED}) {
+            Matcher matcher = pattern.matcher(page);
+            while (matcher.find()) {
+                String name = ShowLinks.showInEpisodeDescription(HtmlCompat.fromHtml(matcher.group(1),
+                        HtmlCompat.FROM_HTML_MODE_LEGACY).toString());
+                if (name != null) {
+                    return name;
+                }
+            }
+        }
+        return null;
     }
 
     @Nullable

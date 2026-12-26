@@ -42,6 +42,19 @@ public class ShowLinksTest {
     }
 
     @Test
+    public void spotifyEpisodes() {
+        assertEquals(ShowLinks.SPOTIFY_EPISODE, ShowLinks.kind("https://open.spotify.com/episode/5abc?si=1"));
+        assertEquals("5abc", ShowLinks.spotifyEpisodeId("https://open.spotify.com/intl-de/episode/5abc?si=1"));
+        assertNull(ShowLinks.spotifyEpisodeId("https://open.spotify.com/show/5abc"));
+        assertEquals("What's Left of Philosophy",
+                ShowLinks.showInEpisodeDescription("What's Left of Philosophy \u00B7 Episode"));
+        assertEquals("Transmissions",
+                ShowLinks.showInEpisodeDescription("Listen to this episode from Transmissions on Spotify. Notes"));
+        assertNull(ShowLinks.showInEpisodeDescription("Something else"));
+        assertNull(ShowLinks.showInEpisodeDescription(null));
+    }
+
+    @Test
     public void podcastScheme() {
         assertEquals("https://feeds.example.com/a.xml",
                 ShowLinks.withoutPodcastScheme("podcast://feeds.example.com/a.xml"));

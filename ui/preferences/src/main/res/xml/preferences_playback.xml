@@ -1,18 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:search="http://schemas.android.com/apk/com.bytehamster.lib.preferencesearch">
 
-    <Preference
-        android:key="prefYonderControls"
-        android:summary="@string/controls_summary"
-        android:title="@string/controls_title"
-        search:ignore="true" />
+    <!-- 1.0.26: moved here from Buttons and rewind. Kept in ControlsPreferences, so not saved by these rows. -->
+    <SwitchPreferenceCompat
+        android:key="prefRewindOnResume"
+        android:persistent="false"
+        android:summary="@string/controls_rewind_summary"
+        android:title="@string/controls_rewind" />
 
     <Preference
-        android:key="prefYonderSleep"
-        android:summary="@string/sleep_settings_summary"
-        android:title="@string/sleep_settings_title"
-        search:ignore="true" />
+        android:key="prefRewindStepsLauncher"
+        android:summary="@string/controls_rewind_steps_sum"
+        android:title="@string/controls_rewind_steps" />
+
+    <SwitchPreferenceCompat
+        android:key="prefFadeIn"
+        android:persistent="false"
+        android:title="@string/controls_fade_in"
+        app:singleLineTitle="false" />
+
+    <SwitchPreferenceCompat
+        android:key="prefKeepScreenOn"
+        android:persistent="false"
+        android:title="@string/controls_keep_screen_on"
+        app:singleLineTitle="false" />
 
     <!-- The usual volume boost (coding thread 18). Its summary is set in PlaybackPreferencesFragment. The usual
          speed moved to Tune › controls › Speed and silences. -->
@@ -27,15 +40,31 @@
         android:defaultValue="false"
         android:key="prefVideoScreenOnPlay"
         android:summary="@string/pref_video_screen_on_play_sum"
-        android:title="@string/pref_video_screen_on_play_title" />
+        android:title="@string/pref_video_screen_on_play_title"
+        app:singleLineTitle="false" />
+
+    <Preference
+        android:key="prefYonderSleep"
+        android:summary="@string/sleep_settings_summary"
+        android:title="@string/sleep_settings_title"
+        search:ignore="true" />
 
     <PreferenceCategory android:title="@string/interruptions">
+        <Preference
+                android:key="prefOtherSoundsLauncher"
+                android:title="@string/controls_notifications_label"
+                app:singleLineTitle="false" />
+        <Preference
+                android:key="prefInterruptionBackLauncher"
+                android:title="@string/controls_interruption_back"
+                app:singleLineTitle="false" />
         <SwitchPreferenceCompat
                 android:defaultValue="true"
                 android:enabled="true"
                 android:key="prefPauseOnHeadsetDisconnect"
                 android:summary="@string/pref_pauseOnDisconnect_sum"
-                android:title="@string/pref_pauseOnHeadsetDisconnect_title"/>
+                android:title="@string/pref_pauseOnHeadsetDisconnect_title"
+                app:singleLineTitle="false"/>
         <SwitchPreferenceCompat
                 android:defaultValue="true"
                 android:enabled="true"
@@ -44,12 +73,12 @@
                 android:summary="@string/pref_unpauseOnHeadsetReconnect_sum"
                 android:title="@string/pref_unpauseOnHeadsetReconnect_title"
                 search:ignore="true" />
-        <!-- 1.0.24: opens the list of devices in Controls. -->
+        <!-- 1.0.24: opens the list of devices (1.0.26: its own page). -->
         <Preference
                 android:key="prefResumeDevicesLauncher"
                 android:summary="@string/controls_reconnect_sum"
                 android:title="@string/controls_reconnect_label"
-                search:ignore="true" />
+                app:singleLineTitle="false" />
     </PreferenceCategory>
 
     <PreferenceCategory android:title="@string/playback_control">

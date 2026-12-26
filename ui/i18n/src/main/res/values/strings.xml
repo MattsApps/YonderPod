@@ -13,7 +13,7 @@
     <string name="statistics_label">Statistics</string>
     <string name="add_feed_label">Add podcast</string>
     <string name="episodes_label">Episodes</string>
-    <string name="queue_label">Queue</string>
+    <string name="queue_label">Playlist</string>
     <string name="favorite_episodes_label">Favorites</string>
     <string name="settings_label">Settings</string>
     <string name="downloads_label">Downloads</string>
@@ -120,7 +120,7 @@
     <string name="feed_new_episodes_action_snackbar">Cannot be changed when automatic download is enabled.</string>
     <string name="episode_cleanup_never">Never</string>
     <string name="episode_cleanup_except_favorite_removal">When not favorited</string>
-    <string name="episode_cleanup_queue_removal">When not in queue</string>
+    <string name="episode_cleanup_queue_removal">When not in the playlist</string>
     <string name="episode_cleanup_after_listening">After finishing</string>
     <plurals name="episode_cleanup_hours_after_listening">
         <item quantity="one">%d hour after finishing</item>
@@ -210,13 +210,13 @@
     <string name="add_to_queue_label">Play next</string>
     <string name="add_to_playlist_label">Add to playlist</string>
     <plurals name="added_to_queue_message">
-        <item quantity="one">%d episode added to queue.</item>
-        <item quantity="other">%d episodes added to queue.</item>
+        <item quantity="one">%d episode added to playlist.</item>
+        <item quantity="other">%d episodes added to playlist.</item>
     </plurals>
-    <string name="remove_from_queue_label">Remove from queue</string>
+    <string name="remove_from_queue_label">Remove from playlist</string>
     <plurals name="removed_from_queue_message">
-        <item quantity="one">%d episode removed from queue.</item>
-        <item quantity="other">%d episodes removed from queue.</item>
+        <item quantity="one">%d episode removed from playlist.</item>
+        <item quantity="other">%d episodes removed from playlist.</item>
     </plurals>
     <string name="add_to_favorite_label">Add to favorites</string>
     <plurals name="added_to_favorites_message">
@@ -315,15 +315,15 @@
     <string name="unknown_media_key">Zennor - Unknown media key: %1$d</string>
     <string name="error_file_not_found">File not found</string>
     <string name="no_media_label">Item does not contain a media file</string>
-    <string name="no_following_in_queue">This was the last episode in the queue</string>
+    <string name="no_following_in_queue">This was the last episode in the playlist</string>
 
     <!-- Queue operations -->
-    <string name="lock_queue">Lock queue</string>
-    <string name="queue_locked">Queue locked</string>
-    <string name="queue_unlocked">Queue unlocked</string>
-    <string name="queue_lock_warning">If you lock the queue, you can no longer reorder episodes.</string>
+    <string name="lock_queue">Lock playlist</string>
+    <string name="queue_locked">Playlist locked</string>
+    <string name="queue_unlocked">Playlist unlocked</string>
+    <string name="queue_lock_warning">If you lock the playlist, you can no longer reorder episodes.</string>
     <string name="checkbox_do_not_show_again">Do not show again</string>
-    <string name="clear_queue_label">Clear queue</string>
+    <string name="clear_queue_label">Clear playlist</string>
     <string name="undo">Undo</string>
     <string name="move_to_top_label">Move to top</string>
     <plurals name="move_to_top_message">
@@ -346,7 +346,7 @@
     <string name="random">Random</string>
     <string name="smart_shuffle">Smart shuffle</string>
     <string name="size">Size</string>
-    <string name="clear_queue_confirmation_msg">Please confirm that you want to remove ALL episodes from the queue.</string>
+    <string name="clear_queue_confirmation_msg">Please confirm that you want to remove ALL episodes from the playlist.</string>
     <string name="queue_time_left_label">%1$s • %2$s left</string>
 
     <!--  Variable Speed -->
@@ -354,7 +354,7 @@
     <string name="preset_already_exists">%1$.2fx is already saved as a preset.</string>
 
     <!-- Empty list labels -->
-    <string name="no_items_header_label">No queued episodes</string>
+    <string name="no_items_header_label">No episodes in the playlist</string>
     <string name="no_items_label">Add an episode by downloading it, or long press an episode and select \"Play next\".</string>
     <string name="no_shownotes_label">This episode has no shownotes.</string>
     <string name="no_log_downloads_head_label">No download log</string>
@@ -384,7 +384,7 @@
     <string name="overflow_more">More</string>
     <string name="pref_episode_cleanup_title">Delete before auto download</string>
     <string name="pref_episode_cleanup_summary">Episodes that should be eligible for removal if Auto Download needs space for new episodes</string>
-    <string name="pref_pauseOnDisconnect_sum">Pause playback when headphones or Bluetooth devices get disconnected</string>
+    <string name="pref_pauseOnDisconnect_sum">Playback stops instead of carrying on out loud</string>
     <string name="pref_unpauseOnHeadsetReconnect_sum">Resume playback when the headphones get reconnected</string>
     <string name="pref_hardware_forward_button_title">Forward button</string>
     <string name="pref_hardware_forward_button_summary">Customize the forward button behavior</string>
@@ -394,7 +394,7 @@
     <string name="button_action_rewind">Rewind</string>
     <string name="button_action_skip_episode">Skip episode</string>
     <string name="button_action_restart_episode">Restart episode</string>
-    <string name="pref_followQueue_sum">Jump to next queue item when playback completes</string>
+    <string name="pref_followQueue_sum">Jump to next playlist item when playback completes</string>
     <string name="pref_auto_delete_playback_sum">Delete episode when playback completes</string>
     <string name="pref_auto_delete_playback_title">Delete after playing</string>
     <string name="pref_auto_delete_title">Automatic deletion</string>
@@ -409,7 +409,7 @@
     <string name="pref_favorite_keeps_episodes_sum">Keep episodes when they are marked favorite</string>
     <string name="pref_favorite_keeps_episodes_title">Keep favorite episodes</string>
     <string name="playback_pref">Playback</string>
-    <string name="playback_pref_sum">Headphone controls, skip intervals, playlist</string>
+    <string name="playback_pref_sum">Rewind, interruptions, skip intervals, playlist</string>
     <string name="downloads_pref">Downloads</string>
     <string name="downloads_pref_sum">Refresh interval, mobile data, automatic download, automatic deletion</string>
     <string name="feed_refresh_title">Refresh podcasts</string>
@@ -423,7 +423,7 @@
     <string name="feed_every_24_hours">Every day</string>
     <string name="feed_every_72_hours">Every 3 days</string>
     <string name="pref_followQueue_title">Continuous playback</string>
-    <string name="pref_pauseOnHeadsetDisconnect_title">Headphones or Bluetooth disconnect</string>
+    <string name="pref_pauseOnHeadsetDisconnect_title">Pause when headphones or Bluetooth disconnect</string>
     <string name="pref_unpauseOnHeadsetReconnect_title">Headphones reconnect</string>
     <string name="pref_stream_over_download_title">Prefer streaming</string>
     <string name="pref_stream_over_download_sum">Display stream button instead of download button in lists</string>
@@ -441,8 +441,8 @@
     <string name="pref_tinted_theme_message">Adapt app colors based on the wallpaper</string>
     <string name="pref_automatic_download_title">Automatic download</string>
     <string name="pref_automatic_download_global_description">Automatically download new episodes. Can be overridden per podcast.</string>
-    <string name="pref_automatic_download_queue_title">Download queued</string>
-    <string name="pref_automatic_download_queue_description">Automatically download queued episodes</string>
+    <string name="pref_automatic_download_queue_title">Download the playlist</string>
+    <string name="pref_automatic_download_queue_description">Automatically download episodes in the playlist</string>
     <string name="pref_automatic_download_sum">Configure the automatic download of episodes</string>
     <string name="pref_automatic_download_on_battery_title">Download when not charging</string>
     <string name="pref_automatic_download_on_battery_sum">Allow automatic download when the battery is not charging</string>
@@ -498,7 +498,7 @@
     <string name="pref_proxy_sum">Set a network proxy</string>
     <string name="pref_no_browser_found">No web browser found.</string>
     <string name="pref_enqueue_downloaded_title">Enqueue downloaded</string>
-    <string name="pref_enqueue_downloaded_summary">Add downloaded episodes to the queue</string>
+    <string name="pref_enqueue_downloaded_summary">Add downloaded episodes to the playlist</string>
     <string name="pref_skip_silence_title">Skip silence in audio</string>
     <string name="episode_lists">Episode lists</string>
     <string name="pref_delete_removes_from_queue_title">Delete removes from playlist and marks played</string>
@@ -762,8 +762,6 @@
     <string name="added_files_remove_all">Remove all added files</string>
     <string name="added_files_remove_all_copies">Delete Zennor\'s copies of your added files? This frees %1$s. The original files on your phone aren\'t touched.</string>
     <string name="added_files_remove_all_links">Take everything out of Added files? The original files on your phone aren\'t touched.</string>
-    <string name="controls_title">Controls</string>
-    <string name="controls_summary">Headset and car buttons, interruptions, rewind on resume</string>
     <string name="controls_buttons_title">Headset and car buttons</string>
     <string name="controls_buttons_hint">Many headsets turn double and triple presses into Next and Previous track themselves, so set those too.</string>
     <string name="controls_press_single">Single press</string>
@@ -779,11 +777,9 @@
     <string name="controls_action_previous">Previous episode</string>
     <string name="controls_action_rebuild">Rebuild Smart Play</string>
     <string name="controls_test_buttons">Test your buttons</string>
-    <string name="controls_interruptions_title">Interruptions</string>
-    <string name="controls_notifications_label">Notification sounds</string>
+    <string name="controls_notifications_label">When another app makes a sound</string>
     <string name="controls_notifications_pause">Pause, then resume a little earlier</string>
     <string name="controls_notifications_duck">Lower the volume and keep playing</string>
-    <string name="controls_calls_note">Calls always pause playback, and it resumes afterwards.</string>
     <string name="controls_reconnect_label">Resume when Bluetooth reconnects</string>
     <string name="controls_reconnect_sum">Choose for each device: off, after a dropout, or always</string>
     <string name="controls_reconnect_off">Off</string>
@@ -792,16 +788,17 @@
     <string name="controls_reconnect_wired">Wired headphones</string>
     <string name="controls_reconnect_none">Connect a Bluetooth device while Zennor is open and it shows here.</string>
     <string name="controls_reconnect_note">After a dropout: carries on if the same device is back within a minute. Always: carries on when the device connects, up to 10 minutes after playback was cut off. If you paused it yourself, Zennor waits for you to press play.</string>
-    <string name="controls_player_title">Player</string>
     <string name="controls_fade_in">Fade in when playback starts</string>
     <string name="controls_keep_screen_on">Keep the screen on while the player is open</string>
     <string name="controls_show_speed">Show the speed button</string>
-    <string name="controls_advanced">Advanced</string>
     <string name="controls_rewind">Rewind on resume</string>
     <string name="controls_rewind_summary">Go back a little when you resume after a pause</string>
+    <string name="controls_rewind_steps">How far to go back</string>
+    <string name="controls_rewind_steps_sum">The longer the pause, the further back</string>
     <string name="controls_rewind_after">After</string>
     <string name="controls_rewind_back">Go back</string>
     <string name="controls_interruption_back">After a call or notification, go back</string>
+    <string name="controls_interruption_back_sum">%1$s. Calls always pause playback, and it resumes afterwards.</string>
     <string name="controls_skip_silence">Skip silence</string>
     <string name="controls_volume_boost">Volume boost</string>
     <!-- 1.0.11 video -->
@@ -883,14 +880,14 @@
     <string name="search_online">Search online</string>
 
     <!-- import and export -->
-    <string name="import_export_summary">Move followed shows and queue to another device</string>
+    <string name="import_export_summary">Move followed shows and playlist to another device</string>
     <string name="database">Database</string>
     <string name="opml">OPML</string>
     <string name="html">HTML</string>
     <string name="html_export_summary">Show a friend the shows you follow</string>
     <string name="opml_export_summary">Transfer the shows you follow to another podcast app</string>
     <string name="opml_import_summary">Import the shows you follow from another podcast app</string>
-    <string name="database_export_summary">Transfer followed shows, listened episodes and queue to Zennor on another device</string>
+    <string name="database_export_summary">Transfer followed shows, listened episodes and playlist to Zennor on another device</string>
     <string name="database_import_summary">Import Zennor database from another device</string>
     <string name="opml_import_label">OPML import</string>
     <string name="opml_reader_error">An error has occurred while reading the file. Make sure that you have actually selected an OPML file and that the file is valid.</string>
@@ -933,9 +930,9 @@
     </plurals>
     <string name="multiple_sleep_episodes_while_continuous_playback_disabled">Continuous playback is disabled in the settings. Always stopping at the end of the episode.</string>
     <plurals name="episodes_sleep_timer_exceeds_queue">
-        <item quantity="zero">There are %1$d episodes left in your queue</item>
-        <item quantity="one">There is only %1$d episode left in your queue</item>
-        <item quantity="other">There are only %1$d episodes left in your queue</item>
+        <item quantity="zero">There are %1$d episodes left in your playlist</item>
+        <item quantity="one">There is only %1$d episode left in your playlist</item>
+        <item quantity="other">There are only %1$d episodes left in your playlist</item>
     </plurals>
     <string name="shake_to_reset_label">Shake to reset</string>
     <string name="timer_vibration_label">Vibrate shortly before end</string>
@@ -986,7 +983,7 @@
     <string name="decrease_speed">Decrease speed</string>
     <string name="media_type_video_label">Video</string>
     <string name="status_downloading_label">Episode is being downloaded</string>
-    <string name="in_queue_label">In the queue</string>
+    <string name="in_queue_label">In the playlist</string>
     <string name="is_favorite_label">Marked as favorite</string>
     <string name="is_played">Played</string>
     <string name="load_next_page_label">Load next page</string>
@@ -1078,8 +1075,8 @@
     <string name="not_favorite">Not favorite</string>
     <string name="hide_downloaded_episodes_label">Downloaded</string>
     <string name="hide_not_downloaded_episodes_label">Not downloaded</string>
-    <string name="queued_label">Queued</string>
-    <string name="not_queued_label">Not queued</string>
+    <string name="queued_label">In playlist</string>
+    <string name="not_queued_label">Not in playlist</string>
     <string name="has_media">Has media</string>
     <string name="no_media">No media</string>
     <string name="hide_paused_episodes_label">Paused</string>
@@ -1462,6 +1459,21 @@
     <string name="tend_new_saved">New · saved</string>
     <string name="tend_uncategorised">Uncategorised</string>
     <string name="tend_category_refresh_nightly">Refresh each night</string>
+    <string name="tend_category_rename">Rename</string>
+    <string name="tend_category_delete">Delete category</string>
+    <string name="category_rename_title">Rename %1$s</string>
+    <string name="category_name_reserved">Zennor uses that name for books. Try another.</string>
+    <string name="category_name_taken">There\'s already a %1$s. Try another name.</string>
+    <string name="category_delete_title">Delete %1$s?</string>
+    <string name="category_delete_refresh">This may change the refreshing rule for these shows.</string>
+    <plurals name="category_delete_rules">
+        <item quantity="one">%1$s is used in %2$s. Deleting it removes that rule too.</item>
+        <item quantity="other">%1$s is used in %2$s. Deleting it removes those rules too.</item>
+    </plurals>
+    <string name="category_delete_smart_play">%2$s only plays %1$s, so deleting %1$s deletes %2$s too.</string>
+    <string name="category_delete_last_smart_play">It\'s your only Smart Play, so Zennor will start a new one that plays the latest from every show.</string>
+    <string name="category_delete_never">%2$s never includes %1$s. Delete it and those shows could start playing there.</string>
+    <string name="category_change_failed">That didn\'t work. Please try again.</string>
     <string name="tend_count_many">99+</string>
     <string name="tend_history">History</string>
     <string name="tend_downloads">Downloads</string>
@@ -1514,9 +1526,9 @@
     <string name="tune_off">Off</string>
     <string name="tune_range">%1$s–%2$s</string>
     <string name="tune_controls">Controls</string>
-    <string name="tune_buttons">Buttons and rewind</string>
     <string name="tune_skip_value">Back %1$d · forward %2$d</string>
-    <string name="tune_playback">Playback and headphones</string>
+    <string name="tune_devices">Devices</string>
+    <string name="tune_playback">Playback</string>
     <string name="tune_when_episode_ends">When an episode ends</string>
     <string name="tune_next_keep">Keep playing</string>
     <string name="tune_next_choose">I\'ll choose</string>
@@ -1846,6 +1858,7 @@
     </plurals>
     <string name="moving_spotify_only_title">Only on Spotify</string>
     <string name="moving_spotify_only">%1$s is only on Spotify, so Zennor can\'t play it.</string>
+    <string name="moving_spotify_episode">That\'s a link to one episode. Share the show\'s own page instead.</string>
     <string name="moving_spotify_only_unknown">Zennor couldn\'t find this show outside Spotify.</string>
     <string name="tune_backup">Backup</string>
     <string name="tune_import_export">Back up and restore</string>
@@ -2039,7 +2052,7 @@
     <string name="help_topic_show_menu">Refreshing, changing or deleting a show</string>
     <string name="help_about_show_menu">Long-press a show in Podcasts Tend, or use ⋮ on its page: Refresh checks it now and downloads by its own download settings; Download settings; Category; Delete show. Books and folders in Files Tend have Refresh on their long press too. Deleting stops it straight away if it\'s playing and deletes its downloads at once.</string>
     <string name="help_topic_categories">Categories</string>
-    <string name="help_about_categories">Tag shows with categories, sort several at once, and use categories in Smart Play.</string>
+    <string name="help_about_categories">Tag shows with categories, sort several at once, and use categories in Smart Play. Long-press a category on Podcasts Tend to rename or delete it. A new name carries through to your Smart Plays, and deleting a category never deletes its shows.</string>
     <string name="help_topic_category_refresh">Categories and refreshing</string>
     <string name="help_about_category_refresh">Long-press a category on Podcasts Tend to turn “Refresh each night” off or on. A category with it off is skipped by the nightly refresh and by refresh all. A show in several categories refreshes if any of them does, and a show with no category always does. Refreshing one show by hand (its long press, or its page) always works. Download settings belong to each show, not to its categories.</string>
     <string name="help_topic_download_modes">Download modes</string>
@@ -2055,7 +2068,7 @@
     <string name="help_topic_smart_play_switch">Switching Smart Plays</string>
     <string name="help_about_smart_play_switch">Podcasts Tend shows “Smart Plays: playing from” with the one you’re playing from highlighted. Tap another to move the highlight: what’s playing carries on to its end, shown at the top of the new list, then the new Smart Play takes over. Nothing is left behind in the ones you tap through. Tap the highlighted one to open its list.</string>
     <string name="help_topic_add_to_playlist">Play next or Add to playlist</string>
-    <string name="help_about_add_to_playlist">Play next puts an episode straight after the one playing, in the Smart Play you’re playing from. Add to playlist asks which Smart Play, then puts it next to play there, after any you’ve already added, so several play in the order you added them. Episodes you add belong to that Smart Play only, and they stay when it rebuilds. Anything you add yourself plays, even if the Smart Play would never include it: a folder track, a book chapter or a radio recording too.</string>
+    <string name="help_about_add_to_playlist">Play next puts an episode straight after the one playing, in the Smart Play you’re playing from. Add to playlist asks which Smart Play, then puts it next to play there, after any you’ve already added, so several play in the order you added them. Episodes you add belong to that Smart Play only, and they stay when it rebuilds. Anything you add yourself plays, even if the Smart Play would never include it: a folder track, a book chapter or a radio recording too. An episode you’ve already played counts as unplayed again and starts from the beginning.</string>
     <string name="help_topic_detours">Playing something else for a while</string>
     <string name="help_about_detours">Play an episode from a show page, search or elsewhere and it plays straight away without joining any playlist. When it ends, Zennor goes back to the episode it interrupted, then the Smart Play carries on. It waits for you if you pause it, until you start something else.</string>
     <string name="help_topic_smart_play_build">Building a Smart Play</string>
@@ -2105,15 +2118,15 @@
     <string name="help_topic_car_mode">Car mode</string>
     <string name="help_about_car_mode">Big buttons for the car, opening by itself when your car\'s Bluetooth connects.</string>
     <string name="help_topic_speed">Playback speed</string>
-    <string name="help_about_speed">Tap the player\'s speed button to change the speed while you listen, radio recordings included. Each show can keep its own speed: open its page and tap the settings button. The usual speed is in Tune › controls › Speed and silences. Live radio always plays at normal speed.</string>
+    <string name="help_about_speed">Tap the player\'s speed button to change the speed while you listen, radio recordings included. Each show can keep its own speed: open its page and tap the settings button. The usual speed is in Tune › Controls › Speed and silences. Live radio always plays at normal speed.</string>
     <string name="help_topic_player">The player</string>
     <string name="help_about_player">Tap what\'s playing to open it: skip back and forward, sleep timer, speed, the speaker for volume boost, car mode and chapters. The buttons stay in the same places for every show and station. Pull down to close.</string>
     <string name="help_topic_widget">The widgets</string>
     <string name="help_about_widget">The 4x2 and slim 4x1 home-screen widgets, in your palette. Tap the title to open the world that\'s playing.</string>
     <string name="help_topic_skip_silence">Skipping silences</string>
-    <string name="help_about_skip_silence">Zennor can shorten the pauses in talky shows. While a show plays, tap the player\'s speed button and tick \"Skip silence in\" the show. Or open the show\'s page, tap the settings button, then Skip silence: On, Off, or Usual. Usual follows Tune › controls › Speed and silences, which is off to begin with. Radio recordings can skip silences too; live radio is never trimmed.</string>
+    <string name="help_about_skip_silence">Zennor can shorten the pauses in talky shows. While a show plays, tap the player\'s speed button and tick \"Skip silence in\" the show. Or open the show\'s page, tap the settings button, then Skip silence: On, Off, or Usual. Usual follows Tune › Controls › Speed and silences, which is off to begin with. Radio recordings can skip silences too; live radio is never trimmed.</string>
     <string name="help_topic_volume_boost">Making a show louder or quieter</string>
-    <string name="help_about_volume_boost">For a show that\'s quieter or louder than the rest, tap the speaker button on the player while it plays: light, medium or heavy boost, quieter, much quieter, off, or usual. It\'s the same setting as Volume boost on the show\'s page, under the settings button. Usual follows Tune › controls › Playback and headphones › Volume boost, which is off to begin with. A quiet radio station can be boosted the same way while it plays live; each station keeps its own, live pause too. Heavy boost can sound squashed on loud parts.</string>
+    <string name="help_about_volume_boost">For a show that\'s quieter or louder than the rest, tap the speaker button on the player while it plays: light, medium or heavy boost, quieter, much quieter, off, or usual. It\'s the same setting as Volume boost on the show\'s page, under the settings button. Usual follows Tune › Controls › Playback › Volume boost, which is off to begin with. A quiet radio station can be boosted the same way while it plays live; each station keeps its own, live pause too. Heavy boost can sound squashed on loud parts.</string>
     <string name="help_topic_colours">Colours</string>
     <string name="help_about_colours">A palette for each world, your own palettes, night palettes and Match my wallpaper.</string>
     <string name="help_topic_hide_world">Hiding a world</string>

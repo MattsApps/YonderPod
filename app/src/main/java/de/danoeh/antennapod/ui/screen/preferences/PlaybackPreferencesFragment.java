@@ -6,12 +6,15 @@ import android.os.Build;
 import android.os.Bundle;
 import androidx.annotation.NonNull;
 import androidx.collection.ArrayMap;
+import androidx.core.util.Consumer;
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
+import androidx.preference.SwitchPreferenceCompat;
 import de.danoeh.antennapod.R;
-import de.danoeh.antennapod.smartplay.app.ControlsSettingsFragment;
-import de.danoeh.antennapod.smartplay.app.SettingHighlight;
+import de.danoeh.antennapod.smartplay.app.ResumeDevicesFragment;
+import de.danoeh.antennapod.smartplay.app.RewindStepsDialog;
 import de.danoeh.antennapod.smartplay.app.SleepSettingsFragment;
+import de.danoeh.antennapod.storage.preferences.ControlsPreferences;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.ui.preferences.screen.AnimatedPreferenceFragment;
 import de.danoeh.antennapod.ui.screen.feed.preferences.SkipPreferenceDialog;
@@ -27,6 +30,7 @@ public class PlaybackPreferencesFragment extends AnimatedPreferenceFragment {
     private static final String PREF_VOLUME_BOOST_USUAL = "prefVolumeBoostUsualLauncher";
     private static final VolumeAdaptionSetting[] USUAL_VOLUMES = {VolumeAdaptionSetting.OFF,
         VolumeAdaptionSetting.LIGHT_BOOST, VolumeAdaptionSetting.MEDIUM_BOOST, VolumeAdaptionSetting.HEAVY_BOOST};
+    private static final int[] INTERRUPTION_SECONDS = {0, 1, 2, 3, 5, 10};
     private static final String PREF_PLAYBACK_REWIND_DELTA_LAUNCHER = "prefPlaybackRewindDeltaLauncher";
     private static final String PREF_PLAYBACK_FAST_FORWARD_DELTA_LAUNCHER = "prefPlaybackFastForwardDeltaLauncher";
 
@@ -35,6 +39,7 @@ public class PlaybackPreferencesFragment extends AnimatedPreferenceFragment {
         addPreferencesFromResource(R.xml.preferences_playback);
 
         setupPlaybackScreen();
+        setupControls();
         buildSmartMarkAsPlayedPreference();
         findPreference("prefYonderSleep").setOnPreferenceClickListener(preference -> {
             getParentFragmentManager().beginTransaction()
@@ -43,21 +48,12 @@ public class PlaybackPreferencesFragment extends AnimatedPreferenceFragment {
                     .commit();
             return true;
         });
-        findPreference("prefYonderControls").setOnPreferenceClickListener(preference -> {
-            getParentFragmentManager().beginTransaction()
-                    .replace(getId(), new ControlsSettingsFragment())
-                    .addToBackStack(getString(R.string.controls_title))
-                    .commit();
-            return true;
-        });
         findPreference("prefHardwareButtonsCategory").setVisible(false);
         findPreference(UserPreferences.PREF_UNPAUSE_ON_HEADSET_RECONNECT).setVisible(false);
         findPreference("prefResumeDevicesLauncher").setOnPreferenceClickListener(preference -> {
-            ControlsSettingsFragment controls = new ControlsSettingsFragment();
-            SettingHighlight.text(controls, getString(R.string.controls_reconnect_label));
             getParentFragmentManager().beginTransaction()
-                    .replace(getId(), controls)
-                    .addToBackStack(getString(R.string.controls_title))
+                    .replace(getId(), new ResumeDevicesFragment())
+                    .addToBackStack(getString(R.string.controls_reconnect_label))
                     .commit();
             return true;
         });
@@ -89,6 +85,70 @@ public class PlaybackPreferencesFragment extends AnimatedPreferenceFragment {
         }
 
         buildEnqueueLocationPreference();
+    }
+
+    /** 1.0.26: rewind, fade in, screen on and interruptions, kept in ControlsPreferences (were Buttons and rewind). */
+    private void setupControls() {
+        setupSwitch("prefRewindOnResume", ControlsPreferences.isRewindEnabled(), ControlsPreferences::setRewindEnabled);
+        setupSwitch("prefFadeIn", ControlsPreferences.fadeIn(), ControlsPreferences::setFadeIn);
+        setupSwitch("prefKeepScreenOn", ControlsPreferences.keepScreenOn(), ControlsPreferences::setKeepScreenOn);
+        findPreference("prefRewindStepsLauncher").setOnPreferenceClickListener(preference -> {
+            RewindStepsDialog.show(requireContext());
+            return true;
+        });
+        String[] sounds = {getString(R.string.controls_notifications_pause),
+                getString(R.string.controls_notifications_duck)};
+        Preference otherSounds = findPreference("prefOtherSoundsLauncher");
+        otherSounds.setSummary(sounds[ControlsPreferences.duckNotifications() ? 1 : 0]);
+        otherSounds.setOnPreferenceClickListener(preference -> {
+            choose(preference, sounds, ControlsPreferences.duckNotifications() ? 1 : 0, which -> {
+                ControlsPreferences.setDuckNotifications(which == 1);
+                preference.setSummary(sounds[which]);
+            });
+            return true;
+        });
+        String[] seconds = new String[INTERRUPTION_SECONDS.length];
+        for (int i = 0; i < seconds.length; i++) {
+            seconds[i] = getString(R.string.controls_seconds, INTERRUPTION_SECONDS[i]);
+        }
+        Preference back = findPreference("prefInterruptionBackLauncher");
+        back.setSummary(getString(R.string.controls_interruption_back_sum, seconds[interruptionIndex()]));
+        back.setOnPreferenceClickListener(preference -> {
+            choose(preference, seconds, interruptionIndex(), which -> {
+                ControlsPreferences.setInterruptionBackSeconds(INTERRUPTION_SECONDS[which]);
+                preference.setSummary(getString(R.string.controls_interruption_back_sum, seconds[which]));
+            });
+            return true;
+        });
+    }
+
+    private static int interruptionIndex() {
+        for (int i = 0; i < INTERRUPTION_SECONDS.length; i++) {
+            if (INTERRUPTION_SECONDS[i] == ControlsPreferences.getInterruptionBackSeconds()) {
+                return i;
+            }
+        }
+        return 0;
+    }
+
+    private void setupSwitch(String key, boolean value, Consumer<Boolean> setter) {
+        SwitchPreferenceCompat preference = findPreference(key);
+        preference.setChecked(value);
+        preference.setOnPreferenceChangeListener((changed, checked) -> {
+            setter.accept((Boolean) checked);
+            return true;
+        });
+    }
+
+    private void choose(Preference preference, String[] options, int selected, Consumer<Integer> chosen) {
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(preference.getTitle())
+                .setSingleChoiceItems(options, selected, (dialog, which) -> {
+                    chosen.accept(which);
+                    dialog.dismiss();
+                })
+                .setNegativeButton(R.string.cancel_label, null)
+                .show();
     }
 
     /**

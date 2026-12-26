@@ -139,18 +139,18 @@ public class TuneFragment extends Fragment {
         row(sections, R.string.tune_stop_at, stop, () -> TendRows.open(this, new SleepSettingsFragment()));
 
         heading(sections, R.string.tune_controls);
-        row(sections, R.string.tune_buttons, getString(R.string.tune_skip_value,
+        // 1.0.26: what's playing is Playback; the gadget itself is Devices.
+        row(sections, R.string.tune_playback, getString(R.string.tune_skip_value,
                 UserPreferences.getRewindSecs(), UserPreferences.getFastForwardSecs()),
-                () -> TendRows.open(this, new ControlsSettingsFragment()));
+                () -> openSettings(PreferenceActivity.OPEN_PLAYBACK_SCREEN));
         row(sections, R.string.tune_when_episode_ends, getString(!NextUpPreferences.isContinuousAsked()
                 ? R.string.tune_next_not_chosen : NextUpPreferences.keepPlaying()
                 ? R.string.tune_next_keep : R.string.tune_next_choose), this::chooseWhenEpisodeEnds);
         row(sections, R.string.tune_half_played, getString(NextUpPreferences.includeHalfPlayed()
                 ? R.string.tune_half_included : R.string.tune_half_left_out), this::chooseHalfPlayed);
-        // No value on the right, so the label stays on one line at the largest font, as Playback and
-        // headphones does (coding thread 18).
+        // No value on the right, so the label stays on one line at the largest font (coding thread 18).
         row(sections, R.string.tune_speed_silences, "", () -> TendRows.open(this, new SpeedSettingsFragment()));
-        row(sections, R.string.tune_playback, "", () -> openSettings(PreferenceActivity.OPEN_PLAYBACK_SCREEN));
+        row(sections, R.string.tune_devices, "", () -> TendRows.open(this, new DevicesSettingsFragment()));
 
         heading(sections, R.string.tune_worlds);
         worlds(sections);

@@ -12,12 +12,17 @@ public final class ShowLinks {
     public static final int APPLE = 1;
     public static final int SPOTIFY = 2;
     public static final int NAME = 3;
+    /** 1.0.26: a link to one episode on Spotify, whose page names its show. */
+    public static final int SPOTIFY_EPISODE = 4;
 
     private static final Pattern URL = Pattern.compile(
             "(?i)\\b((?:https?|podcast|pcast|itpc|feed)://[^\\s<>\"']+|pcast:[^\\s<>\"']+)");
     private static final Pattern APPLE_ID = Pattern.compile("(?i)(?:podcasts|itunes)\\.apple\\.com/.*?id(\\d+)");
     private static final Pattern SPOTIFY_SHOW = Pattern.compile(
             "(?i)open\\.spotify\\.com/(?:[a-z-]+/)?show/([A-Za-z0-9]+)");
+    private static final Pattern SPOTIFY_EPISODE_LINK = Pattern.compile(
+            "(?i)open\\.spotify\\.com/(?:[a-z-]+/)?episode/([A-Za-z0-9]+)");
+    private static final Pattern EPISODE_FROM = Pattern.compile("(?i)^Listen to this episode from (.+?) on Spotify\\b");
     private static final Pattern TRAILING = Pattern.compile("[).,;!?]+$");
 
     private ShowLinks() {
@@ -45,6 +50,9 @@ public final class ShowLinks {
         if (spotifyShowId(url) != null) {
             return SPOTIFY;
         }
+        if (isSpotifyEpisode(url)) {
+            return SPOTIFY_EPISODE;
+        }
         return FEED;
     }
 
@@ -59,8 +67,31 @@ public final class ShowLinks {
     }
 
     public static boolean isSpotifyEpisode(String url) {
-        return url != null && url.toLowerCase(Locale.ROOT).contains("open.spotify.com/")
-                && url.toLowerCase(Locale.ROOT).contains("/episode/");
+        return spotifyEpisodeId(url) != null;
+    }
+
+    public static String spotifyEpisodeId(String url) {
+        Matcher matcher = SPOTIFY_EPISODE_LINK.matcher(url == null ? "" : url);
+        return matcher.find() ? matcher.group(1) : null;
+    }
+
+    /**
+     * The show's name from the description on a Spotify episode's page: "Desert Island Discs · Episode", or
+     * "Listen to this episode from Desert Island Discs on Spotify. …". Null if it's neither.
+     */
+    public static String showInEpisodeDescription(String description) {
+        if (description == null) {
+            return null;
+        }
+        String text = description.trim();
+        Matcher matcher = EPISODE_FROM.matcher(text);
+        String name = null;
+        if (matcher.find()) {
+            name = matcher.group(1).trim();
+        } else if (text.endsWith(" \u00B7 Episode")) {
+            name = text.substring(0, text.lastIndexOf(" \u00B7 ")).trim();
+        }
+        return name == null || name.isEmpty() ? null : name;
     }
 
     public static String withoutPodcastScheme(String url) {
