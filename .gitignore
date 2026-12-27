@@ -51,3 +51,6 @@ matt-log*.txt
 carrie-log*.txt
 phone-*.db
 phone-*.txt
+
+radio-check.txt
+smartplay-state.txt
