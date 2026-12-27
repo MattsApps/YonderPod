@@ -23,6 +23,7 @@ import java.util.concurrent.TimeUnit;
 import de.danoeh.antennapod.storage.preferences.SleepTimerPreferences;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.storage.preferences.UserPreferences.EnqueueLocation;
+import de.danoeh.antennapod.ui.common.KeptPalettes;
 import de.danoeh.antennapod.ui.screen.queue.QueueFragment;
 import de.danoeh.antennapod.ui.swipeactions.SwipeAction;
 import de.danoeh.antennapod.ui.swipeactions.SwipeActions;
@@ -198,6 +199,9 @@ public class PreferenceUpgrader {
         }
         if (oldVersion < 4000936) {
             deleteArchivedShows(context);
+        }
+        if (oldVersion < 4010029) {
+            KeptPalettes.keep(context);
         }
     }
 

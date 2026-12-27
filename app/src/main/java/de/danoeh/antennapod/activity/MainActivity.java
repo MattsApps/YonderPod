@@ -398,10 +398,18 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
         if (sheet != null) {
             sheet.setBackgroundColor(ThemeUtils.getColorFromAttr(colours, android.R.attr.colorBackground));
         }
+        paintStrip();
+    }
+
+    /** Behind the phone's buttons: the mini player's colour, or the page's when the mini player isn't showing. */
+    private void paintStrip() {
         View strip = findViewById(R.id.bottom_padding);
-        if (strip != null) {
-            strip.setBackgroundColor(ThemeUtils.getColorFromAttr(colours, R.attr.colorSurfaceContainer));
+        View player = findViewById(R.id.audioplayerFragment);
+        if (strip == null || player == null) {
+            return;
         }
+        strip.setBackgroundColor(player.getVisibility() == View.VISIBLE
+                ? Palette.forWorld(this, playerWorld).raised : sheetPalette().background);
     }
 
     /**
@@ -422,6 +430,7 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
     public void setPlayerVisible(boolean visible) {
         getBottomSheet().setLocked(!visible);
         findViewById(R.id.audioplayerFragment).setVisibility(visible ? View.VISIBLE : View.GONE);
+        paintStrip();
         if (visible) {
             bottomSheetCallback.onStateChanged(null, getBottomSheet().getState()); // Update toolbar visibility
         } else {
@@ -764,6 +773,7 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
         for (SheetView sheet : childSheets) {
             sheet.setPalette(palette);
         }
+        paintStrip();
     }
 
     private static Fragment tendFor(int world) {

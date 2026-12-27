@@ -32,6 +32,7 @@ import de.danoeh.antennapod.storage.preferences.SleepTimerPreferences;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.storage.preferences.NextUpPreferences;
 import de.danoeh.antennapod.ui.common.Palette;
+import de.danoeh.antennapod.ui.common.Scheme;
 import de.danoeh.antennapod.ui.screen.FavoritesFragment;
 import de.danoeh.antennapod.ui.screen.preferences.PreferenceActivity;
 import de.danoeh.antennapod.ui.statistics.StatisticsFragment;
@@ -285,21 +286,33 @@ public class TuneFragment extends Fragment {
     }
 
     private void look(LinearLayout sections) {
+        Context colours = sections.getContext(); // the colours of the world Tune was opened in
         boolean everywhere = UserPreferences.isPaletteEverywhere();
+        sections.addView(LookDialogs.schemes(colours));
         row(sections, R.string.look_everywhere, getString(everywhere ? R.string.look_on : R.string.tune_off), () -> {
+            if (!everywhere && UserPreferences.getChosenPalette() == null) {
+                UserPreferences.setPalette(UserPreferences.getWorldPalette(Palette.PODCASTS));
+            }
             UserPreferences.setPaletteEverywhere(!everywhere);
-            LookDialogs.changed(requireActivity());
+            LookDialogs.changed(colours);
         });
         if (everywhere) {
-            sections.addView(LookDialogs.strip(requireActivity(), null, UserPreferences.getPalette(),
-                    LookDialogs.EVERYWHERE, false));
+            String chosen = UserPreferences.getPalette();
+            Scheme scheme = Scheme.fromKey(chosen);
+            if (scheme != null) {
+                sections.addView(LookDialogs.highlights(colours, scheme));
+            }
+            if (Palette.customSupported() || scheme == null) {
+                sections.addView(LookDialogs.strip(colours, getString(R.string.look_own), chosen,
+                        LookDialogs.EVERYWHERE, false));
+            }
         } else {
             int[] labels = {R.string.world_short_books, R.string.world_short_podcasts, R.string.world_short_radio};
             for (int world = Palette.BOOKS; world <= Palette.RADIO; world++) {
                 if (!UserPreferences.isWorldShown(world)) {
                     continue;
                 }
-                sections.addView(LookDialogs.strip(requireActivity(), getString(labels[world]),
+                sections.addView(LookDialogs.strip(colours, getString(labels[world]),
                         UserPreferences.getWorldPalette(world), world, false));
             }
         }
@@ -313,9 +326,9 @@ public class TuneFragment extends Fragment {
             anyNight |= !Palette.nightKey(world).isEmpty();
         }
         row(sections, R.string.look_night, getString(anyNight ? R.string.look_on : R.string.tune_off),
-                () -> LookDialogs.nightPalettes(requireActivity()));
+                () -> LookDialogs.nightPalettes(colours));
         if (Palette.customSupported()) {
-            row(sections, R.string.look_wallpaper, "", () -> LookDialogs.wallpaper(requireActivity(),
+            row(sections, R.string.look_wallpaper, "", () -> LookDialogs.wallpaper(colours,
                     everywhere ? LookDialogs.EVERYWHERE : Palette.PODCASTS));
         }
     }

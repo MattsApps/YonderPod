@@ -83,6 +83,662 @@
         <item name="android:spinnerStyle">@style/Widget.WildInk.Spinner</item>
     </style>
 
+    <!-- 1.0.28: the six schemes, a theme for each highlight, so they work on every Android version. -->
+
+    <style name="Theme.WildInk.InkFiles" parent="Theme.WildInk.Base.Dark">
+        <item name="colorPrimary">@color/wildink_ink_files_accent</item>
+        <item name="colorAccent">@color/wildink_ink_files_accent</item>
+        <item name="colorSecondary">@color/wildink_ink_files_accent</item>
+        <item name="colorTertiary">@color/wildink_ink_files_accent</item>
+        <item name="colorPrimaryDark">@color/wildink_ink_files_accent</item>
+        <item name="colorOnPrimary">@color/wildink_ink_files_on_accent</item>
+        <item name="colorOnSecondary">@color/wildink_ink_files_on_accent</item>
+        <item name="colorOnTertiary">@color/wildink_ink_files_on_accent</item>
+        <item name="colorPrimaryContainer">@color/wildink_ink_raised</item>
+        <item name="colorSecondaryContainer">@color/wildink_ink_raised</item>
+        <item name="colorTertiaryContainer">@color/wildink_ink_raised</item>
+        <item name="colorOnPrimaryContainer">@color/wildink_ink_text</item>
+        <item name="colorOnSecondaryContainer">@color/wildink_ink_text</item>
+        <item name="colorOnTertiaryContainer">@color/wildink_ink_text</item>
+        <item name="android:colorBackground">@color/wildink_ink_bg</item>
+        <item name="colorSurface">@color/wildink_ink_bg</item>
+        <item name="background_color">@color/wildink_ink_bg</item>
+        <item name="colorSurfaceContainerLowest">@color/wildink_ink_bg</item>
+        <item name="background_elevated">@color/wildink_ink_raised</item>
+        <item name="colorSurfaceVariant">@color/wildink_ink_raised</item>
+        <item name="colorSurfaceContainer">@color/wildink_ink_raised</item>
+        <item name="colorSurfaceContainerLow">@color/wildink_ink_raised</item>
+        <item name="colorSurfaceContainerHigh">@color/wildink_ink_raised</item>
+        <item name="colorSurfaceContainerHighest">@color/wildink_ink_raised</item>
+        <item name="colorOnSurface">@color/wildink_ink_text</item>
+        <item name="colorOnContainer">@color/wildink_ink_text</item>
+        <item name="colorOnBackground">@color/wildink_ink_text</item>
+        <item name="android:textColorPrimary">@color/wildink_ink_text</item>
+        <item name="action_icon_color">@color/wildink_ink_text</item>
+        <item name="colorOnSurfaceVariant">@color/wildink_ink_secondary</item>
+        <item name="android:textColorSecondary">@color/wildink_ink_secondary</item>
+        <item name="android:textColorTertiary">@color/wildink_ink_secondary</item>
+        <item name="android:textColorHint">@color/wildink_ink_secondary</item>
+        <item name="colorOutline">@color/wildink_ink_secondary</item>
+        <item name="colorOutlineVariant">@color/wildink_ink_raised</item>
+        <item name="icon_gray">@color/wildink_ink_secondary</item>
+    </style>
+
+    <style name="Theme.WildInk.InkFiles.NoTitle" parent="Theme.WildInk.InkFiles">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="windowActionModeOverlay">true</item>
+    </style>
+
+    <style name="Theme.WildInk.InkFiles.Translucent" parent="Theme.WildInk.InkFiles.NoTitle">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowAnimationStyle">@style/AnimationFade</item>
+    </style>
+
+    <style name="Theme.WildInk.InkPodcasts" parent="Theme.WildInk.InkFiles">
+        <item name="colorPrimary">@color/wildink_ink_podcasts_accent</item>
+        <item name="colorAccent">@color/wildink_ink_podcasts_accent</item>
+        <item name="colorSecondary">@color/wildink_ink_podcasts_accent</item>
+        <item name="colorTertiary">@color/wildink_ink_podcasts_accent</item>
+        <item name="colorPrimaryDark">@color/wildink_ink_podcasts_accent</item>
+        <item name="colorOnPrimary">@color/wildink_ink_podcasts_on_accent</item>
+        <item name="colorOnSecondary">@color/wildink_ink_podcasts_on_accent</item>
+        <item name="colorOnTertiary">@color/wildink_ink_podcasts_on_accent</item>
+    </style>
+
+    <style name="Theme.WildInk.InkPodcasts.NoTitle" parent="Theme.WildInk.InkPodcasts">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="windowActionModeOverlay">true</item>
+    </style>
+
+    <style name="Theme.WildInk.InkPodcasts.Translucent" parent="Theme.WildInk.InkPodcasts.NoTitle">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowAnimationStyle">@style/AnimationFade</item>
+    </style>
+
+    <style name="Theme.WildInk.InkRadio" parent="Theme.WildInk.InkFiles">
+        <item name="colorPrimary">@color/wildink_ink_radio_accent</item>
+        <item name="colorAccent">@color/wildink_ink_radio_accent</item>
+        <item name="colorSecondary">@color/wildink_ink_radio_accent</item>
+        <item name="colorTertiary">@color/wildink_ink_radio_accent</item>
+        <item name="colorPrimaryDark">@color/wildink_ink_radio_accent</item>
+        <item name="colorOnPrimary">@color/wildink_ink_radio_on_accent</item>
+        <item name="colorOnSecondary">@color/wildink_ink_radio_on_accent</item>
+        <item name="colorOnTertiary">@color/wildink_ink_radio_on_accent</item>
+    </style>
+
+    <style name="Theme.WildInk.InkRadio.NoTitle" parent="Theme.WildInk.InkRadio">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="windowActionModeOverlay">true</item>
+    </style>
+
+    <style name="Theme.WildInk.InkRadio.Translucent" parent="Theme.WildInk.InkRadio.NoTitle">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowAnimationStyle">@style/AnimationFade</item>
+    </style>
+
+    <style name="Theme.WildInk.LinenFiles" parent="Theme.WildInk.Base.Light">
+        <item name="colorPrimary">@color/wildink_linen_files_accent</item>
+        <item name="colorAccent">@color/wildink_linen_files_accent</item>
+        <item name="colorSecondary">@color/wildink_linen_files_accent</item>
+        <item name="colorTertiary">@color/wildink_linen_files_accent</item>
+        <item name="colorPrimaryDark">@color/wildink_linen_files_accent</item>
+        <item name="colorOnPrimary">@color/wildink_linen_files_on_accent</item>
+        <item name="colorOnSecondary">@color/wildink_linen_files_on_accent</item>
+        <item name="colorOnTertiary">@color/wildink_linen_files_on_accent</item>
+        <item name="colorPrimaryContainer">@color/wildink_linen_raised</item>
+        <item name="colorSecondaryContainer">@color/wildink_linen_raised</item>
+        <item name="colorTertiaryContainer">@color/wildink_linen_raised</item>
+        <item name="colorOnPrimaryContainer">@color/wildink_linen_text</item>
+        <item name="colorOnSecondaryContainer">@color/wildink_linen_text</item>
+        <item name="colorOnTertiaryContainer">@color/wildink_linen_text</item>
+        <item name="android:colorBackground">@color/wildink_linen_bg</item>
+        <item name="colorSurface">@color/wildink_linen_bg</item>
+        <item name="background_color">@color/wildink_linen_bg</item>
+        <item name="colorSurfaceContainerLowest">@color/wildink_linen_bg</item>
+        <item name="background_elevated">@color/wildink_linen_raised</item>
+        <item name="colorSurfaceVariant">@color/wildink_linen_raised</item>
+        <item name="colorSurfaceContainer">@color/wildink_linen_raised</item>
+        <item name="colorSurfaceContainerLow">@color/wildink_linen_raised</item>
+        <item name="colorSurfaceContainerHigh">@color/wildink_linen_raised</item>
+        <item name="colorSurfaceContainerHighest">@color/wildink_linen_raised</item>
+        <item name="colorOnSurface">@color/wildink_linen_text</item>
+        <item name="colorOnContainer">@color/wildink_linen_text</item>
+        <item name="colorOnBackground">@color/wildink_linen_text</item>
+        <item name="android:textColorPrimary">@color/wildink_linen_text</item>
+        <item name="action_icon_color">@color/wildink_linen_text</item>
+        <item name="colorOnSurfaceVariant">@color/wildink_linen_secondary</item>
+        <item name="android:textColorSecondary">@color/wildink_linen_secondary</item>
+        <item name="android:textColorTertiary">@color/wildink_linen_secondary</item>
+        <item name="android:textColorHint">@color/wildink_linen_secondary</item>
+        <item name="colorOutline">@color/wildink_linen_secondary</item>
+        <item name="colorOutlineVariant">@color/wildink_linen_raised</item>
+        <item name="icon_gray">@color/wildink_linen_secondary</item>
+    </style>
+
+    <style name="Theme.WildInk.LinenFiles.NoTitle" parent="Theme.WildInk.LinenFiles">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="windowActionModeOverlay">true</item>
+    </style>
+
+    <style name="Theme.WildInk.LinenFiles.Translucent" parent="Theme.WildInk.LinenFiles.NoTitle">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowAnimationStyle">@style/AnimationFade</item>
+    </style>
+
+    <style name="Theme.WildInk.LinenPodcasts" parent="Theme.WildInk.LinenFiles">
+        <item name="colorPrimary">@color/wildink_linen_podcasts_accent</item>
+        <item name="colorAccent">@color/wildink_linen_podcasts_accent</item>
+        <item name="colorSecondary">@color/wildink_linen_podcasts_accent</item>
+        <item name="colorTertiary">@color/wildink_linen_podcasts_accent</item>
+        <item name="colorPrimaryDark">@color/wildink_linen_podcasts_accent</item>
+        <item name="colorOnPrimary">@color/wildink_linen_podcasts_on_accent</item>
+        <item name="colorOnSecondary">@color/wildink_linen_podcasts_on_accent</item>
+        <item name="colorOnTertiary">@color/wildink_linen_podcasts_on_accent</item>
+    </style>
+
+    <style name="Theme.WildInk.LinenPodcasts.NoTitle" parent="Theme.WildInk.LinenPodcasts">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="windowActionModeOverlay">true</item>
+    </style>
+
+    <style name="Theme.WildInk.LinenPodcasts.Translucent" parent="Theme.WildInk.LinenPodcasts.NoTitle">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowAnimationStyle">@style/AnimationFade</item>
+    </style>
+
+    <style name="Theme.WildInk.LinenRadio" parent="Theme.WildInk.LinenFiles">
+        <item name="colorPrimary">@color/wildink_linen_radio_accent</item>
+        <item name="colorAccent">@color/wildink_linen_radio_accent</item>
+        <item name="colorSecondary">@color/wildink_linen_radio_accent</item>
+        <item name="colorTertiary">@color/wildink_linen_radio_accent</item>
+        <item name="colorPrimaryDark">@color/wildink_linen_radio_accent</item>
+        <item name="colorOnPrimary">@color/wildink_linen_radio_on_accent</item>
+        <item name="colorOnSecondary">@color/wildink_linen_radio_on_accent</item>
+        <item name="colorOnTertiary">@color/wildink_linen_radio_on_accent</item>
+    </style>
+
+    <style name="Theme.WildInk.LinenRadio.NoTitle" parent="Theme.WildInk.LinenRadio">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="windowActionModeOverlay">true</item>
+    </style>
+
+    <style name="Theme.WildInk.LinenRadio.Translucent" parent="Theme.WildInk.LinenRadio.NoTitle">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowAnimationStyle">@style/AnimationFade</item>
+    </style>
+
+    <style name="Theme.WildInk.WhitewashFiles" parent="Theme.WildInk.Base.Light">
+        <item name="colorPrimary">@color/wildink_whitewash_files_accent</item>
+        <item name="colorAccent">@color/wildink_whitewash_files_accent</item>
+        <item name="colorSecondary">@color/wildink_whitewash_files_accent</item>
+        <item name="colorTertiary">@color/wildink_whitewash_files_accent</item>
+        <item name="colorPrimaryDark">@color/wildink_whitewash_files_accent</item>
+        <item name="colorOnPrimary">@color/wildink_whitewash_files_on_accent</item>
+        <item name="colorOnSecondary">@color/wildink_whitewash_files_on_accent</item>
+        <item name="colorOnTertiary">@color/wildink_whitewash_files_on_accent</item>
+        <item name="colorPrimaryContainer">@color/wildink_whitewash_raised</item>
+        <item name="colorSecondaryContainer">@color/wildink_whitewash_raised</item>
+        <item name="colorTertiaryContainer">@color/wildink_whitewash_raised</item>
+        <item name="colorOnPrimaryContainer">@color/wildink_whitewash_text</item>
+        <item name="colorOnSecondaryContainer">@color/wildink_whitewash_text</item>
+        <item name="colorOnTertiaryContainer">@color/wildink_whitewash_text</item>
+        <item name="android:colorBackground">@color/wildink_whitewash_bg</item>
+        <item name="colorSurface">@color/wildink_whitewash_bg</item>
+        <item name="background_color">@color/wildink_whitewash_bg</item>
+        <item name="colorSurfaceContainerLowest">@color/wildink_whitewash_bg</item>
+        <item name="background_elevated">@color/wildink_whitewash_raised</item>
+        <item name="colorSurfaceVariant">@color/wildink_whitewash_raised</item>
+        <item name="colorSurfaceContainer">@color/wildink_whitewash_raised</item>
+        <item name="colorSurfaceContainerLow">@color/wildink_whitewash_raised</item>
+        <item name="colorSurfaceContainerHigh">@color/wildink_whitewash_raised</item>
+        <item name="colorSurfaceContainerHighest">@color/wildink_whitewash_raised</item>
+        <item name="colorOnSurface">@color/wildink_whitewash_text</item>
+        <item name="colorOnContainer">@color/wildink_whitewash_text</item>
+        <item name="colorOnBackground">@color/wildink_whitewash_text</item>
+        <item name="android:textColorPrimary">@color/wildink_whitewash_text</item>
+        <item name="action_icon_color">@color/wildink_whitewash_text</item>
+        <item name="colorOnSurfaceVariant">@color/wildink_whitewash_secondary</item>
+        <item name="android:textColorSecondary">@color/wildink_whitewash_secondary</item>
+        <item name="android:textColorTertiary">@color/wildink_whitewash_secondary</item>
+        <item name="android:textColorHint">@color/wildink_whitewash_secondary</item>
+        <item name="colorOutline">@color/wildink_whitewash_secondary</item>
+        <item name="colorOutlineVariant">@color/wildink_whitewash_raised</item>
+        <item name="icon_gray">@color/wildink_whitewash_secondary</item>
+    </style>
+
+    <style name="Theme.WildInk.WhitewashFiles.NoTitle" parent="Theme.WildInk.WhitewashFiles">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="windowActionModeOverlay">true</item>
+    </style>
+
+    <style name="Theme.WildInk.WhitewashFiles.Translucent" parent="Theme.WildInk.WhitewashFiles.NoTitle">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowAnimationStyle">@style/AnimationFade</item>
+    </style>
+
+    <style name="Theme.WildInk.WhitewashPodcasts" parent="Theme.WildInk.WhitewashFiles">
+        <item name="colorPrimary">@color/wildink_whitewash_podcasts_accent</item>
+        <item name="colorAccent">@color/wildink_whitewash_podcasts_accent</item>
+        <item name="colorSecondary">@color/wildink_whitewash_podcasts_accent</item>
+        <item name="colorTertiary">@color/wildink_whitewash_podcasts_accent</item>
+        <item name="colorPrimaryDark">@color/wildink_whitewash_podcasts_accent</item>
+        <item name="colorOnPrimary">@color/wildink_whitewash_podcasts_on_accent</item>
+        <item name="colorOnSecondary">@color/wildink_whitewash_podcasts_on_accent</item>
+        <item name="colorOnTertiary">@color/wildink_whitewash_podcasts_on_accent</item>
+    </style>
+
+    <style name="Theme.WildInk.WhitewashPodcasts.NoTitle" parent="Theme.WildInk.WhitewashPodcasts">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="windowActionModeOverlay">true</item>
+    </style>
+
+    <style name="Theme.WildInk.WhitewashPodcasts.Translucent" parent="Theme.WildInk.WhitewashPodcasts.NoTitle">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowAnimationStyle">@style/AnimationFade</item>
+    </style>
+
+    <style name="Theme.WildInk.WhitewashRadio" parent="Theme.WildInk.WhitewashFiles">
+        <item name="colorPrimary">@color/wildink_whitewash_radio_accent</item>
+        <item name="colorAccent">@color/wildink_whitewash_radio_accent</item>
+        <item name="colorSecondary">@color/wildink_whitewash_radio_accent</item>
+        <item name="colorTertiary">@color/wildink_whitewash_radio_accent</item>
+        <item name="colorPrimaryDark">@color/wildink_whitewash_radio_accent</item>
+        <item name="colorOnPrimary">@color/wildink_whitewash_radio_on_accent</item>
+        <item name="colorOnSecondary">@color/wildink_whitewash_radio_on_accent</item>
+        <item name="colorOnTertiary">@color/wildink_whitewash_radio_on_accent</item>
+    </style>
+
+    <style name="Theme.WildInk.WhitewashRadio.NoTitle" parent="Theme.WildInk.WhitewashRadio">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="windowActionModeOverlay">true</item>
+    </style>
+
+    <style name="Theme.WildInk.WhitewashRadio.Translucent" parent="Theme.WildInk.WhitewashRadio.NoTitle">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowAnimationStyle">@style/AnimationFade</item>
+    </style>
+
+    <style name="Theme.WildInk.NightSwimFiles" parent="Theme.WildInk.Base.Dark">
+        <item name="colorPrimary">@color/wildink_nightswim_files_accent</item>
+        <item name="colorAccent">@color/wildink_nightswim_files_accent</item>
+        <item name="colorSecondary">@color/wildink_nightswim_files_accent</item>
+        <item name="colorTertiary">@color/wildink_nightswim_files_accent</item>
+        <item name="colorPrimaryDark">@color/wildink_nightswim_files_accent</item>
+        <item name="colorOnPrimary">@color/wildink_nightswim_files_on_accent</item>
+        <item name="colorOnSecondary">@color/wildink_nightswim_files_on_accent</item>
+        <item name="colorOnTertiary">@color/wildink_nightswim_files_on_accent</item>
+        <item name="colorPrimaryContainer">@color/wildink_nightswim_raised</item>
+        <item name="colorSecondaryContainer">@color/wildink_nightswim_raised</item>
+        <item name="colorTertiaryContainer">@color/wildink_nightswim_raised</item>
+        <item name="colorOnPrimaryContainer">@color/wildink_nightswim_text</item>
+        <item name="colorOnSecondaryContainer">@color/wildink_nightswim_text</item>
+        <item name="colorOnTertiaryContainer">@color/wildink_nightswim_text</item>
+        <item name="android:colorBackground">@color/wildink_nightswim_bg</item>
+        <item name="colorSurface">@color/wildink_nightswim_bg</item>
+        <item name="background_color">@color/wildink_nightswim_bg</item>
+        <item name="colorSurfaceContainerLowest">@color/wildink_nightswim_bg</item>
+        <item name="background_elevated">@color/wildink_nightswim_raised</item>
+        <item name="colorSurfaceVariant">@color/wildink_nightswim_raised</item>
+        <item name="colorSurfaceContainer">@color/wildink_nightswim_raised</item>
+        <item name="colorSurfaceContainerLow">@color/wildink_nightswim_raised</item>
+        <item name="colorSurfaceContainerHigh">@color/wildink_nightswim_raised</item>
+        <item name="colorSurfaceContainerHighest">@color/wildink_nightswim_raised</item>
+        <item name="colorOnSurface">@color/wildink_nightswim_text</item>
+        <item name="colorOnContainer">@color/wildink_nightswim_text</item>
+        <item name="colorOnBackground">@color/wildink_nightswim_text</item>
+        <item name="android:textColorPrimary">@color/wildink_nightswim_text</item>
+        <item name="action_icon_color">@color/wildink_nightswim_text</item>
+        <item name="colorOnSurfaceVariant">@color/wildink_nightswim_secondary</item>
+        <item name="android:textColorSecondary">@color/wildink_nightswim_secondary</item>
+        <item name="android:textColorTertiary">@color/wildink_nightswim_secondary</item>
+        <item name="android:textColorHint">@color/wildink_nightswim_secondary</item>
+        <item name="colorOutline">@color/wildink_nightswim_secondary</item>
+        <item name="colorOutlineVariant">@color/wildink_nightswim_raised</item>
+        <item name="icon_gray">@color/wildink_nightswim_secondary</item>
+    </style>
+
+    <style name="Theme.WildInk.NightSwimFiles.NoTitle" parent="Theme.WildInk.NightSwimFiles">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="windowActionModeOverlay">true</item>
+    </style>
+
+    <style name="Theme.WildInk.NightSwimFiles.Translucent" parent="Theme.WildInk.NightSwimFiles.NoTitle">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowAnimationStyle">@style/AnimationFade</item>
+    </style>
+
+    <style name="Theme.WildInk.NightSwimPodcasts" parent="Theme.WildInk.NightSwimFiles">
+        <item name="colorPrimary">@color/wildink_nightswim_podcasts_accent</item>
+        <item name="colorAccent">@color/wildink_nightswim_podcasts_accent</item>
+        <item name="colorSecondary">@color/wildink_nightswim_podcasts_accent</item>
+        <item name="colorTertiary">@color/wildink_nightswim_podcasts_accent</item>
+        <item name="colorPrimaryDark">@color/wildink_nightswim_podcasts_accent</item>
+        <item name="colorOnPrimary">@color/wildink_nightswim_podcasts_on_accent</item>
+        <item name="colorOnSecondary">@color/wildink_nightswim_podcasts_on_accent</item>
+        <item name="colorOnTertiary">@color/wildink_nightswim_podcasts_on_accent</item>
+    </style>
+
+    <style name="Theme.WildInk.NightSwimPodcasts.NoTitle" parent="Theme.WildInk.NightSwimPodcasts">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="windowActionModeOverlay">true</item>
+    </style>
+
+    <style name="Theme.WildInk.NightSwimPodcasts.Translucent" parent="Theme.WildInk.NightSwimPodcasts.NoTitle">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowAnimationStyle">@style/AnimationFade</item>
+    </style>
+
+    <style name="Theme.WildInk.NightSwimRadio" parent="Theme.WildInk.NightSwimFiles">
+        <item name="colorPrimary">@color/wildink_nightswim_radio_accent</item>
+        <item name="colorAccent">@color/wildink_nightswim_radio_accent</item>
+        <item name="colorSecondary">@color/wildink_nightswim_radio_accent</item>
+        <item name="colorTertiary">@color/wildink_nightswim_radio_accent</item>
+        <item name="colorPrimaryDark">@color/wildink_nightswim_radio_accent</item>
+        <item name="colorOnPrimary">@color/wildink_nightswim_radio_on_accent</item>
+        <item name="colorOnSecondary">@color/wildink_nightswim_radio_on_accent</item>
+        <item name="colorOnTertiary">@color/wildink_nightswim_radio_on_accent</item>
+    </style>
+
+    <style name="Theme.WildInk.NightSwimRadio.NoTitle" parent="Theme.WildInk.NightSwimRadio">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="windowActionModeOverlay">true</item>
+    </style>
+
+    <style name="Theme.WildInk.NightSwimRadio.Translucent" parent="Theme.WildInk.NightSwimRadio.NoTitle">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowAnimationStyle">@style/AnimationFade</item>
+    </style>
+
+    <style name="Theme.WildInk.BlushFiles" parent="Theme.WildInk.Base.Light">
+        <item name="colorPrimary">@color/wildink_blush_files_accent</item>
+        <item name="colorAccent">@color/wildink_blush_files_accent</item>
+        <item name="colorSecondary">@color/wildink_blush_files_accent</item>
+        <item name="colorTertiary">@color/wildink_blush_files_accent</item>
+        <item name="colorPrimaryDark">@color/wildink_blush_files_accent</item>
+        <item name="colorOnPrimary">@color/wildink_blush_files_on_accent</item>
+        <item name="colorOnSecondary">@color/wildink_blush_files_on_accent</item>
+        <item name="colorOnTertiary">@color/wildink_blush_files_on_accent</item>
+        <item name="colorPrimaryContainer">@color/wildink_blush_raised</item>
+        <item name="colorSecondaryContainer">@color/wildink_blush_raised</item>
+        <item name="colorTertiaryContainer">@color/wildink_blush_raised</item>
+        <item name="colorOnPrimaryContainer">@color/wildink_blush_text</item>
+        <item name="colorOnSecondaryContainer">@color/wildink_blush_text</item>
+        <item name="colorOnTertiaryContainer">@color/wildink_blush_text</item>
+        <item name="android:colorBackground">@color/wildink_blush_bg</item>
+        <item name="colorSurface">@color/wildink_blush_bg</item>
+        <item name="background_color">@color/wildink_blush_bg</item>
+        <item name="colorSurfaceContainerLowest">@color/wildink_blush_bg</item>
+        <item name="background_elevated">@color/wildink_blush_raised</item>
+        <item name="colorSurfaceVariant">@color/wildink_blush_raised</item>
+        <item name="colorSurfaceContainer">@color/wildink_blush_raised</item>
+        <item name="colorSurfaceContainerLow">@color/wildink_blush_raised</item>
+        <item name="colorSurfaceContainerHigh">@color/wildink_blush_raised</item>
+        <item name="colorSurfaceContainerHighest">@color/wildink_blush_raised</item>
+        <item name="colorOnSurface">@color/wildink_blush_text</item>
+        <item name="colorOnContainer">@color/wildink_blush_text</item>
+        <item name="colorOnBackground">@color/wildink_blush_text</item>
+        <item name="android:textColorPrimary">@color/wildink_blush_text</item>
+        <item name="action_icon_color">@color/wildink_blush_text</item>
+        <item name="colorOnSurfaceVariant">@color/wildink_blush_secondary</item>
+        <item name="android:textColorSecondary">@color/wildink_blush_secondary</item>
+        <item name="android:textColorTertiary">@color/wildink_blush_secondary</item>
+        <item name="android:textColorHint">@color/wildink_blush_secondary</item>
+        <item name="colorOutline">@color/wildink_blush_secondary</item>
+        <item name="colorOutlineVariant">@color/wildink_blush_raised</item>
+        <item name="icon_gray">@color/wildink_blush_secondary</item>
+    </style>
+
+    <style name="Theme.WildInk.BlushFiles.NoTitle" parent="Theme.WildInk.BlushFiles">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="windowActionModeOverlay">true</item>
+    </style>
+
+    <style name="Theme.WildInk.BlushFiles.Translucent" parent="Theme.WildInk.BlushFiles.NoTitle">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowAnimationStyle">@style/AnimationFade</item>
+    </style>
+
+    <style name="Theme.WildInk.BlushPodcasts" parent="Theme.WildInk.BlushFiles">
+        <item name="colorPrimary">@color/wildink_blush_podcasts_accent</item>
+        <item name="colorAccent">@color/wildink_blush_podcasts_accent</item>
+        <item name="colorSecondary">@color/wildink_blush_podcasts_accent</item>
+        <item name="colorTertiary">@color/wildink_blush_podcasts_accent</item>
+        <item name="colorPrimaryDark">@color/wildink_blush_podcasts_accent</item>
+        <item name="colorOnPrimary">@color/wildink_blush_podcasts_on_accent</item>
+        <item name="colorOnSecondary">@color/wildink_blush_podcasts_on_accent</item>
+        <item name="colorOnTertiary">@color/wildink_blush_podcasts_on_accent</item>
+    </style>
+
+    <style name="Theme.WildInk.BlushPodcasts.NoTitle" parent="Theme.WildInk.BlushPodcasts">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="windowActionModeOverlay">true</item>
+    </style>
+
+    <style name="Theme.WildInk.BlushPodcasts.Translucent" parent="Theme.WildInk.BlushPodcasts.NoTitle">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowAnimationStyle">@style/AnimationFade</item>
+    </style>
+
+    <style name="Theme.WildInk.BlushRadio" parent="Theme.WildInk.BlushFiles">
+        <item name="colorPrimary">@color/wildink_blush_radio_accent</item>
+        <item name="colorAccent">@color/wildink_blush_radio_accent</item>
+        <item name="colorSecondary">@color/wildink_blush_radio_accent</item>
+        <item name="colorTertiary">@color/wildink_blush_radio_accent</item>
+        <item name="colorPrimaryDark">@color/wildink_blush_radio_accent</item>
+        <item name="colorOnPrimary">@color/wildink_blush_radio_on_accent</item>
+        <item name="colorOnSecondary">@color/wildink_blush_radio_on_accent</item>
+        <item name="colorOnTertiary">@color/wildink_blush_radio_on_accent</item>
+    </style>
+
+    <style name="Theme.WildInk.BlushRadio.NoTitle" parent="Theme.WildInk.BlushRadio">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="windowActionModeOverlay">true</item>
+    </style>
+
+    <style name="Theme.WildInk.BlushRadio.Translucent" parent="Theme.WildInk.BlushRadio.NoTitle">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowAnimationStyle">@style/AnimationFade</item>
+    </style>
+
+    <style name="Theme.WildInk.AfterglowFiles" parent="Theme.WildInk.Base.Dark">
+        <item name="colorPrimary">@color/wildink_afterglow_files_accent</item>
+        <item name="colorAccent">@color/wildink_afterglow_files_accent</item>
+        <item name="colorSecondary">@color/wildink_afterglow_files_accent</item>
+        <item name="colorTertiary">@color/wildink_afterglow_files_accent</item>
+        <item name="colorPrimaryDark">@color/wildink_afterglow_files_accent</item>
+        <item name="colorOnPrimary">@color/wildink_afterglow_files_on_accent</item>
+        <item name="colorOnSecondary">@color/wildink_afterglow_files_on_accent</item>
+        <item name="colorOnTertiary">@color/wildink_afterglow_files_on_accent</item>
+        <item name="colorPrimaryContainer">@color/wildink_afterglow_raised</item>
+        <item name="colorSecondaryContainer">@color/wildink_afterglow_raised</item>
+        <item name="colorTertiaryContainer">@color/wildink_afterglow_raised</item>
+        <item name="colorOnPrimaryContainer">@color/wildink_afterglow_text</item>
+        <item name="colorOnSecondaryContainer">@color/wildink_afterglow_text</item>
+        <item name="colorOnTertiaryContainer">@color/wildink_afterglow_text</item>
+        <item name="android:colorBackground">@color/wildink_afterglow_bg</item>
+        <item name="colorSurface">@color/wildink_afterglow_bg</item>
+        <item name="background_color">@color/wildink_afterglow_bg</item>
+        <item name="colorSurfaceContainerLowest">@color/wildink_afterglow_bg</item>
+        <item name="background_elevated">@color/wildink_afterglow_raised</item>
+        <item name="colorSurfaceVariant">@color/wildink_afterglow_raised</item>
+        <item name="colorSurfaceContainer">@color/wildink_afterglow_raised</item>
+        <item name="colorSurfaceContainerLow">@color/wildink_afterglow_raised</item>
+        <item name="colorSurfaceContainerHigh">@color/wildink_afterglow_raised</item>
+        <item name="colorSurfaceContainerHighest">@color/wildink_afterglow_raised</item>
+        <item name="colorOnSurface">@color/wildink_afterglow_text</item>
+        <item name="colorOnContainer">@color/wildink_afterglow_text</item>
+        <item name="colorOnBackground">@color/wildink_afterglow_text</item>
+        <item name="android:textColorPrimary">@color/wildink_afterglow_text</item>
+        <item name="action_icon_color">@color/wildink_afterglow_text</item>
+        <item name="colorOnSurfaceVariant">@color/wildink_afterglow_secondary</item>
+        <item name="android:textColorSecondary">@color/wildink_afterglow_secondary</item>
+        <item name="android:textColorTertiary">@color/wildink_afterglow_secondary</item>
+        <item name="android:textColorHint">@color/wildink_afterglow_secondary</item>
+        <item name="colorOutline">@color/wildink_afterglow_secondary</item>
+        <item name="colorOutlineVariant">@color/wildink_afterglow_raised</item>
+        <item name="icon_gray">@color/wildink_afterglow_secondary</item>
+    </style>
+
+    <style name="Theme.WildInk.AfterglowFiles.NoTitle" parent="Theme.WildInk.AfterglowFiles">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="windowActionModeOverlay">true</item>
+    </style>
+
+    <style name="Theme.WildInk.AfterglowFiles.Translucent" parent="Theme.WildInk.AfterglowFiles.NoTitle">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowAnimationStyle">@style/AnimationFade</item>
+    </style>
+
+    <style name="Theme.WildInk.AfterglowPodcasts" parent="Theme.WildInk.AfterglowFiles">
+        <item name="colorPrimary">@color/wildink_afterglow_podcasts_accent</item>
+        <item name="colorAccent">@color/wildink_afterglow_podcasts_accent</item>
+        <item name="colorSecondary">@color/wildink_afterglow_podcasts_accent</item>
+        <item name="colorTertiary">@color/wildink_afterglow_podcasts_accent</item>
+        <item name="colorPrimaryDark">@color/wildink_afterglow_podcasts_accent</item>
+        <item name="colorOnPrimary">@color/wildink_afterglow_podcasts_on_accent</item>
+        <item name="colorOnSecondary">@color/wildink_afterglow_podcasts_on_accent</item>
+        <item name="colorOnTertiary">@color/wildink_afterglow_podcasts_on_accent</item>
+    </style>
+
+    <style name="Theme.WildInk.AfterglowPodcasts.NoTitle" parent="Theme.WildInk.AfterglowPodcasts">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="windowActionModeOverlay">true</item>
+    </style>
+
+    <style name="Theme.WildInk.AfterglowPodcasts.Translucent" parent="Theme.WildInk.AfterglowPodcasts.NoTitle">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowAnimationStyle">@style/AnimationFade</item>
+    </style>
+
+    <style name="Theme.WildInk.AfterglowRadio" parent="Theme.WildInk.AfterglowFiles">
+        <item name="colorPrimary">@color/wildink_afterglow_radio_accent</item>
+        <item name="colorAccent">@color/wildink_afterglow_radio_accent</item>
+        <item name="colorSecondary">@color/wildink_afterglow_radio_accent</item>
+        <item name="colorTertiary">@color/wildink_afterglow_radio_accent</item>
+        <item name="colorPrimaryDark">@color/wildink_afterglow_radio_accent</item>
+        <item name="colorOnPrimary">@color/wildink_afterglow_radio_on_accent</item>
+        <item name="colorOnSecondary">@color/wildink_afterglow_radio_on_accent</item>
+        <item name="colorOnTertiary">@color/wildink_afterglow_radio_on_accent</item>
+    </style>
+
+    <style name="Theme.WildInk.AfterglowRadio.NoTitle" parent="Theme.WildInk.AfterglowRadio">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="windowActionModeOverlay">true</item>
+    </style>
+
+    <style name="Theme.WildInk.AfterglowRadio.Translucent" parent="Theme.WildInk.AfterglowRadio.NoTitle">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowAnimationStyle">@style/AnimationFade</item>
+    </style>
+
     <style name="Theme.WildInk.Charcoal" parent="Theme.WildInk.Base.Dark">
         <item name="colorPrimary">@color/wildink_charcoal_ff5a2b</item>
         <item name="colorAccent">@color/wildink_charcoal_ff5a2b</item>

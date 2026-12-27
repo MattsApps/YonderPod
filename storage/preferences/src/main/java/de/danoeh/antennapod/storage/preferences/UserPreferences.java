@@ -47,6 +47,8 @@ public abstract class UserPreferences {
     public static final String PREF_THEME_BLACK = "prefThemeBlack";
     public static final String PREF_TINTED_COLORS = "prefTintedColors";
     public static final String PREF_PALETTE = "prefPalette";
+    private static final String PREF_PALETTE_HIGHLIGHT = "prefPaletteHighlight";
+    private static final String DEFAULT_PALETTE = "ink";
     private static final String PREF_PALETTE_PER_WORLD = "prefPalettePerWorld";
     private static final String PREF_PALETTE_WORLD = "prefPaletteWorld";
     private static final String PREF_PALETTE_EVERYWHERE = "prefPaletteEverywhere";
@@ -190,7 +192,27 @@ public abstract class UserPreferences {
     }
 
     public static String getPalette() {
-        return prefs.getString(PREF_PALETTE, "charcoal");
+        return prefs.getString(PREF_PALETTE, DEFAULT_PALETTE);
+    }
+
+    /** Null if one was never chosen. */
+    @Nullable
+    public static String getChosenPalette() {
+        return prefs.getString(PREF_PALETTE, null);
+    }
+
+    @Nullable
+    public static String getChosenWorldPalette(int world) {
+        return prefs.getString(PREF_PALETTE_WORLD + world, null);
+    }
+
+    /** One palette everywhere: which of the scheme's highlights, Files' (0), Podcasts' (1) or Radio's (2). */
+    public static int getPaletteHighlight() {
+        return Math.max(0, Math.min(2, prefs.getInt(PREF_PALETTE_HIGHLIGHT, 1)));
+    }
+
+    public static void setPaletteHighlight(int highlight) {
+        prefs.edit().putInt(PREF_PALETTE_HIGHLIGHT, highlight).apply();
     }
 
     public static void setPalette(String palette) {
@@ -206,8 +228,7 @@ public abstract class UserPreferences {
     }
 
     public static String getWorldPalette(int world) {
-        String[] defaults = {"plum", "charcoal", "night"};
-        return prefs.getString(PREF_PALETTE_WORLD + world, defaults[Math.max(0, Math.min(2, world))]);
+        return prefs.getString(PREF_PALETTE_WORLD + world, DEFAULT_PALETTE);
     }
 
     public static void setWorldPalette(int world, String palette) {

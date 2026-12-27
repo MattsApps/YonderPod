@@ -246,6 +246,10 @@ public class ChapterUtils {
         } else if (playable.getStreamUrl().startsWith(ContentResolver.SCHEME_CONTENT)) {
             Uri uri = Uri.parse(playable.getStreamUrl());
             return new CountingInputStream(new BufferedInputStream(context.getContentResolver().openInputStream(uri)));
+        } else if (!playable.getStreamUrl().startsWith("http")) {
+            // 1.0.28 fix: a recording or an added file whose file is gone. Its address is a file, not a web address,
+            // and asking the web for it crashed.
+            throw new IOException("The file is gone");
         } else {
             Request request = new Request.Builder().url(playable.getStreamUrl()).build();
             Response response = AntennapodHttpClient.getHttpClient().newCall(request).execute();

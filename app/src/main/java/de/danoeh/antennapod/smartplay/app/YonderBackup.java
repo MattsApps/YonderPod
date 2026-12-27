@@ -95,23 +95,70 @@ public final class YonderBackup {
     private YonderBackup() {
     }
 
-    public static void write(Context context, OutputStream out, @Nullable String password) throws IOException {
-        File work = freshDir(context, "backup-out");
-        File zip = new File(context.getCacheDir(), "backup-out.zip");
-        try {
-            buildZip(context, work, zip);
-            try (InputStream in = new FileInputStream(zip);
-                    OutputStream target = password == null || password.isEmpty()
-                            ? out : BackupCrypto.encrypt(out, password)) {
-                IOUtils.copy(in, target);
-            }
-        } finally {
-            FileUtils.deleteQuietly(work);
-            FileUtils.deleteQuietly(zip);
+    /** A finished backup waiting in the cache, checked and ready to copy to the backup folder. */
+    static final class Built {
+        final File zip;
+        final int shows;
+
+        Built(File zip, int shows) {
+            this.zip = zip;
+            this.shows = shows;
         }
     }
 
-    private static void buildZip(Context context, File work, File zip) throws IOException {
+    /**
+     * Makes a backup in the cache and reads it all back, so a damaged one never gets as far as the backup folder.
+     * Only one at a time: it always uses the same cache files (YonderBackupWorker holds the lock).
+     */
+    static Built build(Context context) throws IOException {
+        File work = freshDir(context, "backup-out");
+        File zip = new File(context.getCacheDir(), "backup-out.zip");
+        boolean done = false;
+        try {
+            int shows = buildZip(context, work, zip);
+            check(zip);
+            done = true;
+            return new Built(zip, shows);
+        } finally {
+            FileUtils.deleteQuietly(work);
+            if (!done) {
+                FileUtils.deleteQuietly(zip);
+            }
+        }
+    }
+
+    static void copy(Built built, OutputStream out, @Nullable String password) throws IOException {
+        try (InputStream in = new FileInputStream(built.zip);
+                OutputStream target = password == null || password.isEmpty()
+                        ? out : BackupCrypto.encrypt(out, password)) {
+            IOUtils.copy(in, target);
+        }
+    }
+
+    /** Reading an entry to its end makes Java compare it with its checksum. */
+    private static void check(File zip) throws IOException {
+        Set<String> missing = new HashSet<>(Arrays.asList(MANIFEST, PREFERENCES,
+                DATABASES + PodDBAdapter.DATABASE_NAME));
+        byte[] buffer = new byte[64 * 1024];
+        try (ZipInputStream in = new ZipInputStream(new BufferedInputStream(new FileInputStream(zip)))) {
+            ZipEntry entry;
+            while ((entry = in.getNextEntry()) != null) {
+                long size = 0;
+                int read;
+                while ((read = in.read(buffer)) != -1) {
+                    size += read;
+                }
+                if (size > 0) {
+                    missing.remove(entry.getName());
+                }
+            }
+        }
+        if (!missing.isEmpty()) {
+            throw new IOException("The backup came out incomplete");
+        }
+    }
+
+    private static int buildZip(Context context, File work, File zip) throws IOException {
         File databases = new File(work, "databases");
         databases.mkdirs();
         try (FileOutputStream out = new FileOutputStream(new File(databases, PodDBAdapter.DATABASE_NAME))) {
@@ -151,6 +198,7 @@ public final class YonderBackup {
                 }
             }
         }
+        return counts.shows;
     }
 
     private static void leaveOutRecordings(File databases) throws IOException {

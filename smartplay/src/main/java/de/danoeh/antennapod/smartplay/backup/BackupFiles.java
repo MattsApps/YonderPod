@@ -7,11 +7,14 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public final class BackupFiles {
     public static final String EXTENSION = ".yonder";
-    private static final Pattern AUTOMATIC = Pattern.compile("Yonder-auto-\\d{4}-\\d{2}-\\d{2}-\\d{4}\\.yonder");
+    private static final Pattern AUTOMATIC = Pattern.compile(
+            "Yonder-auto-\\d{4}-\\d{2}-\\d{2}-\\d{4}(-\\d+-shows)?\\.yonder");
+    private static final Pattern SHOWS = Pattern.compile("-(\\d{1,6})-shows\\.yonder$");
     public static final int DEFAULT_KEEP = 5;
 
     public static final class Found {
@@ -27,12 +30,23 @@ public final class BackupFiles {
     private BackupFiles() {
     }
 
-    public static String manualName(long time, TimeZone zone) {
-        return "Yonder-backup-" + stamp(time, zone) + EXTENSION;
+    public static String manualName(long time, TimeZone zone, int shows) {
+        return "Yonder-backup-" + stamp(time, zone) + "-" + shows + "-shows" + EXTENSION;
     }
 
-    public static String automaticName(long time, TimeZone zone) {
-        return "Yonder-auto-" + stamp(time, zone) + EXTENSION;
+    public static String automaticName(long time, TimeZone zone, int shows) {
+        return automaticStart(time, zone) + "-" + shows + "-shows" + EXTENSION;
+    }
+
+    /** An automatic backup's name without its number of shows: the same for any two made in the same minute. */
+    public static String automaticStart(long time, TimeZone zone) {
+        return "Yonder-auto-" + stamp(time, zone);
+    }
+
+    /** 1.0.28: how many shows a backup holds, from its name; -1 for one made before the name said so. */
+    public static int shows(String name) {
+        Matcher matcher = SHOWS.matcher(name == null ? "" : name);
+        return matcher.find() ? Integer.parseInt(matcher.group(1)) : -1;
     }
 
     public static boolean isAutomatic(String name) {

@@ -1401,6 +1401,12 @@
     <string name="palette_kraft">Kraft</string>
     <string name="palette_plum">Plum</string>
     <string name="palette_custom">Custom</string>
+    <string name="scheme_ink">Ink</string>
+    <string name="scheme_linen">Linen</string>
+    <string name="scheme_whitewash">Whitewash</string>
+    <string name="scheme_nightswim">Night swim</string>
+    <string name="scheme_blush">Blush</string>
+    <string name="scheme_afterglow">Afterglow</string>
     <string name="look_title">Look</string>
     <string name="world_books">Files</string>
     <string name="world_podcasts">Podcasts</string>
@@ -1554,6 +1560,8 @@
     <string name="tune_language_older">Zennor speaks English for now. On Android 13 and newer, this opens your phone\'s language setting for Zennor. More languages are coming.</string>
     <string name="look_on">On</string>
     <string name="look_everywhere">One palette everywhere</string>
+    <string name="look_highlight">Highlight</string>
+    <string name="look_own">Your own palettes</string>
     <string name="look_advanced">Advanced</string>
     <string name="look_night">Night palettes</string>
     <string name="look_night_hint">Used instead when the phone is in dark mode.</string>
@@ -1563,7 +1571,7 @@
     <string name="look_rename">Rename</string>
     <string name="look_delete">Delete</string>
     <string name="look_delete_question">Delete %1$s?</string>
-    <string name="look_delete_message">Any world using it goes back to its usual palette.</string>
+    <string name="look_delete_message">Any world using it goes to Ink.</string>
     <string name="look_new_custom">New palette</string>
     <string name="look_edit_custom">Edit palette</string>
     <string name="look_custom_save_edit">Save</string>
@@ -1990,7 +1998,7 @@
     <string name="help_words_world_books">files, audio files, own audio, mp3, audiobooks, books, hide, show, world</string>
     <string name="help_words_world_radio">radio, stations, hide, show, world</string>
     <string name="help_words_edges">apps, shelf, shelves, edge, spotify, audible, music, swipe</string>
-    <string name="help_words_palette">colour, color, colours, palette, theme, look, dark, light</string>
+    <string name="help_words_palette">colour, color, colours, colour scheme, scheme, highlight, palette, theme, look, dark, light, ink, linen, whitewash, night swim, blush, afterglow</string>
     <string name="help_words_night">dark mode, night, dark, colour, color, palette</string>
     <string name="help_words_wallpaper">wallpaper, colour, color, palette, match</string>
     <string name="help_words_language">language, english, translate</string>
@@ -2129,7 +2137,7 @@
     <string name="help_topic_volume_boost">Making a show louder or quieter</string>
     <string name="help_about_volume_boost">For a show that\'s quieter or louder than the rest, tap the speaker button on the player while it plays: light, medium or heavy boost, quieter, much quieter, off, or usual. It\'s the same setting as Volume boost on the show\'s page, under the settings button. Usual follows Tune › Controls › Playback › Volume boost, which is off to begin with. A quiet radio station can be boosted the same way while it plays live; each station keeps its own, live pause too. Heavy boost can sound squashed on loud parts.</string>
     <string name="help_topic_colours">Colours</string>
-    <string name="help_about_colours">A palette for each world, your own palettes, night palettes and Match my wallpaper.</string>
+    <string name="help_about_colours">Six colour schemes, each with its own highlight for every world. One tap sets all three worlds, or mix them world by world. Make your own palettes, choose night palettes, or match your wallpaper.</string>
     <string name="help_topic_hide_world">Hiding a world</string>
     <string name="help_about_hide_world">Switch Files or Radio off in Tune → worlds. Nothing is deleted: your books and folders show in Podcasts Tend, under files.</string>
     <string name="help_topic_top_line">The top of the screen</string>

@@ -4,8 +4,10 @@ import android.app.Activity;
 import android.app.WallpaperColors;
 import android.app.WallpaperManager;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -24,27 +26,38 @@ import androidx.core.widget.TextViewCompat;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.ui.common.CustomPalettes;
 import de.danoeh.antennapod.ui.common.Palette;
+import de.danoeh.antennapod.ui.common.Scheme;
 import de.danoeh.antennapod.ui.common.ThemeUtils;
+import de.danoeh.antennapod.ui.common.WildInkPalette;
 import de.danoeh.antennapod.ui.widget.WidgetUpdaterWorker;
 
 public final class LookDialogs {
     public static final int EVERYWHERE = -1;
-    private static final String[] WORLD_DEFAULTS = {"plum", "charcoal", "night"};
+    private static final String INK = Scheme.INK.key;
     private static final String NONE = "";
 
     private LookDialogs() {
     }
 
-    public static void changed(Activity activity) {
-        WidgetUpdaterWorker.enqueueWork(activity);
-        activity.recreate();
+    /** The contexts here are a page's own (its world's colours), wrapped around the activity. */
+    public static void changed(Context context) {
+        WidgetUpdaterWorker.enqueueWork(context);
+        for (Context c = context; c instanceof ContextWrapper; c = ((ContextWrapper) c).getBaseContext()) {
+            if (c instanceof Activity) {
+                ((Activity) c).recreate();
+                return;
+            }
+        }
     }
 
-    public static void choose(Activity activity, int target, boolean night, String key) {
+    public static void choose(Context activity, int target, boolean night, String key) {
         if (night) {
             UserPreferences.setWorldNightPalette(target == EVERYWHERE ? Palette.PODCASTS : target, key);
         } else if (target == EVERYWHERE) {
@@ -55,9 +68,101 @@ public final class LookDialogs {
         changed(activity);
     }
 
-    public static View strip(Activity activity, @Nullable String label, String selected, int target,
-                             boolean night) {
-        Context context = activity;
+    /** The six schemes with their names: one tap sets all three worlds, or the one palette used everywhere. */
+    public static View schemes(Context activity) {
+        LinearLayout row = row(activity);
+        for (Scheme scheme : Scheme.values()) {
+            row.addView(swatch(activity, Palette.of(scheme.key, Palette.PODCASTS), scheme.highlights,
+                    isSchemeOn(scheme.key), activity.getString(scheme.name), "", v -> {
+                        if (UserPreferences.isPaletteEverywhere()) {
+                            UserPreferences.setPalette(scheme.key);
+                        } else {
+                            for (int world = Palette.BOOKS; world <= Palette.RADIO; world++) {
+                                UserPreferences.setWorldPalette(world, scheme.key);
+                            }
+                        }
+                        changed(activity);
+                    }, null));
+        }
+        return column(activity, null, row);
+    }
+
+    private static boolean isSchemeOn(String key) {
+        if (UserPreferences.isPaletteEverywhere()) {
+            return key.equals(UserPreferences.getPalette());
+        }
+        for (int world = Palette.BOOKS; world <= Palette.RADIO; world++) {
+            if (UserPreferences.isWorldShown(world) && !key.equals(UserPreferences.getWorldPalette(world))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** One palette everywhere: which of the scheme's three highlights every world uses. */
+    public static View highlights(Context activity, Scheme scheme) {
+        int[] names = {R.string.world_short_books, R.string.world_short_podcasts, R.string.world_short_radio};
+        LinearLayout row = row(activity);
+        for (int highlight = Palette.BOOKS; highlight <= Palette.RADIO; highlight++) {
+            int chosen = highlight;
+            row.addView(swatch(activity, Palette.of(scheme.key, highlight), null,
+                    highlight == UserPreferences.getPaletteHighlight(), activity.getString(names[highlight]), "",
+                    v -> {
+                        UserPreferences.setPaletteHighlight(chosen);
+                        changed(activity);
+                    }, null));
+        }
+        return column(activity, activity.getString(R.string.look_highlight), row);
+    }
+
+    /** What a world, or a night palette, can use: the schemes in its highlight, then the person's own palettes. */
+    public static View strip(Context activity, @Nullable String label, String selected, int target, boolean night) {
+        LinearLayout row = row(activity);
+        if (night) {
+            row.addView(swatch(activity, null, null, NONE.equals(selected),
+                    activity.getString(R.string.look_night_none), activity.getString(R.string.symbol_none),
+                    v -> choose(activity, target, true, NONE), null));
+        }
+        List<String> keys = new ArrayList<>();
+        if (night || target != EVERYWHERE) {
+            for (Scheme scheme : Scheme.values()) {
+                keys.add(scheme.key);
+            }
+        }
+        if (WildInkPalette.fromKey(selected) != null) {
+            keys.add(selected); // below Android 11: an old palette still in use
+        }
+        keys.addAll(Palette.ownKeys());
+        int highlight = Palette.highlight(target == EVERYWHERE ? Palette.PODCASTS : target);
+        for (String key : keys) {
+            Palette palette = Palette.of(key, highlight);
+            String description = palette.label != null ? palette.label : activity.getString(palette.name);
+            View.OnLongClickListener longClick = CustomPalettes.isCustom(key) && Palette.customSupported()
+                    ? v -> {
+                        customMenu(activity, v, key);
+                        return true;
+                    } : null;
+            row.addView(swatch(activity, palette, null, key.equals(selected), description, "",
+                    v -> choose(activity, target, night, key), longClick));
+        }
+        if (Palette.customSupported()) {
+            row.addView(swatch(activity, null, null, false, activity.getString(R.string.look_new),
+                    activity.getString(R.string.symbol_add),
+                    v -> editor(activity, null, target, night, 0xFF1C1B19, 0xFFFF5A2B), null));
+        }
+        return column(activity, label, row);
+    }
+
+    private static LinearLayout row(Context context) {
+        float density = context.getResources().getDisplayMetrics().density;
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setPadding(0, (int) (6 * density), 0, (int) (6 * density));
+        return row;
+    }
+
+    /** A row that scrolls sideways, starting where the chosen one can be seen. */
+    private static View column(Context context, @Nullable String label, LinearLayout row) {
         float density = context.getResources().getDisplayMetrics().density;
         LinearLayout column = new LinearLayout(context);
         column.setOrientation(LinearLayout.VERTICAL);
@@ -70,42 +175,27 @@ public final class LookDialogs {
         }
         HorizontalScrollView scroller = new HorizontalScrollView(context);
         scroller.setHorizontalScrollBarEnabled(false);
-        LinearLayout row = new LinearLayout(context);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setPadding(0, (int) (6 * density), 0, (int) (6 * density));
-        if (night) {
-            row.addView(swatch(context, null, NONE.equals(selected), context.getString(R.string.look_night_none),
-                    context.getString(R.string.symbol_none), v -> choose(activity, target, true, NONE), null));
-        }
-        for (String key : Palette.keys()) {
-            Palette palette = Palette.of(key);
-            boolean isSelected = key.equals(selected);
-            String description = palette.label != null ? palette.label : context.getString(palette.name);
-            View.OnLongClickListener longClick = CustomPalettes.isCustom(key)
-                    ? v -> {
-                        customMenu(activity, v, key);
-                        return true;
-                    } : null;
-            row.addView(swatch(context, palette, isSelected, description, "",
-                    v -> choose(activity, target, night, key), longClick));
-        }
-        if (Palette.customSupported()) {
-            row.addView(swatch(context, null, false, context.getString(R.string.look_new),
-                    context.getString(R.string.symbol_add),
-                    v -> editor(activity, null, target, night, 0xFF1C1B19, 0xFFFF5A2B), null));
-        }
         scroller.addView(row);
         column.addView(scroller);
+        scroller.post(() -> {
+            for (int i = 0; i < row.getChildCount(); i++) {
+                View holder = row.getChildAt(i);
+                if (Boolean.TRUE.equals(holder.getTag()) && holder.getRight() > scroller.getWidth()) {
+                    scroller.scrollTo(holder.getRight() - scroller.getWidth() / 2, 0);
+                }
+            }
+        });
         return column;
     }
 
-    private static View swatch(Context context, @Nullable Palette palette, boolean selected, String description,
-                               String symbol, View.OnClickListener onClick,
+    private static View swatch(Context context, @Nullable Palette palette, @Nullable int[] highlights,
+                               boolean selected, String description, String symbol, View.OnClickListener onClick,
                                @Nullable View.OnLongClickListener onLongClick) {
         float density = context.getResources().getDisplayMetrics().density;
         LinearLayout holder = new LinearLayout(context);
         holder.setOrientation(LinearLayout.VERTICAL);
         holder.setGravity(Gravity.CENTER_HORIZONTAL);
+        holder.setTag(selected);
         FrameLayout circle = new FrameLayout(context);
         GradientDrawable ground = new GradientDrawable();
         ground.setShape(GradientDrawable.OVAL);
@@ -114,15 +204,22 @@ public final class LookDialogs {
             ground.setColor(palette.background);
             ground.setStroke((int) ((selected ? 4 : 2) * density),
                     selected ? colourOf(context, android.R.attr.textColorPrimary) : palette.raised);
-            View dot = new View(context);
-            GradientDrawable accent = new GradientDrawable();
-            accent.setShape(GradientDrawable.OVAL);
-            accent.setColor(palette.accent);
-            dot.setBackground(accent);
-            FrameLayout.LayoutParams dotParams = new FrameLayout.LayoutParams((int) (12 * density),
-                    (int) (12 * density));
-            dotParams.gravity = Gravity.CENTER;
-            circle.addView(dot, dotParams);
+            LinearLayout dots = new LinearLayout(context);
+            for (int colour : highlights != null ? highlights : new int[] {palette.accent}) {
+                View dot = new View(context);
+                GradientDrawable accent = new GradientDrawable();
+                accent.setShape(GradientDrawable.OVAL);
+                accent.setColor(colour);
+                dot.setBackground(accent);
+                int size = (int) ((highlights != null ? 8 : 12) * density);
+                LinearLayout.LayoutParams dotParams = new LinearLayout.LayoutParams(size, size);
+                dotParams.setMargins((int) density, 0, (int) density, 0);
+                dots.addView(dot, dotParams);
+            }
+            FrameLayout.LayoutParams dotsParams = new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
+            dotsParams.gravity = Gravity.CENTER;
+            circle.addView(dots, dotsParams);
         } else {
             ground.setColor(0x00000000);
             ground.setStroke((int) ((selected ? 3 : 2) * density),
@@ -142,20 +239,19 @@ public final class LookDialogs {
         if (onLongClick != null) {
             circle.setOnLongClickListener(onLongClick);
         }
-        holder.addView(circle, new LinearLayout.LayoutParams((int) (40 * density), (int) (40 * density)));
-        if (palette == null || palette.label != null) {
-            TextView name = new TextView(context);
-            name.setText(palette != null ? palette.label : description);
-            name.setTextSize(11);
-            name.setTextColor(secondary);
-            name.setMaxLines(1);
-            name.setGravity(Gravity.CENTER);
-            holder.addView(name, new LinearLayout.LayoutParams((int) (56 * density),
-                    LinearLayout.LayoutParams.WRAP_CONTENT));
-        }
+        holder.addView(circle, new LinearLayout.LayoutParams((int) (44 * density), (int) (44 * density)));
+        TextView name = new TextView(context);
+        name.setText(description);
+        name.setTextSize(11);
+        name.setTextColor(selected ? colourOf(context, android.R.attr.textColorPrimary) : secondary);
+        name.setMaxLines(1);
+        name.setEllipsize(TextUtils.TruncateAt.END);
+        name.setMaxWidth((int) (120 * density));
+        name.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        holder.addView(name);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
-        params.setMarginEnd((int) (4 * density));
+        params.setMarginEnd((int) (8 * density));
         holder.setMinimumWidth((int) (52 * density));
         holder.setLayoutParams(params);
         return holder;
@@ -165,7 +261,7 @@ public final class LookDialogs {
         return ThemeUtils.getColorFromAttr(context, attr);
     }
 
-    private static void customMenu(Activity activity, View anchor, String key) {
+    private static void customMenu(Context activity, View anchor, String key) {
         CustomPalettes.Entry entry = CustomPalettes.get(key);
         if (entry == null) {
             return;
@@ -187,7 +283,7 @@ public final class LookDialogs {
         menu.show();
     }
 
-    private static void rename(Activity activity, CustomPalettes.Entry entry) {
+    private static void rename(Context activity, CustomPalettes.Entry entry) {
         EditText name = new EditText(activity);
         name.setText(entry.name);
         name.setSelectAllOnFocus(true);
@@ -208,7 +304,7 @@ public final class LookDialogs {
                 .show();
     }
 
-    private static void confirmDelete(Activity activity, CustomPalettes.Entry entry) {
+    private static void confirmDelete(Context activity, CustomPalettes.Entry entry) {
         new MaterialAlertDialogBuilder(activity)
                 .setTitle(activity.getString(R.string.look_delete_question, entry.name))
                 .setMessage(R.string.look_delete_message)
@@ -216,11 +312,11 @@ public final class LookDialogs {
                     String key = entry.key();
                     CustomPalettes.delete(key);
                     if (key.equals(UserPreferences.getPalette())) {
-                        UserPreferences.setPalette("charcoal");
+                        UserPreferences.setPalette(INK);
                     }
                     for (int world = Palette.BOOKS; world <= Palette.RADIO; world++) {
                         if (key.equals(UserPreferences.getWorldPalette(world))) {
-                            UserPreferences.setWorldPalette(world, WORLD_DEFAULTS[world]);
+                            UserPreferences.setWorldPalette(world, INK);
                         }
                         if (key.equals(UserPreferences.getWorldNightPalette(world))) {
                             UserPreferences.setWorldNightPalette(world, NONE);
@@ -232,7 +328,7 @@ public final class LookDialogs {
                 .show();
     }
 
-    public static void nightPalettes(Activity activity) {
+    public static void nightPalettes(Context activity) {
         float density = activity.getResources().getDisplayMetrics().density;
         LinearLayout content = new LinearLayout(activity);
         content.setOrientation(LinearLayout.VERTICAL);
@@ -260,7 +356,7 @@ public final class LookDialogs {
                 .show();
     }
 
-    public static void wallpaper(Activity activity, int target) {
+    public static void wallpaper(Context activity, int target) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) {
             Toast.makeText(activity, R.string.look_wallpaper_unavailable, Toast.LENGTH_LONG).show();
             return;
@@ -289,7 +385,7 @@ public final class LookDialogs {
         editor(activity, null, target, false, background, accent);
     }
 
-    public static void editor(Activity activity, @Nullable String existingKey, int target, boolean night,
+    public static void editor(Context activity, @Nullable String existingKey, int target, boolean night,
                               int startBackground, int startAccent) {
         View content = LayoutInflater.from(activity).inflate(R.layout.look_custom_dialog, null);
         int[] background = {startBackground | 0xFF000000};

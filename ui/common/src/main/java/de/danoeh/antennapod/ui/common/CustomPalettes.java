@@ -9,7 +9,10 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
@@ -24,12 +27,16 @@ public final class CustomPalettes {
         public final String name;
         public final int background;
         public final int accent;
+        /** 1.0.28: the old ready-made palette this was, drawn in its exact colours until they're changed. */
+        @Nullable
+        public final String old;
 
-        Entry(String id, String name, int background, int accent) {
+        Entry(String id, String name, int background, int accent, @Nullable String old) {
             this.id = id;
             this.name = name;
             this.background = background;
             this.accent = accent;
+            this.old = old;
         }
 
         public String key() {
@@ -52,7 +59,8 @@ public final class CustomPalettes {
             for (int i = 0; i < array.length(); i++) {
                 JSONObject object = array.getJSONObject(i);
                 result.add(new Entry(object.getString("id"), object.optString("name", ""),
-                        object.getInt("background"), object.getInt("accent")));
+                        object.getInt("background"), object.getInt("accent"),
+                        object.has("old") ? object.getString("old") : null));
             }
         } catch (JSONException e) {
             Log.e(TAG, "Could not read custom palettes", e);
@@ -79,8 +87,28 @@ public final class CustomPalettes {
     }
 
     public static synchronized String add(String name, int background, int accent) {
+        return add(name, background, accent, null);
+    }
+
+    /** 1.0.28: an old ready-made palette as a custom one, once however often it's asked for. */
+    static synchronized String keep(WildInkPalette old, String name) {
+        Set<String> names = new HashSet<>();
+        for (Entry entry : all()) {
+            if (old.key.equals(entry.old)) {
+                return entry.key();
+            }
+            names.add(entry.name.toLowerCase(Locale.ROOT));
+        }
+        String free = name;
+        for (int number = 2; names.contains(free.toLowerCase(Locale.ROOT)); number++) {
+            free = name + " " + number;
+        }
+        return add(free, old.background, old.accent, old.key);
+    }
+
+    private static String add(String name, int background, int accent, @Nullable String old) {
         List<Entry> entries = all();
-        Entry entry = new Entry(UUID.randomUUID().toString().substring(0, 8), name, background, accent);
+        Entry entry = new Entry(UUID.randomUUID().toString().substring(0, 8), name, background, accent, old);
         entries.add(entry);
         save(entries);
         return entry.key();
@@ -89,8 +117,10 @@ public final class CustomPalettes {
     public static synchronized void update(String key, String name, int background, int accent) {
         List<Entry> entries = all();
         for (int i = 0; i < entries.size(); i++) {
-            if (entries.get(i).key().equals(key)) {
-                entries.set(i, new Entry(entries.get(i).id, name, background, accent));
+            Entry entry = entries.get(i);
+            if (entry.key().equals(key)) {
+                boolean sameColours = entry.background == background && entry.accent == accent;
+                entries.set(i, new Entry(entry.id, name, background, accent, sameColours ? entry.old : null));
             }
         }
         save(entries);
@@ -126,7 +156,8 @@ public final class CustomPalettes {
         try {
             for (Entry entry : entries) {
                 array.put(new JSONObject().put("id", entry.id).put("name", entry.name)
-                        .put("background", entry.background).put("accent", entry.accent));
+                        .put("background", entry.background).put("accent", entry.accent)
+                        .putOpt("old", entry.old));
             }
         } catch (JSONException e) {
             Log.e(TAG, "Could not save custom palettes", e);

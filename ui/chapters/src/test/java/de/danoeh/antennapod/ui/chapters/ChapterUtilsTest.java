@@ -1,6 +1,7 @@
 package de.danoeh.antennapod.ui.chapters;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 
 import android.content.Context;
 
@@ -204,6 +205,14 @@ public class ChapterUtilsTest {
         assertEquals(4, chapters.size());
         assertEquals(0, chapters.get(0).getStart());
         assertEquals("Chapter 1 - ❤️😊", chapters.get(0).getTitle());
+    }
+
+    @Test
+    public void testLoadChaptersFromMediaFile_fileGone_noChapters() throws Exception {
+        Context context = ApplicationProvider.getApplicationContext();
+        FeedMedia media = new FeedMedia(1, null, 0, 0, 0, "audio/mpeg",
+                null, "file:///recordings/gone.mp3", 0, null, 0, 0);
+        assertNull(ChapterUtils.loadChaptersFromMediaFile(media, context));
     }
 
     private List<Chapter> loadFixtureChapters(String filename, String mimeType) throws Exception {

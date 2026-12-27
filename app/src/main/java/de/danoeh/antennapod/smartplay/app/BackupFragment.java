@@ -213,9 +213,12 @@ public class BackupFragment extends Fragment {
                         ((TextView) row.findViewById(R.id.tuneRowLabel)).setText(DateUtils.formatDateTime(
                                 getContext(), file.lastModified(), DateUtils.FORMAT_SHOW_DATE
                                         | DateUtils.FORMAT_SHOW_TIME | DateUtils.FORMAT_ABBREV_MONTH));
-                        ((TextView) row.findViewById(R.id.tuneRowValue)).setText(
-                                file.getName().startsWith("Yonder-auto") ? getString(R.string.backup_recent_auto)
-                                        : getString(R.string.backup_recent_manual));
+                        String kind = getString(file.getName().startsWith("Yonder-auto")
+                                ? R.string.backup_recent_auto : R.string.backup_recent_manual);
+                        int shows = BackupFiles.shows(file.getName());
+                        ((TextView) row.findViewById(R.id.tuneRowValue)).setText(shows < 0 ? kind
+                                : kind + getString(R.string.detail_separator)
+                                + getResources().getQuantityString(R.plurals.restore_shows, shows, shows));
                         row.setOnClickListener(v -> ImportFlow.open(this, file.getUri()));
                         recent.addView(row);
                     }

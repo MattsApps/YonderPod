@@ -16,10 +16,19 @@ public class BackupFilesTest {
     @Test
     public void names() {
         long time = 1793600000000L;
-        assertEquals("Yonder-auto-2026-11-02-0613.yonder", BackupFiles.automaticName(time, UTC));
-        assertEquals("Yonder-backup-2026-11-02-0613.yonder", BackupFiles.manualName(time, UTC));
-        assertTrue(BackupFiles.isAutomatic(BackupFiles.automaticName(time, UTC)));
-        assertFalse(BackupFiles.isAutomatic(BackupFiles.manualName(time, UTC)));
+        assertEquals("Yonder-auto-2026-11-02-0613-58-shows.yonder", BackupFiles.automaticName(time, UTC, 58));
+        assertEquals("Yonder-backup-2026-11-02-0613-0-shows.yonder", BackupFiles.manualName(time, UTC, 0));
+        assertTrue(BackupFiles.isAutomatic(BackupFiles.automaticName(time, UTC, 58)));
+        assertTrue(BackupFiles.isAutomatic("Yonder-auto-2026-11-02-0613.yonder"));
+        assertFalse(BackupFiles.isAutomatic(BackupFiles.manualName(time, UTC, 58)));
+    }
+
+    @Test
+    public void showsFromTheName() {
+        assertEquals(58, BackupFiles.shows("Yonder-auto-2026-11-02-0613-58-shows.yonder"));
+        assertEquals(0, BackupFiles.shows("Yonder-backup-2026-11-02-0613-0-shows.yonder"));
+        assertEquals(-1, BackupFiles.shows("Yonder-backup-2026-11-02-0613.yonder"));
+        assertEquals(-1, BackupFiles.shows(null));
     }
 
     @Test

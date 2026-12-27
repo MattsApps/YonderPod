@@ -4,9 +4,9 @@
         xmlns:app="http://schemas.android.com/apk/res-auto"
         xmlns:search="http://schemas.android.com/apk/com.bytehamster.lib.preferencesearch">
 
-    <PreferenceCategory android:title="@string/look_title">
-        <de.danoeh.antennapod.ui.preferences.preference.PalettePreference
-                android:key="prefPalette" />
+    <PreferenceCategory
+            android:title="@string/look_title"
+            app:isPreferenceVisible="false">
         <de.danoeh.antennapod.ui.preferences.preference.ThemePreference
                 android:key="prefTheme"
                 app:isPreferenceVisible="false" />

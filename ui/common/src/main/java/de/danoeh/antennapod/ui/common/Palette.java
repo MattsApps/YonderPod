@@ -18,7 +18,6 @@ public final class Palette {
     public static final int BOOKS = 0;
     public static final int PODCASTS = 1;
     public static final int RADIO = 2;
-    private static final String[] WORLD_DEFAULTS = {"plum", "charcoal", "night"};
 
     private static final int[][] SLOT_COLOURS = {
         {R.color.wildink_custom0_bg, R.color.wildink_custom0_text, R.color.wildink_custom0_secondary,
@@ -64,9 +63,11 @@ public final class Palette {
     public final int translucentTheme;
     @StringRes
     public final int name;
+    /** Its theme's colours are filled in while Zennor runs (applyCustomColours). */
+    private final boolean filledIn;
 
     private Palette(String key, @Nullable String label, int[] colours, int noTitleTheme, int translucentTheme,
-                    int name) {
+                    int name, boolean filledIn) {
         this.key = key;
         this.label = label;
         this.background = colours[CustomColours.BACKGROUND];
@@ -78,28 +79,35 @@ public final class Palette {
         this.noTitleTheme = noTitleTheme;
         this.translucentTheme = translucentTheme;
         this.name = name;
+        this.filledIn = filledIn;
     }
 
     public static boolean customSupported() {
         return ColourOverride.isSupported();
     }
 
-    public static Palette of(String key) {
-        return of(key, 0, "charcoal");
+    /** highlight: which of a scheme's three highlights (BOOKS, PODCASTS or RADIO); no difference to other palettes. */
+    public static Palette of(String key, int highlight) {
+        return of(key, 0, highlight);
     }
 
-    private static Palette of(String key, int slot, String fallback) {
-        if (CustomPalettes.isCustom(key)) {
-            CustomPalettes.Entry entry = customSupported() ? CustomPalettes.get(key) : null;
-            if (entry != null) {
-                return custom(entry.key(), entry.name, entry.background, entry.accent, slot);
-            }
-            key = fallback;
+    private static Palette of(String key, int slot, int highlight) {
+        CustomPalettes.Entry entry = CustomPalettes.get(key);
+        WildInkPalette old = WildInkPalette.fromKey(entry != null ? entry.old : key);
+        if (old != null) {
+            return new Palette(key, entry != null ? entry.name : null, new int[] {old.background, old.text,
+                old.secondary, old.accent, old.onAccent, old.raised}, old.noTitleTheme, old.translucentTheme,
+                    old.name, false);
         }
-        WildInkPalette palette = WildInkPalette.fromKey(key);
-        return new Palette(palette.key, null, new int[] {palette.background, palette.text, palette.secondary,
-            palette.accent, palette.onAccent, palette.raised}, palette.noTitleTheme, palette.translucentTheme,
-                palette.name);
+        if (entry != null && customSupported()) {
+            return custom(key, entry.name, entry.background, entry.accent, slot);
+        }
+        Scheme scheme = Scheme.fromKey(key);
+        if (scheme == null) {
+            scheme = Scheme.INK;
+        }
+        return new Palette(scheme.key, null, CustomColours.derive(scheme.background, scheme.highlights[highlight]),
+                scheme.noTitleThemes[highlight], scheme.translucentThemes[highlight], scheme.name, false);
     }
 
     public static Palette custom(String key, @Nullable String label, int background, int accent, int slot) {
@@ -107,16 +115,14 @@ public final class Palette {
         boolean light = CustomColours.isLight(colours[CustomColours.BACKGROUND]);
         int[] themes = SLOT_THEMES[slot];
         return new Palette(key, label, colours, light ? themes[2] : themes[0], light ? themes[3] : themes[1],
-                R.string.palette_custom);
+                R.string.palette_custom, true);
     }
 
-    public static List<String> keys() {
+    /** The person's own palettes. */
+    public static List<String> ownKeys() {
         List<String> keys = new ArrayList<>();
-        for (WildInkPalette palette : WildInkPalette.values()) {
-            keys.add(palette.key);
-        }
-        if (customSupported()) {
-            for (CustomPalettes.Entry entry : CustomPalettes.all()) {
+        for (CustomPalettes.Entry entry : CustomPalettes.all()) {
+            if (customSupported() || entry.old != null) {
                 keys.add(entry.key());
             }
         }
@@ -132,13 +138,17 @@ public final class Palette {
         return UserPreferences.getWorldNightPalette(UserPreferences.isPaletteEverywhere() ? PODCASTS : world);
     }
 
+    /** Which of a scheme's three highlights a world uses: its own, or the one chosen for every world. */
+    public static int highlight(int world) {
+        return UserPreferences.isPaletteEverywhere() ? UserPreferences.getPaletteHighlight() : world;
+    }
+
     public static Palette forWorld(Context context, int world) {
-        String fallback = UserPreferences.isPaletteEverywhere() ? "charcoal" : WORLD_DEFAULTS[world];
         String night = nightKey(world);
         if (!night.isEmpty() && isNight(context)) {
-            return of(night, world + 3, fallback);
+            return of(night, world + 3, highlight(world));
         }
-        return of(chosenKey(world), world, fallback);
+        return of(chosenKey(world), world, highlight(world));
     }
 
     public static Palette app(Context context) {
@@ -151,17 +161,17 @@ public final class Palette {
         }
         Map<Integer, Integer> colours = new HashMap<>();
         for (int world = BOOKS; world <= RADIO; world++) {
-            addSlot(colours, of(chosenKey(world), world, "charcoal"), world);
+            addSlot(colours, of(chosenKey(world), world, highlight(world)), world);
             String night = nightKey(world);
             if (!night.isEmpty()) {
-                addSlot(colours, of(night, world + 3, "charcoal"), world + 3);
+                addSlot(colours, of(night, world + 3, highlight(world)), world + 3);
             }
         }
         ColourOverride.apply(context, colours);
     }
 
     private static void addSlot(Map<Integer, Integer> colours, Palette palette, int slot) {
-        if (palette.label == null) {
+        if (!palette.filledIn) {
             return;
         }
         int[] ids = SLOT_COLOURS[slot];

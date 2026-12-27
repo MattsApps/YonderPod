@@ -1,10 +1,10 @@
 package de.danoeh.antennapod.ui.common;
 
+import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 import androidx.annotation.StyleRes;
 
-import de.danoeh.antennapod.storage.preferences.UserPreferences;
-
+/** The palettes before 1.0.28. No longer offered; kept, exactly as they were, for anyone using one (KeptPalettes). */
 public enum WildInkPalette {
     CHARCOAL("charcoal", 0xFF1C1B19, 0xFFF1ECE2, 0xFFB5AEA2, 0xFFFF5A2B, 0xFF1C1B19, 0xFF2C2A27,
             R.style.Theme_WildInk_Charcoal_NoTitle, R.style.Theme_WildInk_Charcoal_Translucent,
@@ -53,16 +53,13 @@ public enum WildInkPalette {
         this.name = name;
     }
 
-    public static WildInkPalette current() {
-        return fromKey(UserPreferences.getPalette());
-    }
-
-    public static WildInkPalette fromKey(String key) {
+    @Nullable
+    public static WildInkPalette fromKey(@Nullable String key) {
         for (WildInkPalette palette : values()) {
             if (palette.key.equals(key)) {
                 return palette;
             }
         }
-        return CHARCOAL;
+        return null;
     }
 }
