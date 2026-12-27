@@ -80,6 +80,9 @@ public final class Tip {
         if (!TipShop.canTip(context) || isSupporter(context)) {
             return false;
         }
+        if (BuildConfig.OWN_PHONE) {
+            return local(context).getBoolean(KEY_TEST_MONTH_PASSED, false); // 1.0.27: only while testing it
+        }
         return local(context).getBoolean(KEY_TEST_MONTH_PASSED, false)
                 || System.currentTimeMillis() >= addMonth(firstSeen(context));
     }
@@ -110,6 +113,9 @@ public final class Tip {
 
     private static boolean everTipped(Context context) {
         SharedPreferences local = local(context);
+        if (BuildConfig.OWN_PHONE) {
+            return local.getBoolean(KEY_TEST_TIPPED, false); // 1.0.27: an old test tip mustn't pick the year note
+        }
         return local.getBoolean(KEY_EVER_TIPPED, false) || local.getBoolean(KEY_TEST_TIPPED, false);
     }
 
@@ -227,11 +233,14 @@ public final class Tip {
         return left > 0 && left <= THANKS_MILLIS ? left : 0;
     }
 
-    // Test switches (debug builds only: long-press "tip me"). They only change what the wordmark shows.
+    // Test switches (1.0.27: Matt's own phone only, a long press on "Zennor"). They only change what
+    // the wordmark shows.
 
     static void testJumpMonth(Context context) {
-        local(context).edit().putBoolean(KEY_TEST_MONTH_PASSED, true).remove(KEY_TEST_DAYS)
-                .remove(KEY_TEST_TIPPED).apply();
+        SharedPreferences local = local(context);
+        local.edit().putBoolean(KEY_TEST_MONTH_PASSED, true).remove(KEY_TEST_DAYS).remove(KEY_TEST_TIPPED)
+                .putString(KEY_TEST_IGNORE, local.getString(KEY_TOKEN, ""))
+                .putBoolean(KEY_SUPPORTER, false).remove(KEY_UNTIL).remove(KEY_TOKEN).remove(KEY_THANKS_AT).apply();
         prefs(context).edit().remove(KEY_DISMISSED_DAY).remove(KEY_WAS_DUE).remove(KEY_NOTE).apply();
         changed();
     }

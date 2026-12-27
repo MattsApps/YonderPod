@@ -10,10 +10,12 @@ import androidx.annotation.StringRes;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import de.danoeh.antennapod.R;
+import de.danoeh.antennapod.event.MessageEvent;
 import de.danoeh.antennapod.net.download.serviceinterface.DownloadServiceInterface;
 import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.net.common.NetworkUtils;
+import org.greenrobot.eventbus.EventBus;
 
 public class DownloadActionButton extends ItemActionButton {
 
@@ -38,18 +40,28 @@ public class DownloadActionButton extends ItemActionButton {
         return item.getFeed().isLocalFeed() ? View.INVISIBLE : View.VISIBLE;
     }
 
+    /** 1.0.27: the button and the swipe say why nothing would download; long press, Download still queues it. */
+    @Override
+    public void onClick(Context context) {
+        if (item.getMedia() != null && !shouldNotDownload(item.getMedia()) && NetworkUtils.isOffline()) {
+            EventBus.getDefault().post(new MessageEvent(context.getString(R.string.playlist_offline_not_downloaded)));
+            return;
+        }
+        download(context);
+    }
+
     /**
      * 1.0.17: on mobile data with mobile downloads off, asks once for this tap, with the size: "download now"
      * downloads at once; "wait for wifi" queues it to download on Wi-Fi. No "don't ask for 5 minutes" any more.
      */
-    @Override
-    public void onClick(Context context) {
+    public void download(Context context) {
         final FeedMedia media = item.getMedia();
         if (media == null || shouldNotDownload(media)) {
             return;
         }
 
-        if (NetworkUtils.isEpisodeDownloadAllowed()) {
+        // 1.0.27: with no connection at all, Android calls it metered, so this asked about mobile data. Just queue it.
+        if (NetworkUtils.isOffline() || NetworkUtils.isEpisodeDownloadAllowed()) {
             DownloadServiceInterface.get().downloadNow(context, item, false);
             return;
         }

@@ -86,8 +86,15 @@ public abstract class EpisodesListFragment extends Fragment
     public void onStart() {
         super.onStart();
         EventBus.getDefault().register(this);
+        offlineRows.start(requireContext());
         loadItems();
     }
+
+    private final OfflineRows offlineRows = new OfflineRows(() -> {
+        if (listAdapter != null && isAdded()) {
+            listAdapter.notifyDataSetChanged();
+        }
+    });
 
     @Override
     public void onResume() {
@@ -105,6 +112,7 @@ public abstract class EpisodesListFragment extends Fragment
     public void onStop() {
         super.onStop();
         EventBus.getDefault().unregister(this);
+        offlineRows.stop(requireContext());
         if (disposable != null) {
             disposable.dispose();
         }

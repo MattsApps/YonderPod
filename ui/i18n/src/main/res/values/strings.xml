@@ -585,10 +585,10 @@
     </plurals>
     <string name="smartplay_unsubscribed_show">⚠ %1$s (no longer following)</string>
     <string name="smartplay_rule_unsubscribed">Some rules point at shows you\'re no longer following.</string>
-    <string name="smartplay_never_header">Never include</string>
-    <string name="smartplay_except_title">Leave out</string>
-    <string name="smartplay_except_add">Except… · %1$s</string>
-    <string name="smartplay_except_summary">%1$s except %2$s · %3$s</string>
+    <string name="smartplay_never_header">Never in this Smart Play</string>
+    <string name="smartplay_except_title">Leave out of this rule</string>
+    <string name="smartplay_except_add">Leave out of this rule… · %1$s</string>
+    <string name="smartplay_except_summary">Left out of this rule: %1$s · %2$s left</string>
     <plurals name="smartplay_show_count">
         <item quantity="one">%d show</item>
         <item quantity="other">%d shows</item>
@@ -918,17 +918,17 @@
     <string name="disable_sleeptimer_label">Disable sleep timer</string>
     <string name="extend_sleep_timer_label">+%d min</string>
     <string name="sleep_timer_episodes_label">Episodes</string>
-    <string name="sleep_timer_without_continuous_playback">Disable continuous playback</string>
+    <string name="sleep_timer_without_continuous_playback">Set it to “I’ll choose”</string>
     <string name="sleep_timer_without_continuous_playback_change_hours">Change hours</string>
-    <string name="sleep_timer_without_continuous_playback_message">Instead of always automatically enabling the sleep timer with one episode, please instead disable \"continuous playback\" in the settings.</string>
+    <string name="sleep_timer_without_continuous_playback_message">Instead of always automatically enabling the sleep timer with one episode, please instead set “When an episode ends” to “I’ll choose” in Tune.</string>
     <string name="sleep_timer_always">Always</string>
     <string name="sleep_timer_label">Sleep timer</string>
     <string name="time_dialog_invalid_input">Invalid input, time has to be an integer</string>
     <plurals name="timer_exceeds_remaining_time_while_continuous_playback_disabled">
-        <item quantity="one">Continuous playback is disabled and the current episode has only %1$d minute left</item>
-        <item quantity="other">Continuous playback is disabled and the current episode has only %1$d minutes left</item>
+        <item quantity="one">Zennor stops when an episode ends, and this one has only %1$d minute left</item>
+        <item quantity="other">Zennor stops when an episode ends, and this one has only %1$d minutes left</item>
     </plurals>
-    <string name="multiple_sleep_episodes_while_continuous_playback_disabled">Continuous playback is disabled in the settings. Always stopping at the end of the episode.</string>
+    <string name="multiple_sleep_episodes_while_continuous_playback_disabled">“When an episode ends” is set to “I’ll choose” in Tune, so Zennor always stops at the end of the episode.</string>
     <plurals name="episodes_sleep_timer_exceeds_queue">
         <item quantity="zero">There are %1$d episodes left in your playlist</item>
         <item quantity="one">There is only %1$d episode left in your playlist</item>
@@ -1368,7 +1368,7 @@
     <string name="smartplay_hours_from">From %1$s</string>
     <string name="smartplay_hours_to">Until %1$s</string>
     <string name="smartplay_hours_text">%1$s %2$s–%3$s</string>
-    <string name="smartplay_never_tag_label">Never include</string>
+    <string name="smartplay_never_tag_label">Never in this Smart Play</string>
     <string name="smartplay_first_tag_label">First, when new</string>
     <string name="smartplay_never_nothing">None</string>
     <string name="smartplay_priority_oldest_lower">oldest first</string>
@@ -1892,6 +1892,8 @@
     <string name="find_feed_link_hint">Feed link</string>
     <string name="find_following_toast">Following %1$s. Its episodes will appear shortly.</string>
     <string name="follow_download_line">%1$s. Tap to change it for this show.</string>
+    <string name="follow_download_line_batch">%1$s. Tap to change it for all of them.</string>
+    <string name="follow_batch_info">What you choose here goes to all %1$d shows.</string>
     <string name="find_on_shelf_toast">%1$s is on your shelf. Its chapters will appear shortly.</string>
     <string name="find_open">Open</string>
     <string-array name="find_podcast_categories">
@@ -2005,7 +2007,6 @@
     <string name="help_words_data_folder">storage, sd card, folder, location, space</string>
     <string name="help_words_download_limit">how many, limit, storage, space, download</string>
     <string name="help_words_mark_played">played, finished, end, mark</string>
-    <string name="help_words_continuous">continuous, next, autoplay, keep playing, stop after, choose next, when an episode ends</string>
     <string name="help_words_own_files">files, mp3, m4a, music, my own audio, own audio, songs, album, tracks, folder, open with, share</string>
     <string name="help_words_files_tend">files, folders, added files, books, mp3, own audio, librivox</string>
     <string name="help_words_find_book">audiobook, book, books, librivox, free, classics</string>
@@ -2074,7 +2075,7 @@
     <string name="help_topic_smart_play_build">Building a Smart Play</string>
     <string name="help_about_smart_play_build">Rules made of an order, a count and a source; adding, reordering and saving them.</string>
     <string name="help_topic_smart_play_priority">Priority shows and exclusions</string>
-    <string name="help_about_smart_play_priority">Shows that always go first, shows that never play, and the most episodes from one show.</string>
+    <string name="help_about_smart_play_priority">Shows that always go first, shows that never play, and the most episodes from one show. Never in this Smart Play blocks a show completely. Leave out of this rule only affects that rule, so another rule can still pick it.</string>
     <string name="help_topic_playlist">The playlist</string>
     <string name="help_about_playlist">Tap “From” or “Then” on the surface. The list shows episodes in the order they’ll play. Press play on any of them to play it now; the one it interrupted keeps its usual place. Tap an episode for its notes, long-press it for its menu (play next, remove, mark played and more), and drag the handle to reorder. At the end of the playlist, the Smart Play fills it again and keeps going.</string>
     <string name="help_topic_coverage">Coverage warnings</string>
@@ -2179,10 +2180,10 @@
     <string name="tune_supporter">Supporter</string>
     <string name="tune_supporter_until">Until %1$s</string>
     <string name="tip_test_title">Tip testing</string>
-    <string name="tip_test_jump">Pretend a month has passed</string>
-    <string name="tip_test_normal">Back to normal</string>
-    <string name="tip_test_year_out">Pretend a tipped year has run out</string>
-    <string name="tip_note_month_up">Your free month is up. Tap “Tip me” to support Zennor. Everything still works, and a long press brings “Zennor” back for the day.</string>
+    <string name="tip_test_jump">Show “Tip me” (the free month is up)</string>
+    <string name="tip_test_normal">Always “Zennor”</string>
+    <string name="tip_test_year_out">Show “Tip me” (a tipped year has run out)</string>
+    <string name="tip_note_month_up">Thank you for using Zennor over the past month. I hope you will carry on listening with us. If you value the work we have done, please consider making a small tip by pressing the “Tip me” button. You will not lose any functionality or features if you don\'t. Please enjoy Zennor!</string>
     <string name="tip_note_year_up">Your year of “Zennor” is up. Thank you for tipping. Tap “Tip me” to support Zennor for another year. Everything still works, and a long press brings “Zennor” back for the day.</string>
     <string name="tip_note_got_it">Got it</string>
     <!-- F-Droid build only: the tip code screen (decided 16 Nov) -->

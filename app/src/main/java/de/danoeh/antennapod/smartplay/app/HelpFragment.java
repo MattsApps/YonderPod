@@ -193,7 +193,7 @@ public class HelpFragment extends Fragment {
                 openSheet(new RadioSearchFragment(), null);
                 break;
             case HelpIndex.OPEN_BATTERY:
-                BatteryHelp.show(requireContext());
+                BatteryHelp.show(ThemeSwitcher.sheetContext(this));
                 break;
             case HelpIndex.OPEN_WELCOME:
                 WelcomeActivity.show(requireActivity());
@@ -207,7 +207,7 @@ public class HelpFragment extends Fragment {
                 break;
             case HelpIndex.OPEN_TOPIC:
             default:
-                new MaterialAlertDialogBuilder(requireContext())
+                new MaterialAlertDialogBuilder(ThemeSwitcher.sheetContext(this))
                         .setTitle(item.title)
                         .setMessage(item.about)
                         .setPositiveButton(R.string.yonder_button_ok, null)

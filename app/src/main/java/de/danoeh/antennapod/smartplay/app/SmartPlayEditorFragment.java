@@ -667,6 +667,7 @@ public class SmartPlayEditorFragment extends Fragment {
         chip.setText(text);
         chip.setTypeface(ResourcesCompat.getFont(requireContext(), R.font.bricolage_extrabold));
         chip.setTextSize(16);
+        chip.setEllipsize(TextUtils.TruncateAt.END);
         chip.setOnClickListener(onClick);
         return chip;
     }
@@ -717,7 +718,7 @@ public class SmartPlayEditorFragment extends Fragment {
         if (draft.exclusions.isEmpty()) {
             return getString(R.string.smartplay_except_add, showCount);
         }
-        return getString(R.string.smartplay_except_summary, sourceShortName(draft.source),
+        return getString(R.string.smartplay_except_summary,
                 exclusionNames(draft.exclusions), showCount);
     }
 

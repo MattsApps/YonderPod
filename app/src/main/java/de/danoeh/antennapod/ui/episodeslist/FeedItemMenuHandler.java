@@ -202,7 +202,7 @@ public class FeedItemMenuHandler {
         if (menuItemId == R.id.skip_episode_item) {
             context.sendBroadcast(MediaButtonStarter.createIntent(context, KeyEvent.KEYCODE_MEDIA_NEXT));
         } else if (menuItemId == R.id.download_item) {
-            new DownloadActionButton(selectedItem).onClick(context);
+            new DownloadActionButton(selectedItem).download(context);
         } else if (menuItemId == R.id.stream_item) {
             new StreamActionButton(selectedItem).onClick(context);
         } else if (menuItemId == R.id.remove_item && LocalFolders.isAddedFiles(selectedItem.getFeed())) {

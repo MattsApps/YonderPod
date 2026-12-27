@@ -77,6 +77,7 @@ import de.danoeh.antennapod.ui.episodeslist.EpisodeItemViewHolder;
 import de.danoeh.antennapod.ui.episodeslist.EpisodeMultiSelectActionHandler;
 import de.danoeh.antennapod.ui.episodeslist.FeedItemMenuHandler;
 import de.danoeh.antennapod.ui.episodeslist.MoreContentListFooterUtil;
+import de.danoeh.antennapod.ui.episodeslist.OfflineRows;
 import de.danoeh.antennapod.ui.glide.FastBlurTransformation;
 import de.danoeh.antennapod.ui.screen.SearchFragment;
 import de.danoeh.antennapod.ui.screen.download.DownloadLogDetailsDialog;
@@ -571,9 +572,30 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
         activity.loadChildFragment(ItemPagerFragment.newInstance(feed.getItems(), feed.getItems().get(position)));
     }
 
+    private final OfflineRows offlineRows = new OfflineRows(() -> {
+        if (adapter != null && isAdded()) {
+            adapter.notifyDataSetChanged();
+        }
+    });
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        offlineRows.start(requireContext());
+    }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+        offlineRows.stop(requireContext());
+    }
+
     @Override
     public void onResume() {
         super.onResume();
+        if (viewBinding != null && feed != null) {
+            askCategory();
+        }
         // 1.0.20: back from Android's alarm settings, the "alarms are off" line catches up.
         if (viewBinding != null && feed != null && Recordings.isRecordingsFeed(feed)) {
             refreshSmartPlayInfo();
@@ -847,6 +869,24 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
         }
     }
 
+    /**
+     * The category and download box for a show just followed from its preview page. 1.0.27: only Zennor's main
+     * screen asks. The preview (opened by a shared link) is closing by then, and it used the question up before
+     * the show's own page could ask, so the show landed in Uncategorised.
+     */
+    private void askCategory() {
+        if (!(getActivity() instanceof MainActivity) || !isAdded() || isStateSaved()
+                || feed.getState() != Feed.STATE_SUBSCRIBED
+                || !CategoryPrompt.consume(requireContext(), feed.getId())) {
+            return;
+        }
+        // Following turns refreshing on a moment after the show is marked followed. This copy may have been read in
+        // between, and the box saves it back.
+        feed.getPreferences().setKeepUpdated(true);
+        TagSettingsDialog.newInstanceForNewSubscription(Collections.singletonList(feed.getPreferences()))
+                .show(getChildFragmentManager(), TagSettingsDialog.TAG);
+    }
+
     private void refreshSmartPlayInfo() {
         if (feed.getState() != Feed.STATE_SUBSCRIBED) {
             viewBinding.header.smartplayCategoryChips.setVisibility(View.GONE);
@@ -862,10 +902,7 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
             }
         });
         CategoryChips.fill(viewBinding.header.smartplayCategoryChips, CategoryChips.categoriesOf(feed));
-        if (CategoryPrompt.consume(requireContext(), feed.getId()) && isAdded() && !isStateSaved()) {
-            TagSettingsDialog.newInstanceForNewSubscription(Collections.singletonList(feed.getPreferences()))
-                    .show(getChildFragmentManager(), TagSettingsDialog.TAG);
-        }
+        askCategory();
         final Feed shownFeed = feed;
         final Context appContext = requireContext().getApplicationContext();
         Observable.fromCallable(() -> SmartPlayCoverage.describe(appContext, shownFeed))

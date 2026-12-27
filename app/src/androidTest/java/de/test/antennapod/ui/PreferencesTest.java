@@ -147,18 +147,6 @@ public class PreferencesTest {
     }
 
     @Test
-    public void testContinuousPlayback() {
-        clickPreference(R.string.playback_pref);
-        final boolean continuousPlayback = UserPreferences.isFollowQueue();
-        clickPreference(R.string.pref_followQueue_title);
-        Awaitility.await().atMost(1000, MILLISECONDS)
-                .until(() -> continuousPlayback != UserPreferences.isFollowQueue());
-        clickPreference(R.string.pref_followQueue_title);
-        Awaitility.await().atMost(1000, MILLISECONDS)
-                .until(() -> continuousPlayback == UserPreferences.isFollowQueue());
-    }
-
-    @Test
     public void testAutoDelete() {
         clickPreference(R.string.downloads_pref);
         onView(withText(R.string.pref_auto_delete_title)).perform(click());

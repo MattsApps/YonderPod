@@ -48,13 +48,14 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="20dp"
                 android:baselineAligned="false"
-                android:gravity="center_vertical"
+                android:gravity="top"
                 android:orientation="horizontal">
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:layout_width="128dp"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="10dp"
+                    android:paddingTop="13dp"
                     android:text="@string/smartplay_never_tag_label"
                     android:textAppearance="@style/TextAppearance.WildInk.DetailStrong"
                     android:textSize="14sp" />
@@ -70,15 +71,16 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
+                android:layout_marginTop="20dp"
                 android:baselineAligned="false"
-                android:gravity="center_vertical"
+                android:gravity="top"
                 android:orientation="horizontal">
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:layout_width="128dp"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="10dp"
+                    android:paddingTop="13dp"
                     android:text="@string/smartplay_first_tag_label"
                     android:textAppearance="@style/TextAppearance.WildInk.DetailStrong"
                     android:textSize="14sp" />

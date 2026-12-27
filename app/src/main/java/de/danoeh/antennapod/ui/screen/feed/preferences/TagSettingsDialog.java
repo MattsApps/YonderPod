@@ -109,8 +109,15 @@ public class TagSettingsDialog extends DialogFragment {
         MaterialAlertDialogBuilder dialog = new MaterialAlertDialogBuilder(ThemeSwitcher.sheetContext(this));
         dialog.setView(viewBinding.getRoot());
         boolean newSubscription = getArguments().getBoolean(ARG_NEW_SUBSCRIPTION, false);
-        if (newSubscription && feedPreferencesList.size() == 1) {
-            showDownloadRules(feedPreferencesList.get(0).getFeedID());
+        if (newSubscription) {
+            List<Long> feedIds = new ArrayList<>();
+            for (FeedPreferences preferences : feedPreferencesList) {
+                feedIds.add(preferences.getFeedID());
+            }
+            if (feedIds.size() > 1) {
+                viewBinding.commonTagsInfo.setText(getString(R.string.follow_batch_info, feedIds.size()));
+            }
+            showDownloadRules(feedIds);
         }
         dialog.setTitle(newSubscription ? R.string.smartplay_choose_categories : R.string.feed_tags_label);
         dialog.setPositiveButton(R.string.yonder_button_ok, (d, input) -> {
@@ -243,16 +250,18 @@ public class TagSettingsDialog extends DialogFragment {
         }
     }
 
-    private void showDownloadRules(long feedId) {
+    private void showDownloadRules(List<Long> feedIds) {
         Context context = requireContext();
-        Runnable load = () -> DownloadSettingsDialog.loadSummary(context, feedId, summary -> {
+        Runnable load = () -> DownloadSettingsDialog.loadSummary(context, feedIds.get(0), summary -> {
             if (viewBinding != null) {
-                viewBinding.downloadRulesLine.setText(context.getString(R.string.follow_download_line, summary));
+                viewBinding.downloadRulesLine.setText(context.getString(feedIds.size() > 1
+                        ? R.string.follow_download_line_batch : R.string.follow_download_line, summary));
             }
         });
         load.run();
         viewBinding.downloadRulesLine.setVisibility(View.VISIBLE);
-        viewBinding.downloadRulesLine.setOnClickListener(v -> DownloadSettingsDialog.show(context, feedId, load));
+        viewBinding.downloadRulesLine.setOnClickListener(v ->
+                DownloadSettingsDialog.showForNewShows(context, feedIds, load));
     }
 
     private void loadTags() {

@@ -3,6 +3,7 @@ package de.danoeh.antennapod.smartplay.app;
 import android.content.Context;
 import android.text.TextUtils;
 
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
 
@@ -14,11 +15,15 @@ import java.util.List;
 
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.model.feed.Feed;
+import de.danoeh.antennapod.model.feed.FeedPreferences;
 import de.danoeh.antennapod.net.download.serviceinterface.FeedUpdateManager;
 import de.danoeh.antennapod.smartplay.moving.ShowLinks;
+import de.danoeh.antennapod.storage.database.DBReader;
+import de.danoeh.antennapod.storage.database.DBWriter;
 import de.danoeh.antennapod.storage.database.FeedDatabaseWriter;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
+import de.danoeh.antennapod.ui.screen.feed.preferences.TagSettingsDialog;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
-import io.reactivex.rxjava3.core.Completable;
 import io.reactivex.rxjava3.core.Single;
 import io.reactivex.rxjava3.schedulers.Schedulers;
 
@@ -128,29 +133,73 @@ public final class BulkAddFlow {
     private static void subscribe(Fragment fragment, List<ShowResolver.Match> chosen, String notes,
                                   Runnable onSubscribed) {
         Context app = fragment.requireContext().getApplicationContext();
-        Completable.fromAction(() -> {
+        Single.fromCallable(() -> {
+            ArrayList<FeedPreferences> followed = new ArrayList<>();
             for (ShowResolver.Match match : chosen) {
-                Feed feed = new Feed(match.feedUrl, null, match.title);
-                feed.setItems(Collections.emptyList());
-                FeedDatabaseWriter.updateFeed(app, feed, false);
+                FeedPreferences preferences = follow(app, match);
+                if (preferences != null) {
+                    followed.add(preferences);
+                }
             }
             FeedUpdateManager.getInstance().runOnce(app);
+            return followed;
         })
                 .subscribeOn(Schedulers.io())
                 .observeOn(AndroidSchedulers.mainThread())
-                .subscribe(() -> {
+                .subscribe(followed -> {
                     onSubscribed.run();
                     if (!fragment.isAdded()) {
                         return;
                     }
                     String done = fragment.getResources().getQuantityString(R.plurals.moving_bulk_done,
                             chosen.size(), chosen.size());
-                    new MaterialAlertDialogBuilder(fragment.requireContext())
+                    if (notes.isEmpty() && !followed.isEmpty()) {
+                        ImportFlow.toast(fragment, done);
+                        askCategory(fragment, followed);
+                        return;
+                    }
+                    new MaterialAlertDialogBuilder(ThemeSwitcher.sheetContext(fragment))
                             .setTitle(done)
                             .setMessage(notes.isEmpty() ? null : notes)
                             .setPositiveButton(R.string.yonder_button_ok, null)
+                            .setOnDismissListener(dialog -> askCategory(fragment, followed))
                             .show();
                 }, error -> ImportFlow.toast(fragment,
                         fragment.getString(R.string.import_failed, error.getMessage())));
+    }
+
+    /** Follows one show. Null if it was followed already: its categories and downloads are left alone. */
+    @Nullable
+    private static FeedPreferences follow(Context app, ShowResolver.Match match) throws Exception {
+        Feed known = null;
+        for (Feed feed : DBReader.getFeedList()) {
+            if (match.feedUrl.equals(feed.getDownloadUrl())) {
+                known = feed;
+            }
+        }
+        if (known != null && known.getState() == Feed.STATE_SUBSCRIBED) {
+            return null;
+        }
+        if (known != null) {
+            DBWriter.setFeedState(app, known, Feed.STATE_SUBSCRIBED).get();
+        } else {
+            Feed feed = new Feed(match.feedUrl, null, match.title);
+            feed.setItems(Collections.emptyList());
+            known = FeedDatabaseWriter.updateFeed(app, feed, false);
+        }
+        Feed saved = DBReader.getFeed(known.getId(), false, 0, 0);
+        if (saved == null) {
+            return null;
+        }
+        saved.getPreferences().setKeepUpdated(true);
+        return saved.getPreferences();
+    }
+
+    /** 1.0.27: one category and download box for the whole batch. */
+    private static void askCategory(Fragment fragment, List<FeedPreferences> followed) {
+        if (!followed.isEmpty() && fragment.isAdded() && !fragment.isStateSaved()) {
+            TagSettingsDialog.newInstanceForNewSubscription(followed)
+                    .show(fragment.getChildFragmentManager(), TagSettingsDialog.TAG);
+        }
     }
 }

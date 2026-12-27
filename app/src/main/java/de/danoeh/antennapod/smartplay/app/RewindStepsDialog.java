@@ -2,6 +2,7 @@ package de.danoeh.antennapod.smartplay.app;
 
 import android.content.Context;
 import android.view.Gravity;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -39,29 +40,20 @@ public final class RewindStepsDialog {
         }
         for (int tier = 0; tier < ControlsPreferences.TIERS; tier++) {
             int tierIndex = tier;
-            LinearLayout row = new LinearLayout(context);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setMinimumHeight((int) (48 * density));
-            TextView after = new TextView(context);
-            after.setText(R.string.controls_rewind_after);
-            row.addView(after);
             Spinner threshold = new Spinner(context);
             threshold.setAdapter(SettingRows.adapter(context, thresholds));
             threshold.setSelection(indexOf(THRESHOLD_MINUTES, ControlsPreferences.getRewindThresholdMinutes(tier)));
             threshold.setOnItemSelectedListener(SettingRows.listener(position ->
                     ControlsPreferences.setRewindThresholdMinutes(tierIndex, THRESHOLD_MINUTES[position])));
-            row.addView(threshold, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-            TextView back = new TextView(context);
-            back.setText(R.string.controls_rewind_back);
-            row.addView(back);
+            View after = line(context, R.string.controls_rewind_after, threshold);
+            after.setPadding(0, tier == 0 ? 0 : (int) (16 * density), 0, 0);
+            tiers.addView(after);
             Spinner amount = new Spinner(context);
             amount.setAdapter(SettingRows.adapter(context, amounts));
             amount.setSelection(indexOf(REWIND_SECONDS, ControlsPreferences.getRewindSeconds(tier)));
             amount.setOnItemSelectedListener(SettingRows.listener(position ->
                     ControlsPreferences.setRewindSeconds(tierIndex, REWIND_SECONDS[position])));
-            row.addView(amount, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-            tiers.addView(row);
+            tiers.addView(line(context, R.string.controls_rewind_back, amount));
         }
         ScrollView scroller = new ScrollView(context);
         scroller.addView(tiers);
@@ -70,6 +62,21 @@ public final class RewindStepsDialog {
                 .setView(scroller)
                 .setPositiveButton(R.string.yonder_button_done, null)
                 .show();
+    }
+
+    /** 1.0.27: one choice to a line. Two side by side left no room to read either with larger text. */
+    private static View line(Context context, int label, Spinner choice) {
+        float density = context.getResources().getDisplayMetrics().density;
+        LinearLayout line = new LinearLayout(context);
+        line.setOrientation(LinearLayout.HORIZONTAL);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        TextView name = new TextView(context);
+        name.setText(label);
+        name.setMinWidth((int) (84 * density));
+        line.addView(name);
+        choice.setMinimumHeight((int) (48 * density));
+        line.addView(choice, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        return line;
     }
 
     private static String durationLabel(Context context, int minutes) {

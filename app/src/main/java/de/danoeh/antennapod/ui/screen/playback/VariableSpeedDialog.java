@@ -17,6 +17,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.snackbar.Snackbar;
+import de.danoeh.antennapod.ui.common.MessageBar;
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.ui.common.ThemeUtils;
 import de.danoeh.antennapod.event.playback.SpeedChangedEvent;
@@ -199,7 +200,7 @@ public class VariableSpeedDialog extends BottomSheetDialogFragment {
     private void addCurrentSpeed() {
         float newSpeed = speedSeekBar.getCurrentSpeed();
         if (selectedSpeeds.contains(newSpeed)) {
-            Snackbar.make(addCurrentSpeedChip,
+            MessageBar.make(addCurrentSpeedChip,
                     getString(R.string.preset_already_exists, newSpeed), Snackbar.LENGTH_LONG).show();
         } else {
             selectedSpeeds.add(newSpeed);

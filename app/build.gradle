@@ -5,6 +5,14 @@ plugins {
 apply from: "../common.gradle"
 apply from: "../playFlavor.gradle"
 
+// 1.0.27: -PownPhone (only the two install scripts on Matt's Mac pass it) keeps the wordmark on "Zennor" and puts the
+// tip tests on its long press. Without it the flag is off, and it can't be used for a Play bundle or F-Droid.
+def ownPhone = project.hasProperty("ownPhone")
+if (ownPhone && gradle.startParameter.taskNames.any {
+        it.toLowerCase().contains("bundle") || it.toLowerCase().contains("fdroid") }) {
+    throw new GradleException("ownPhone is only for installing on Matt's own phone, never for Play or F-Droid")
+}
+
 android {
     namespace "de.danoeh.antennapod"
 
@@ -12,8 +20,9 @@ android {
         applicationId "com.mattsapps.yonderpod"
         // Version code schema (kept above AntennaPod's 3120395 so test builds install over it):
         // "0.9.0" -> 4000900, "0.9.1" -> 4000901, "1.0.0" -> 4010000
-        versionCode 4010027
-        versionName "1.0.26"
+        versionCode 4010028
+        versionName "1.0.27"
+        buildConfigField "boolean", "OWN_PHONE", "${ownPhone}"
     }
 
     signingConfigs {

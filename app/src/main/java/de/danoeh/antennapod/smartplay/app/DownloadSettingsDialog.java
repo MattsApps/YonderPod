@@ -85,6 +85,17 @@ public final class DownloadSettingsDialog {
                         error -> Log.e(TAG, Log.getStackTraceString(error)));
     }
 
+    /** 1.0.27: shows just followed together: the usual box for one show, saved to all of them. */
+    public static void showForNewShows(Context context, List<Long> feedIds, Runnable onSaved) {
+        long first = feedIds.get(0);
+        DownloadSettingsRepository repository = DownloadSettingsRepository.getInstance(context);
+        Single.fromCallable(() -> load(repository, first))
+                .subscribeOn(Schedulers.io())
+                .observeOn(AndroidSchedulers.mainThread())
+                .subscribe(loaded -> showEditor(context, first, loaded, onSaved, feedIds.size() > 1 ? feedIds : null),
+                        error -> Log.e(TAG, Log.getStackTraceString(error)));
+    }
+
     public static void showBulk(Context context, List<Long> feedIds) {
         DownloadSettingsRepository repository = DownloadSettingsRepository.getInstance(context);
         Single.fromCallable(() -> load(repository, BULK))
@@ -236,7 +247,7 @@ public final class DownloadSettingsDialog {
 
         DownloadSettingsRepository repository = DownloadSettingsRepository.getInstance(context);
         View showActions = view.findViewById(R.id.download_show_actions);
-        showActions.setVisibility(oneShow ? View.VISIBLE : View.GONE);
+        showActions.setVisibility(oneShow && bulkFeedIds == null ? View.VISIBLE : View.GONE);
         // Books, folders and recordings never follow the usual settings, so no link to them either.
         view.findViewById(R.id.download_defaults_link).setVisibility(
                 oneShow && !loaded.canFollowUsual ? View.GONE : View.VISIBLE);
@@ -265,16 +276,21 @@ public final class DownloadSettingsDialog {
                     boolean follow = oneShow && loaded.canFollowUsual && sameAsUsual.isChecked();
                     boolean streamedBefore = settings.getMode().streams();
                     Context app = context.getApplicationContext();
+                    List<Long> shows = bulkFeedIds != null ? bulkFeedIds : Collections.singletonList(feedId);
                     Completable.fromAction(() -> {
                         boolean streamsNow;
                         if (feedId == DEFAULTS) {
                             repository.setDefaults(updated);
                             streamsNow = updated.getMode().streams();
                         } else if (follow) {
-                            repository.setFollowsUsual(feedId);
+                            for (long show : shows) {
+                                repository.setFollowsUsual(show);
+                            }
                             streamsNow = repository.usualStreams();
                         } else {
-                            repository.set(feedId, updated);
+                            for (long show : shows) {
+                                repository.set(show, updated);
+                            }
                             streamsNow = updated.getMode().streams();
                         }
                         if (!streamedBefore && streamsNow) {

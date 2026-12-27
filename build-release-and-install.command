@@ -24,7 +24,7 @@ echo "== Podcast apps already on phone =="; adb shell pm list packages | grep -i
 echo "== Yonder on the phone now =="; adb shell dumpsys package com.mattsapps.yonderpod | grep -E "versionName|versionCode|flags=" | head -4
 
 echo "== Building and installing (release type, debug key) =="
-./gradlew --console=plain -PlocalRelease :app:installPlayRelease
+./gradlew --console=plain -PlocalRelease -PownPhone :app:installPlayRelease
 RESULT=$?
 if [ $RESULT -eq 0 ]; then
   echo "== Yonder on the phone after install (no DEBUGGABLE flag means the release build) =="

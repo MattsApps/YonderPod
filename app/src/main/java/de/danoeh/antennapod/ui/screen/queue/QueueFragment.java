@@ -1,9 +1,6 @@
 package de.danoeh.antennapod.ui.screen.queue;
 
 import android.content.Context;
-import android.net.ConnectivityManager;
-import android.net.Network;
-import android.net.NetworkCapabilities;
 import android.content.DialogInterface;
 import android.content.SharedPreferences;
 import android.os.Bundle;
@@ -71,6 +68,7 @@ import de.danoeh.antennapod.event.PlayerStatusEvent;
 import de.danoeh.antennapod.event.QueueEvent;
 import de.danoeh.antennapod.event.playback.PlaybackPositionEvent;
 import de.danoeh.antennapod.ui.episodeslist.EpisodeMultiSelectActionHandler;
+import de.danoeh.antennapod.ui.episodeslist.OfflineRows;
 import de.danoeh.antennapod.ui.swipeactions.SwipeActions;
 import de.danoeh.antennapod.ui.episodeslist.FeedItemMenuHandler;
 import de.danoeh.antennapod.model.feed.FeedItem;
@@ -131,74 +129,14 @@ public class QueueFragment extends Fragment implements MaterialToolbar.OnMenuIte
         super.onStart();
         loadItems();
         EventBus.getDefault().register(this);
-        shownOffline = NetworkUtils.isOffline();
-        watchNetwork(true);
+        offlineRows.start(requireContext());
     }
 
-    /**
-     * 1.0.25: cloud rows fade when the phone goes offline and come back when it's online again. Android tells
-     * us a network was lost a moment before it stops being the active one, so the rows are looked at again
-     * a little later rather than straight away (found in testing: they didn't fade in aeroplane mode).
-     */
-    private final ConnectivityManager.NetworkCallback networkCallback = new ConnectivityManager.NetworkCallback() {
-        @Override
-        public void onAvailable(@NonNull Network network) {
-            refreshRowsSoon();
-        }
-
-        @Override
-        public void onLost(@NonNull Network network) {
-            refreshRowsSoon();
-        }
-
-        @Override
-        public void onCapabilitiesChanged(@NonNull Network network, @NonNull NetworkCapabilities capabilities) {
-            refreshRowsSoon(); // the internet confirmed (or lost) after connecting
-        }
-    };
-
-    private static final long NETWORK_SETTLE_MILLIS = 1500;
-    private final Runnable refreshRows = this::refreshRowsIfChanged;
-    /** Only redrawn when offline or online actually changes (capabilities change often, signal included). */
-    private volatile Boolean shownOffline;
-
-    private void refreshRowsSoon() {
-        View view = getView();
-        if (view != null) {
-            view.removeCallbacks(refreshRows);
-            view.postDelayed(refreshRows, NETWORK_SETTLE_MILLIS);
-        }
-    }
-
-    private void refreshRowsIfChanged() {
-        boolean offline = NetworkUtils.isOffline();
-        Log.d("OfflineRows", "Network changed: offline " + offline + ", shown " + shownOffline + " ("
-                + NetworkUtils.describeNetwork() + ")");
-        if (shownOffline != null && shownOffline == offline) {
-            return;
-        }
-        shownOffline = offline;
+    private final OfflineRows offlineRows = new OfflineRows(() -> {
         if (recyclerAdapter != null && isAdded()) {
             recyclerAdapter.notifyDataSetChanged();
         }
-    }
-
-    private void watchNetwork(boolean watch) {
-        ConnectivityManager manager = (ConnectivityManager) requireContext()
-                .getSystemService(Context.CONNECTIVITY_SERVICE);
-        if (manager == null) {
-            return;
-        }
-        try {
-            if (watch) {
-                manager.registerDefaultNetworkCallback(networkCallback);
-            } else {
-                manager.unregisterNetworkCallback(networkCallback);
-            }
-        } catch (RuntimeException e) {
-            Log.d(TAG, "Network watch: " + e.getMessage());
-        }
-    }
+    });
 
     @Override
     public void onPause() {
@@ -212,7 +150,7 @@ public class QueueFragment extends Fragment implements MaterialToolbar.OnMenuIte
     public void onStop() {
         super.onStop();
         EventBus.getDefault().unregister(this);
-        watchNetwork(false);
+        offlineRows.stop(requireContext());
         if (disposable != null) {
             disposable.dispose();
         }

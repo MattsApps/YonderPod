@@ -80,35 +80,35 @@ final class TipMark {
                 TipShop.open(fragment);
             });
             mark.setOnLongClickListener(v -> {
-                if (BuildConfig.DEBUG) {
-                    testMenu(context);
-                } else {
-                    Tip.dismissForToday(context);
-                    Toast.makeText(context, R.string.tip_dismissed, Toast.LENGTH_SHORT).show();
-                }
+                Tip.dismissForToday(context);
+                Toast.makeText(context, R.string.tip_dismissed, Toast.LENGTH_SHORT).show();
                 return true;
             });
             showNote(context, note);
             return;
         }
         mark.setText(R.string.yonder_wordmark);
+        if (BuildConfig.OWN_PHONE) {
+            mark.setOnLongClickListener(v -> {
+                testMenu(mark.getContext());
+                return true;
+            });
+        }
     }
 
-    /** Debug builds only: the day's snooze and the tip test switches together. */
+    /** 1.0.27: Matt's own phone only (-PownPhone): "tip me" as testers see it, or back to always "Zennor". */
     private static void testMenu(Context context) {
-        CharSequence[] choices = {context.getString(R.string.tip_dismissed), context.getString(R.string.tip_test_jump),
-            context.getString(R.string.tip_test_normal), context.getString(R.string.tip_test_year_out)};
+        CharSequence[] choices = {context.getString(R.string.tip_test_jump),
+            context.getString(R.string.tip_test_year_out), context.getString(R.string.tip_test_normal)};
         new MaterialAlertDialogBuilder(context)
                 .setTitle(R.string.tip_test_title)
                 .setItems(choices, (dialog, which) -> {
                     if (which == 0) {
-                        Tip.dismissForToday(context);
-                    } else if (which == 1) {
                         Tip.testJumpMonth(context);
-                    } else if (which == 2) {
-                        Tip.testBackToNormal(context);
-                    } else {
+                    } else if (which == 1) {
                         Tip.testYearRanOut(context);
+                    } else {
+                        Tip.testBackToNormal(context);
                     }
                 })
                 .show();

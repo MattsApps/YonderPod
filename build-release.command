@@ -37,6 +37,16 @@ unset UPLOAD_PASSWORD
 RESULT=$?
 unset YONDER_UPLOAD_PASSWORD
 
+# 1.0.27: the "always Zennor" flag is for Matt's own phone only, so an upload with it on is refused.
+if [ $RESULT -eq 0 ]; then
+  if grep -q "OWN_PHONE = false;" app/build/generated/source/buildConfig/play/release/de/danoeh/antennapod/BuildConfig.java; then
+    echo "OK: the own-phone wordmark flag is off in this build."
+  else
+    echo "STOP: the own-phone wordmark flag isn't off, so this build must not be uploaded."
+    RESULT=1
+  fi
+fi
+
 AAB="app/build/outputs/bundle/playRelease/app-play-release.aab"
 if [ $RESULT -eq 0 ] && [ -f "$AAB" ]; then
   VERSION=$(grep -m1 'versionName' app/build.gradle | sed 's/.*"\(.*\)".*/\1/')

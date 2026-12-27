@@ -37,6 +37,7 @@ import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.snackbar.Snackbar;
+import de.danoeh.antennapod.ui.common.MessageBar;
 import de.danoeh.antennapod.BuildConfig;
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.event.EpisodeDownloadEvent;
@@ -116,7 +117,6 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
     public static final String PREF_NAME = "MainActivityPrefs";
     public static final String PREF_IS_FIRST_LAUNCH = "prefMainActivityIsFirstLaunch";
 
-    public static final String EXTRA_REFRESH_ON_START = "refresh_on_start";
     /** Opens one of the worlds (WorldSurface.RADIO, for example), as the recording notification does. */
     public static final String EXTRA_OPEN_WORLD = "open_world";
     /** 1.0.20: opens battery help (the "Couldn't record" notification). */
@@ -947,14 +947,30 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
         }
     }
 
+    private Context worldColours(int world) {
+        return new ContextThemeWrapper(this, ThemeSwitcher.getWorldTheme(this, world));
+    }
+
+    /** 1.0.27: the world on screen: the one swiped to, or the one whose pages are open. */
+    private int shownWorld() {
+        Fragment worlds = getSupportFragmentManager().findFragmentByTag(WorldsFragment.TAG);
+        if (!worldsHidden() && worlds instanceof WorldsFragment) {
+            int page = ((WorldsFragment) worlds).currentPage();
+            return ThemeSwitcher.isWorld(page) ? page : currentWorld;
+        }
+        return currentWorld;
+    }
+
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onEventMainThread(MessageEvent event) {
         Log.d(TAG, "onEvent(" + event + ")");
         Snackbar snackbar;
         if (getBottomSheet().getState() == BottomSheetBehavior.STATE_EXPANDED) {
-            snackbar = Snackbar.make(findViewById(android.R.id.content), event.message, Snackbar.LENGTH_LONG);
+            snackbar = MessageBar.make(worldColours(playerWorld), findViewById(android.R.id.content),
+                    event.message, Snackbar.LENGTH_LONG);
         } else {
-            snackbar = Snackbar.make(findViewById(R.id.main_content_view), event.message, Snackbar.LENGTH_LONG);
+            snackbar = MessageBar.make(worldColours(shownWorld()), findViewById(R.id.main_content_view),
+                    event.message, Snackbar.LENGTH_LONG);
             if (findViewById(R.id.audioplayerFragment).getVisibility() == View.VISIBLE) {
                 snackbar.setAnchorView(findViewById(R.id.audioplayerFragment));
             }
@@ -1044,9 +1060,6 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
         if (intent.getBooleanExtra(EXTRA_BATTERY_HELP, false)) {
             openWorld(WorldSurface.RADIO);
             de.danoeh.antennapod.smartplay.app.BatteryHelp.show(this);
-        }
-        if (intent.getBooleanExtra(EXTRA_REFRESH_ON_START, false)) {
-            FeedUpdateManager.getInstance().runOnceOrAsk(this);
         }
         if (intent.getBooleanExtra(WelcomeActivity.EXTRA_OPEN_MOVING, false)) {
             hideWorlds();

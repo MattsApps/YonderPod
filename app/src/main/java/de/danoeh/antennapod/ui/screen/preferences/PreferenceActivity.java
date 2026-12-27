@@ -24,6 +24,7 @@ import com.bytehamster.lib.preferencesearch.SearchPreferenceResult;
 import com.bytehamster.lib.preferencesearch.SearchPreferenceResultListener;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.snackbar.Snackbar;
+import de.danoeh.antennapod.ui.common.MessageBar;
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.smartplay.app.ButtonTesterFragment;
 import de.danoeh.antennapod.smartplay.app.ResumeDevicesFragment;
@@ -324,7 +325,7 @@ public class PreferenceActivity extends ToolbarActivity implements SearchPrefere
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onEventMainThread(MessageEvent event) {
         Log.d(FRAGMENT_TAG, "onEvent(" + event + ")");
-        Snackbar s = Snackbar.make(binding.getRoot(), event.message, Snackbar.LENGTH_LONG);
+        Snackbar s = MessageBar.make(binding.getRoot(), event.message, Snackbar.LENGTH_LONG);
         if (event.action != null) {
             s.setAction(event.actionText, v -> event.action.accept(this));
         }

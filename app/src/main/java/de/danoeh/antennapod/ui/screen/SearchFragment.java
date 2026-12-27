@@ -38,6 +38,7 @@ import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.model.feed.FeedItemFilter;
 import de.danoeh.antennapod.ui.episodeslist.FeedItemMenuHandler;
+import de.danoeh.antennapod.ui.episodeslist.OfflineRows;
 import de.danoeh.antennapod.net.discovery.CombinedSearcher;
 import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.ui.appstartintent.OnlineFeedviewActivityStarter;
@@ -132,9 +133,22 @@ public class SearchFragment extends Fragment implements EpisodeItemListAdapter.O
         automaticSearchDebouncer = new Handler(Looper.getMainLooper());
     }
 
+    private final OfflineRows offlineRows = new OfflineRows(() -> {
+        if (adapter != null && isAdded()) {
+            adapter.notifyDataSetChanged();
+        }
+    });
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        offlineRows.start(requireContext());
+    }
+
     @Override
     public void onStop() {
         super.onStop();
+        offlineRows.stop(requireContext());
         if (disposableFeeds != null) {
             disposableFeeds.dispose();
         }

@@ -386,8 +386,6 @@ public final class HelpIndex {
                 return R.string.help_words_download_limit;
             case "prefSmartMarkAsPlayedSecs":
                 return R.string.help_words_mark_played;
-            case "prefFollowQueue":
-                return R.string.help_words_continuous;
             case "notifications":
                 return R.string.help_words_app_notifications;
             default:
