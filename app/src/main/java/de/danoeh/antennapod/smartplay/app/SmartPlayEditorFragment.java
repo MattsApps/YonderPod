@@ -653,7 +653,7 @@ public class SmartPlayEditorFragment extends Fragment {
             names.add(getString(R.string.smartplay_never_nothing));
         }
         for (String name : names) {
-            neverTags.addView(tag(name, v -> pickExclusions(R.string.smartplay_never_header, neverInclude,
+            neverTags.addView(tag(name, v -> pickNeverInclude(
                     chosen -> {
                         neverInclude = chosen;
                         showNeverInclude();
@@ -722,19 +722,86 @@ public class SmartPlayEditorFragment extends Fragment {
                 exclusionNames(draft.exclusions), showCount);
     }
 
-    private void pickExclusions(int title, Exclusions current, ExclusionsCallback callback) {
+    private void pickNeverInclude(ExclusionsCallback callback) {
+        List<Long> feedIds = new ArrayList<>();
+        for (Feed feed : feeds) {
+            feedIds.add(feed.getId());
+        }
+        pickExclusions(R.string.smartplay_never_header, neverInclude, new ArrayList<>(allCategories), feedIds,
+                callback);
+    }
+
+    /**
+     * 1.0.29: a rule for a category offers only that category's shows; any other rule offers everything.
+     * Whatever is already left out is always offered too, so it can be put back.
+     */
+    private void pickRuleExclusions(EpisodeSource source, Exclusions current, ExclusionsCallback callback) {
+        boolean oneCategory = source.getType() == EpisodeSource.Type.CATEGORY;
+        List<String> categories = new ArrayList<>();
+        for (String category : allCategories) {
+            if (!oneCategory || current.getCategories().contains(category)) {
+                categories.add(category);
+            }
+        }
+        for (String category : current.getCategories()) {
+            if (!categories.contains(category)) {
+                categories.add(category);
+            }
+        }
+        List<Long> feedIds = new ArrayList<>();
+        for (Feed feed : feeds) {
+            if (!oneCategory || current.getFeedIds().contains(feed.getId())
+                    || source.coversFeed(feed.getId(), new HashSet<>(CategoryChips.categoriesOf(feed)))) {
+                feedIds.add(feed.getId());
+            }
+        }
+        for (long feedId : current.getFeedIds()) {
+            if (!feedIds.contains(feedId)) {
+                feedIds.add(feedId);
+            }
+        }
+        pickExclusions(R.string.smartplay_except_title, current, categories, feedIds, callback);
+    }
+
+    /** 1.0.29: when a rule's choice changes, what was left out stays left out only if the new choice has it too. */
+    private Exclusions stillLeftOut(EpisodeSource source, Exclusions current) {
+        if (source.getType() == EpisodeSource.Type.ALL_FEEDS) {
+            return current;
+        }
+        if (source.getType() == EpisodeSource.Type.FEED) {
+            return Exclusions.none();
+        }
+        Set<String> categories = new HashSet<>();
+        List<Long> feedIds = new ArrayList<>();
+        for (Feed feed : feeds) {
+            Set<String> feedCategories = new HashSet<>(CategoryChips.categoriesOf(feed));
+            if (!source.coversFeed(feed.getId(), feedCategories)) {
+                continue;
+            }
+            if (current.getFeedIds().contains(feed.getId())) {
+                feedIds.add(feed.getId());
+            }
+            feedCategories.retainAll(current.getCategories());
+            categories.addAll(feedCategories);
+        }
+        categories.remove(source.getCategory());
+        return new Exclusions(categories, feedIds);
+    }
+
+    private void pickExclusions(int title, Exclusions current, List<String> offeredCategories,
+                                List<Long> offeredFeeds, ExclusionsCallback callback) {
         if (!loaded) {
             return;
         }
         List<String> labels = new ArrayList<>();
         List<Boolean> checkedList = new ArrayList<>();
-        for (String category : allCategories) {
+        for (String category : offeredCategories) {
             labels.add(category);
             checkedList.add(current.getCategories().contains(category));
         }
-        for (Feed feed : feeds) {
-            labels.add(title(feed));
-            checkedList.add(current.getFeedIds().contains(feed.getId()));
+        for (long feedId : offeredFeeds) {
+            labels.add(feedTitle(feedId));
+            checkedList.add(current.getFeedIds().contains(feedId));
         }
         boolean[] checked = new boolean[checkedList.size()];
         for (int i = 0; i < checked.length; i++) {
@@ -751,19 +818,19 @@ public class SmartPlayEditorFragment extends Fragment {
                         if (!checked[i]) {
                             continue;
                         }
-                        if (i < allCategories.size()) {
-                            categories.add(allCategories.get(i));
+                        if (i < offeredCategories.size()) {
+                            categories.add(offeredCategories.get(i));
                         } else {
-                            feedIds.add(feeds.get(i - allCategories.size()).getId());
+                            feedIds.add(offeredFeeds.get(i - offeredCategories.size()));
                         }
                     }
                     for (String category : current.getCategories()) {
-                        if (!allCategories.contains(category)) {
+                        if (!offeredCategories.contains(category)) {
                             categories.add(category);
                         }
                     }
                     for (long feedId : current.getFeedIds()) {
-                        if (!isSubscribed(feedId)) {
+                        if (!offeredFeeds.contains(feedId)) {
                             feedIds.add(feedId);
                         }
                     }
@@ -1235,7 +1302,7 @@ public class SmartPlayEditorFragment extends Fragment {
             holder.source.setOnItemSelectedListener(new SimpleSelectionListener(selected -> {
                 if (sourceOptions.get(selected).source == null) {
                     holder.source.setSelection(sourceIndex(draft.source), false);
-                    pickExclusions(R.string.smartplay_except_title, draft.exclusions, chosen -> {
+                    pickRuleExclusions(EpisodeSource.allFeeds(), draft.exclusions, chosen -> {
                         draft.source = EpisodeSource.allFeeds();
                         draft.exclusions = chosen;
                         int at = holder.getBindingAdapterPosition();
@@ -1246,13 +1313,22 @@ public class SmartPlayEditorFragment extends Fragment {
                     });
                     return;
                 }
+                if (!sourceOptions.get(selected).matches(draft.source) && !draft.exclusions.isEmpty()) {
+                    draft.exclusions = stillLeftOut(sourceOptions.get(selected).source, draft.exclusions);
+                    holder.itemView.post(() -> {
+                        int at = holder.getBindingAdapterPosition();
+                        if (at >= 0) {
+                            rulesAdapter.notifyItemChanged(at);
+                        }
+                    });
+                }
                 draft.source = sourceOptions.get(selected).source;
                 holder.except.setText(exceptLabel(draft));
                 bindOrderAndCount(holder, draft);
             }));
 
             holder.except.setText(exceptLabel(draft));
-            holder.except.setOnClickListener(v -> pickExclusions(R.string.smartplay_except_title, draft.exclusions,
+            holder.except.setOnClickListener(v -> pickRuleExclusions(draft.source, draft.exclusions,
                     chosen -> {
                         draft.exclusions = chosen;
                         holder.except.setText(exceptLabel(draft));

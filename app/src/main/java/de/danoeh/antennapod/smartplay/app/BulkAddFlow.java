@@ -37,7 +37,7 @@ public final class BulkAddFlow {
             ImportFlow.toast(fragment, fragment.getString(R.string.moving_bulk_empty));
             return;
         }
-        AlertDialog working = new MaterialAlertDialogBuilder(fragment.requireContext())
+        AlertDialog working = new MaterialAlertDialogBuilder(ThemeSwitcher.sheetContext(fragment))
                 .setMessage(fragment.getResources().getQuantityString(R.plurals.moving_bulk_finding, lines.size(),
                         lines.size()))
                 .setCancelable(false)
@@ -63,7 +63,7 @@ public final class BulkAddFlow {
     }
 
     private static void confirm(Fragment fragment, List<ShowResolver.Match> matches, Runnable onSubscribed) {
-        Context context = fragment.requireContext();
+        Context context = ThemeSwitcher.sheetContext(fragment); // 1.0.29: the colours of the world it's opened in
         List<ShowResolver.Match> found = new ArrayList<>();
         List<String> spotifyOnly = new ArrayList<>();
         List<String> missing = new ArrayList<>();
