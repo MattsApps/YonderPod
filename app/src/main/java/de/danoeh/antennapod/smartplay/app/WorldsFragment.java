@@ -30,6 +30,10 @@ public class WorldsFragment extends Fragment {
     private ViewPager2 pager;
     private WorldPages pages;
     private boolean swiped = false;
+    /** 1.0.30: the longest the worlds off screen wait for the one on screen to load. */
+    private static final long OTHERS_WAIT_MS = 1500;
+    private boolean othersMayLoad = false;
+    private final Runnable letOthersLoad = this::letOthersLoad;
 
     public static WorldsFragment newInstance(int page) {
         WorldsFragment fragment = new WorldsFragment();
@@ -87,6 +91,7 @@ public class WorldsFragment extends Fragment {
             public void onPageScrollStateChanged(int state) {
                 if (state == ViewPager2.SCROLL_STATE_DRAGGING) {
                     swiped = true;
+                    cancelWaitingTaps();
                 } else if (state == ViewPager2.SCROLL_STATE_IDLE) {
                     swiped = false;
                 }
@@ -96,6 +101,13 @@ public class WorldsFragment extends Fragment {
             public void onPageSelected(int position) {
                 refreshStatusBar();
                 int page = pages.pageAt(position);
+                for (Fragment fragment : getChildFragmentManager().getFragments()) {
+                    if (fragment instanceof WorldSurface && ((WorldSurface) fragment).world() == page) {
+                        ((WorldSurface) fragment).loadIfHeld();
+                    } else if (fragment instanceof WorldSurface) {
+                        ((WorldSurface) fragment).cancelStart();
+                    }
+                }
                 if (swiped && pages.opensDirectly(page)) {
                     openOnlyApp(page);
                 }
@@ -123,6 +135,47 @@ public class WorldsFragment extends Fragment {
             return insets;
         });
         return layout;
+    }
+
+    /** 1.0.30: each time the worlds come on screen, the one showing loads before the others. */
+    @Override
+    public void onStart() {
+        super.onStart();
+        othersMayLoad = false;
+        pager.removeCallbacks(letOthersLoad);
+        pager.postDelayed(letOthersLoad, OTHERS_WAIT_MS);
+    }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+        pager.removeCallbacks(letOthersLoad);
+    }
+
+    boolean mayLoad(int world) {
+        int page = currentPage();
+        return othersMayLoad || !WorldPages.isWorld(page) || page == world;
+    }
+
+    void letOthersLoad() {
+        if (othersMayLoad) {
+            return;
+        }
+        othersMayLoad = true;
+        for (Fragment fragment : getChildFragmentManager().getFragments()) {
+            if (fragment instanceof WorldSurface) {
+                ((WorldSurface) fragment).loadIfHeld();
+            }
+        }
+    }
+
+    /** A tap still waiting for its world to load is forgotten as soon as a swipe begins. */
+    private void cancelWaitingTaps() {
+        for (Fragment fragment : getChildFragmentManager().getFragments()) {
+            if (fragment instanceof WorldSurface) {
+                ((WorldSurface) fragment).cancelWaitingTap();
+            }
+        }
     }
 
     @Override

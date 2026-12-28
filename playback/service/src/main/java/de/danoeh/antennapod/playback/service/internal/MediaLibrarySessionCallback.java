@@ -314,7 +314,7 @@ public class MediaLibrarySessionCallback implements MediaLibraryService.MediaLib
                             startPosition = C.TIME_UNSET;
                         }
                         future.set(new MediaSession.MediaItemsWithStartPosition(
-                                Collections.singletonList(MediaItemAdapter.fromPlayable(context, media, false)),
+                                Collections.singletonList(MediaItemAdapter.fromPlayableWithoutArtwork(media)),
                                 0, startPosition));
                     }, error -> {
                         Log.e(TAG, "Voice search failed", error);
@@ -427,7 +427,7 @@ public class MediaLibrarySessionCallback implements MediaLibraryService.MediaLib
                             MediaSession.MediaItemsWithStartPosition result =
                                     new MediaSession.MediaItemsWithStartPosition(
                                             Collections.singletonList(
-                                                    MediaItemAdapter.fromPlayable(context, media, false)),
+                                                    MediaItemAdapter.fromPlayableWithoutArtwork(media)),
                                             0, startPosition);
                             future.set(result);
                         },
@@ -596,7 +596,7 @@ public class MediaLibrarySessionCallback implements MediaLibraryService.MediaLib
                     Log.e(TAG, "Media not found for ID: " + mediaId);
                     continue;
                 }
-                builder.add(MediaItemAdapter.fromPlayable(context, media, false));
+                builder.add(MediaItemAdapter.fromPlayableWithoutArtwork(media));
             } catch (NumberFormatException e) {
                 Log.e(TAG, "Invalid media ID: " + item.mediaId, e);
             }

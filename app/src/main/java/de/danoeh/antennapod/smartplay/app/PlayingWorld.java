@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 
 import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.model.playback.Playable;
+import de.danoeh.antennapod.storage.preferences.UserPreferences;
 
 /**
  * 1.0.21: the world of what's playing, for the player, the mini player and the widget, which take that world's
@@ -28,9 +29,21 @@ public final class PlayingWorld {
         return world == WorldOf.NONE ? WorldSurface.PODCASTS : world;
     }
 
-    /** The world the player was last drawn in, so it opens in the right colours before the media has loaded. */
+    /**
+     * The world of the last thing played, so the player opens in the right colours before the media has loaded.
+     * 1.0.30: also kept up to date by the player itself, whatever started it (SmartPlayQueueManager).
+     */
     public static int last(Context context) {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_WORLD, WorldSurface.PODCASTS);
+    }
+
+    /** 1.0.30: the world a fresh launch opens on: the last thing played's, or the first one showing if it's hidden. */
+    public static int toOpen(Context context) {
+        int last = last(context);
+        if (UserPreferences.isWorldShown(last)) {
+            return last;
+        }
+        return UserPreferences.isWorldShown(WorldSurface.BOOKS) ? WorldSurface.BOOKS : WorldSurface.PODCASTS;
     }
 
     public static void remember(Context context, int world) {

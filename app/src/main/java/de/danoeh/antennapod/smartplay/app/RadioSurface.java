@@ -27,6 +27,7 @@ import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.storage.preferences.NextUpPreferences;
 import de.danoeh.antennapod.storage.preferences.RadioPreferences;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
+import io.reactivex.rxjava3.core.Observable;
 import io.reactivex.rxjava3.core.Single;
 import io.reactivex.rxjava3.disposables.Disposable;
 import io.reactivex.rxjava3.schedulers.Schedulers;
@@ -63,9 +64,9 @@ public class RadioSurface extends WorldSurface {
     @Override
     protected void load() {
         Context app = requireContext().getApplicationContext();
-        disposables.add(Single.fromCallable(() -> {
+        boolean first = isFirstLoad();
+        disposables.add(Observable.<Runnable>create(emitter -> {
             State state = new State();
-            RecordingGaps.warm(app);
             state.station = Radio.lastStation(app);
             if (state.station != null) {
                 RadioPreferences.Station details = RadioPreferences.get(state.station.getId());
@@ -81,6 +82,11 @@ public class RadioSurface extends WorldSurface {
                     state.recording = item;
                 }
             }
+            if (first) {
+                // 1.0.30: the circle first; recording statuses and the ready list follow.
+                emitter.onNext(() -> show(state, false));
+            }
+            RecordingGaps.warm(app);
             for (RecordingStore.Show show : RecordingStore.getInstance(app).getShows()) {
                 for (RecordingStore.Pending pending : Recordings.waitingFor(app, show.id)) {
                     Waiting waiting = new Waiting();
@@ -99,11 +105,15 @@ public class RadioSurface extends WorldSurface {
             while (state.ready.size() > READY) {
                 state.ready.remove(state.ready.size() - 1);
             }
-            return state;
+            emitter.onNext(() -> show(state, true));
+            emitter.onComplete();
         })
                 .subscribeOn(Schedulers.io())
                 .observeOn(AndroidSchedulers.mainThread())
-                .subscribe(this::show, error -> Log.e(TAG, Log.getStackTraceString(error))));
+                .subscribe(Runnable::run, error -> {
+                    Log.e(TAG, Log.getStackTraceString(error));
+                    loadFailed();
+                }));
     }
 
     @Nullable
@@ -115,8 +125,8 @@ public class RadioSurface extends WorldSurface {
         return item.getPubDate() != null ? item.getPubDate().getTime() : 0;
     }
 
-    private void show(State state) {
-        if (root == null) {
+    private void show(State state, boolean complete) {
+        if (root == null || (!complete && !isFirstLoad())) {
             return;
         }
         TextView subtitle = root.findViewById(R.id.worldShow);
@@ -125,7 +135,7 @@ public class RadioSurface extends WorldSurface {
         View live = root.findViewById(R.id.worldLive);
         FeedItem station = state.station;
         if (state.recording != null) {
-            showRecording(state.recording, subtitle, title, hint, live);
+            showRecording(state.recording, subtitle, title, hint, live, complete);
         } else if (station == null) {
             subtitle.setVisibility(View.GONE);
             live.setVisibility(View.INVISIBLE);
@@ -135,7 +145,7 @@ public class RadioSurface extends WorldSurface {
             hint.setText(R.string.world_radio_empty_hint);
             hint.setVisibility(View.VISIBLE);
             showPlaying(false);
-            root.findViewById(R.id.worldPlay).setOnClickListener(v -> openTend());
+            circleReady(this::openTend);
         } else {
             String name = station.getTitle() != null ? station.getTitle() : "";
             subtitle.setText(state.country.isEmpty() ? name : getString(R.string.detail_joined, name,
@@ -149,10 +159,11 @@ public class RadioSurface extends WorldSurface {
             live.setVisibility(behind ? View.GONE : View.VISIBLE);
             showLivePause(behind);
             showPlaying(behind ? !LiveBehind.isPaused() : isPlaying(media));
-            root.findViewById(R.id.worldPlay).setOnClickListener(v -> {
+            circleReady(() -> {
                 if (LiveBehind.isActive() && isCurrent(media)) {
                     // Paused or behind live: play carries on from the buffer, pause pauses it.
                     if (LiveBehind.isPaused()) {
+                        showStarting();
                         PlaybackController.bindToMedia3Service(requireContext(), controller -> controller.play());
                     } else {
                         pause();
@@ -160,6 +171,9 @@ public class RadioSurface extends WorldSurface {
                 } else if (isPlaying(media)) {
                     pause();
                 } else {
+                    if (media != null) {
+                        showStarting();
+                    }
                     RadioFragment.play(requireContext(), station);
                 }
             });
@@ -170,6 +184,9 @@ public class RadioSurface extends WorldSurface {
             };
             title.setOnClickListener(open);
             subtitle.setOnClickListener(open);
+        }
+        if (!complete) {
+            return;
         }
         LinearLayout list = root.findViewById(R.id.worldReadyList);
         list.removeAllViews();
@@ -206,13 +223,16 @@ public class RadioSurface extends WorldSurface {
             });
             list.addView(row);
         }
+        loaded();
     }
 
-    private void showRecording(FeedItem item, TextView subtitle, TextView title, TextView hint, View live) {
+    private void showRecording(FeedItem item, TextView subtitle, TextView title, TextView hint, View live,
+                               boolean complete) {
         FeedMedia media = item.getMedia();
         // 1.0.16: the recording's status on the line above its name ("2 mins missed"), in place of the day it
         // was recorded; nothing for one made before 1.0.15.
-        String status = RecordingGaps.status(requireContext(), localFile(item));
+        String status = complete || RecordingGaps.isWarm()
+                ? RecordingGaps.status(requireContext(), localFile(item)) : null;
         subtitle.setText(status);
         subtitle.setVisibility(status != null ? View.VISIBLE : View.GONE);
         String name = item.getFeed().getTitle() != null ? item.getFeed().getTitle() : "";
@@ -222,10 +242,11 @@ public class RadioSurface extends WorldSurface {
         live.setVisibility(View.INVISIBLE);
         showLivePause(false);
         showPlaying(isPlaying(media));
-        root.findViewById(R.id.worldPlay).setOnClickListener(v -> {
+        circleReady(() -> {
             if (isPlaying(media)) {
                 pause();
             } else {
+                showStarting();
                 NextUpPreferences.startWorld(media.getId(), NextUpPreferences.WORLD_RADIO);
                 new PlaybackServiceStarter(requireContext(), media).callEvenIfRunning(true).start();
             }

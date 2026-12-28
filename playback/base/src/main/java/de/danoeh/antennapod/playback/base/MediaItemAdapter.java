@@ -57,6 +57,46 @@ public class MediaItemAdapter {
      * Do NOT use this method on the main thread.
      */
     public static MediaItem fromPlayable(Context context, Playable playable, boolean forBrowse) {
+        MediaItem item = fromPlayableWithoutArtwork(playable);
+        return item.buildUpon()
+                .setMediaMetadata(withArtwork(context, item.mediaMetadata, playable, forBrowse))
+                .build();
+    }
+
+    /**
+     * 1.0.30: the artwork for an item made by fromPlayableWithoutArtwork, added to its metadata once it's playing.
+     * Do NOT use this method on the main thread.
+     */
+    public static MediaMetadata withArtwork(Context context, MediaMetadata metadata, Playable playable) {
+        return withArtwork(context, metadata, playable, false);
+    }
+
+    private static MediaMetadata withArtwork(Context context, MediaMetadata metadata, Playable playable,
+                                             boolean addressOnly) {
+        ThreadUtils.assertNotMainThread();
+        MediaMetadata.Builder metadataBuilder = metadata.buildUpon();
+        if (!addressOnly) {
+            int iconSize = (int) (128 * context.getResources().getDisplayMetrics().density);
+            Bitmap bitmap = loadArtworkBitmap(context, playable, iconSize);
+            if (bitmap != null) {
+                ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 80, bos);
+                // media3 prefers artworkData over artworkUri for local playback.
+                // Chromecast ignores artworkData and needs artworkUri.
+                metadataBuilder.setArtworkData(bos.toByteArray(), MediaMetadata.PICTURE_TYPE_FRONT_COVER);
+            }
+        }
+        if (playable.getImageLocation() != null && playable.getImageLocation().startsWith("http")) {
+            metadataBuilder.setArtworkUri(Uri.parse(playable.getImageLocation()));
+        }
+        return metadataBuilder.build();
+    }
+
+    /**
+     * 1.0.30: everything but the artwork, so play can start without waiting for it. The artwork's address is left
+     * out too, or Media3 would fetch the picture from the internet by itself in the meantime.
+     */
+    public static MediaItem fromPlayableWithoutArtwork(Playable playable) {
         ThreadUtils.assertNotMainThread();
         MediaMetadata.Builder metadataBuilder = new MediaMetadata.Builder();
         metadataBuilder.setTitle(playable.getEpisodeTitle());
@@ -72,20 +112,6 @@ public class MediaItemAdapter {
             metadataBuilder.setSubtitle(showLine);
             metadataBuilder.setArtist(showLine);
             metadataBuilder.setAlbumTitle(feedMedia.getFeedTitle());
-        }
-        if (!forBrowse) {
-            int iconSize = (int) (128 * context.getResources().getDisplayMetrics().density);
-            Bitmap bitmap = loadArtworkBitmap(context, playable, iconSize);
-            if (bitmap != null) {
-                ByteArrayOutputStream bos = new ByteArrayOutputStream();
-                bitmap.compress(Bitmap.CompressFormat.JPEG, 80, bos);
-                // media3 prefers artworkData over artworkUri for local playback.
-                // Chromecast ignores artworkData and needs artworkUri.
-                metadataBuilder.setArtworkData(bos.toByteArray(), MediaMetadata.PICTURE_TYPE_FRONT_COVER);
-            }
-        }
-        if (playable.getImageLocation() != null && playable.getImageLocation().startsWith("http")) {
-            metadataBuilder.setArtworkUri(Uri.parse(playable.getImageLocation()));
         }
         Bundle extras = new Bundle();
         extras.putString(KEY_STREAM_URL, playable.getStreamUrl());

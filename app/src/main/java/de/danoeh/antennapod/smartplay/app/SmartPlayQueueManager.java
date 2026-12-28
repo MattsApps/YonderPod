@@ -30,6 +30,7 @@ import java.util.concurrent.TimeUnit;
 import de.danoeh.antennapod.event.FeedItemEvent;
 import de.danoeh.antennapod.event.PlayerStatusEvent;
 import de.danoeh.antennapod.event.QueueEvent;
+import de.danoeh.antennapod.event.playback.PlaybackStartedEvent;
 import de.danoeh.antennapod.event.playback.RebuildSmartPlayEvent;
 import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.model.feed.FeedCounter;
@@ -383,8 +384,9 @@ public class SmartPlayQueueManager {
     /**
      * 1.0.5: play on the Podcasts circle switches to the Podcasts Smart Play and plays media (null: its first).
      * Whatever another world was playing stays paused where it was and doesn't come back by itself.
+     * 1.0.30: nothingToPlay runs on the main thread if there turns out to be nothing.
      */
-    public void playPodcasts(@Nullable FeedMedia media) {
+    public void playPodcasts(@Nullable FeedMedia media, Runnable nothingToPlay) {
         executor.execute(() -> {
             long id = podcastsId();
             if (id != state.getLong(KEY_ACTIVE_ID, -1)) {
@@ -400,6 +402,7 @@ public class SmartPlayQueueManager {
                 play = first != null ? first.getMedia() : null;
             }
             if (play == null) {
+                new Handler(Looper.getMainLooper()).post(nothingToPlay);
                 return;
             }
             NextUpPreferences.startWorld(play.getId(), NextUpPreferences.WORLD_SMART_PLAY);
@@ -932,6 +935,14 @@ public class SmartPlayQueueManager {
     @Subscribe(threadMode = ThreadMode.POSTING)
     public void onPlayerStatus(PlayerStatusEvent event) {
         executor.execute(this::noteLoaded);
+    }
+
+    /** 1.0.30: Zennor opens on the world of the last thing played, however it was started, even with the app closed. */
+    @Subscribe(threadMode = ThreadMode.ASYNC)
+    public void onPlaybackStarted(PlaybackStartedEvent event) {
+        if (event.media != null) {
+            PlayingWorld.remember(context, PlayingWorld.of(context, event.media));
+        }
     }
 
     @Subscribe(threadMode = ThreadMode.POSTING)

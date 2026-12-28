@@ -121,6 +121,8 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
     public static final String EXTRA_OPEN_WORLD = "open_world";
     /** 1.0.20: opens battery help (the "Couldn't record" notification). */
     public static final String EXTRA_BATTERY_HELP = "battery_help";
+    /** 1.0.30: opened from the app icon: a fresh launch opens on the world of the last thing played. */
+    public static final String EXTRA_FRESH_LAUNCH = "fresh_launch";
     public static final String KEY_GENERATED_VIEW_ID = "generated_view_id";
     private static final String KEY_WORLDS_HIDDEN = "worlds_hidden";
     private static final String KEY_SHEETS = "sheets";
@@ -179,6 +181,8 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
             }
         } else if (getIntent().getBooleanExtra(MainActivityStarter.EXTRA_OPEN_PLAYING_WORLD, false)) {
             currentWorld = PlayingWorld.last(this); // starts there, so the worlds don't jump once it's looked up
+        } else if (getIntent().getBooleanExtra(EXTRA_FRESH_LAUNCH, false)) {
+            currentWorld = PlayingWorld.toOpen(this);
         }
         mainSheet.setPalette(sheetPalette());
         mainView.setVisibility(sheetsOpen ? View.VISIBLE : View.INVISIBLE);

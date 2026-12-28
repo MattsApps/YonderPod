@@ -27,7 +27,7 @@ import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.storage.preferences.PlaybackPreferences;
 import de.danoeh.antennapod.ui.appstartintent.VideoPlayerActivityStarter;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
-import io.reactivex.rxjava3.core.Single;
+import io.reactivex.rxjava3.core.Observable;
 import io.reactivex.rxjava3.disposables.Disposable;
 import io.reactivex.rxjava3.schedulers.Schedulers;
 
@@ -70,16 +70,16 @@ public class PodcastsSurface extends WorldSurface {
         if (loading != null) {
             disposables.remove(loading); // also cancels it
         }
-        loading = Single.fromCallable(() -> {
+        boolean firstLoad = isFirstLoad();
+        loading = Observable.<Runnable>create(emitter -> {
             State state = new State();
-            RecordingGaps.warm(app);
             Set<Long> books = WorldOf.filesBooks(app);
             FeedMedia current = DBReader.getFeedMedia(PlaybackPreferences.getCurrentlyPlayingFeedMediaId());
             SmartPlayQueueManager manager = SmartPlayQueueManager.getInstance();
             // 1.0.5: while another world's Smart Play is highlighted, the playlist isn't Podcasts'.
             state.podcastsId = manager != null ? manager.podcastsId() : -1;
             boolean podcastsActive = manager == null || manager.getActiveId() == state.podcastsId;
-            List<FeedItem> queue = podcastsActive ? DBReader.getQueue() : new ArrayList<>();
+            List<FeedItem> queue = podcastsActive ? null : new ArrayList<>();
             FeedMedia last = isPodcast(current, books) ? current : WorldOf.lastPodcast(books);
             FeedMedia latest;
             if (last != null) {
@@ -93,6 +93,9 @@ public class PodcastsSurface extends WorldSurface {
             } else {
                 // Nothing loaded: show what play would play, by the same rule every route uses.
                 List<FeedItem> podcasts = new ArrayList<>();
+                if (queue == null) {
+                    queue = DBReader.getQueue();
+                }
                 for (FeedItem item : queue) {
                     if (isPodcast(item.getMedia(), books)) {
                         podcasts.add(item);
@@ -101,6 +104,15 @@ public class PodcastsSurface extends WorldSurface {
                 FeedItem first = NextUpRule.firstInPlaylist(podcasts);
                 state.media = first != null ? first.getMedia() : null;
                 state.nothingNew = first == null ? NextUpPreferences.getNothingNew() : null;
+            }
+            state.smartPlay = manager != null ? manager.podcastsName() : "";
+            if (firstLoad) {
+                // 1.0.30: the circle first; the "then" line and recording statuses follow.
+                emitter.onNext(() -> show(state, false));
+            }
+            RecordingGaps.warm(app);
+            if (queue == null) {
+                queue = DBReader.getQueue();
             }
             long shownItem = state.media != null ? state.media.getItemId() : -1;
             boolean passed = shownItem < 0;
@@ -121,14 +133,17 @@ public class PodcastsSurface extends WorldSurface {
                     }
                 }
             }
-            state.smartPlay = manager != null ? manager.podcastsName() : "";
             Log.d(TAG, "Shows " + (state.media != null ? state.media.getId() + " " + state.media.getEpisodeTitle()
                     : "nothing") + " (loaded " + (current != null ? current.getId() : -1) + ")");
-            return state;
+            emitter.onNext(() -> show(state, true));
+            emitter.onComplete();
         })
                 .subscribeOn(Schedulers.io())
                 .observeOn(AndroidSchedulers.mainThread())
-                .subscribe(this::show, error -> Log.e(TAG, Log.getStackTraceString(error)));
+                .subscribe(Runnable::run, error -> {
+                    Log.e(TAG, Log.getStackTraceString(error));
+                    loadFailed();
+                });
         disposables.add(loading);
     }
 
@@ -136,8 +151,8 @@ public class PodcastsSurface extends WorldSurface {
         return media != null && media.getItem() != null && WorldOf.of(media, books) == PODCASTS;
     }
 
-    private void show(State state) {
-        if (root == null) {
+    private void show(State state, boolean complete) {
+        if (root == null || (!complete && !isFirstLoad())) {
             return;
         }
         shown = state.media;
@@ -157,7 +172,8 @@ public class PodcastsSurface extends WorldSurface {
         } else {
             show.setVisibility(View.VISIBLE);
             // 1.0.16: a recording played from the podcast smart play shows its status (its title names the show).
-            show.setText(RecordingGaps.statusOr(requireContext(), shown.getFeedTitle(), shown.getLocalFileUrl()));
+            show.setText(complete || RecordingGaps.isWarm() ? RecordingGaps.statusOr(requireContext(),
+                    shown.getFeedTitle(), shown.getLocalFileUrl()) : shown.getFeedTitle());
             String episode = shown.getEpisodeTitle();
             title.setText(episode);
             title.setTextSize(TypedValue.COMPLEX_UNIT_SP, episode != null && episode.length() > 40 ? 34 : 44);
@@ -183,7 +199,9 @@ public class PodcastsSurface extends WorldSurface {
             }
             ((MainActivity) getActivity()).openPlaylist();
         });
-        if (state.next != null && state.next.getFeed() != null) {
+        if (!complete) {
+            next.setVisibility(View.INVISIBLE);
+        } else if (state.next != null && state.next.getFeed() != null) {
             next.setText(getString(R.string.world_then, RecordingGaps.withStatus(requireContext(),
                     state.next.getFeed().getDisplayTitle(),
                     state.next.getMedia() != null ? state.next.getMedia().getLocalFileUrl() : null)));
@@ -203,7 +221,7 @@ public class PodcastsSurface extends WorldSurface {
         showPlaying(isPlaying(shown));
         showVideoCircle(shown);
         FeedMedia media = shown;
-        root.findViewById(R.id.worldPlay).setOnClickListener(v -> {
+        circleReady(() -> {
             if (media == null && state.nothingNew != null) {
                 Toast.makeText(requireContext(), getString(R.string.next_up_nothing_new, state.nothingNew),
                         Toast.LENGTH_SHORT).show();
@@ -212,8 +230,10 @@ public class PodcastsSurface extends WorldSurface {
             if (media != null && isPlaying(media)) {
                 pause();
             } else if (manager != null) {
-                manager.playPodcasts(state.playPlaylist ? null : media);
+                showStarting();
+                manager.playPodcasts(state.playPlaylist ? null : media, this::clearStarting);
             } else if (media != null) {
+                showStarting();
                 new PlaybackServiceStarter(requireContext(), media).callEvenIfRunning(true).start();
             }
         });
@@ -222,6 +242,9 @@ public class PodcastsSurface extends WorldSurface {
                 openPlayer();
             }
         });
+        if (complete) {
+            loaded();
+        }
     }
 
     /**

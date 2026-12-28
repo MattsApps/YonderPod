@@ -187,6 +187,11 @@ public final class Radio {
             return current.getItem();
         }
         long id = context.getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE).getLong(KEY_LAST_STATION, -1);
+        // 1.0.30: found by itself, so the play circle needn't wait for every station to be read.
+        FeedItem last = id > 0 ? DBReader.getFeedItem(id) : null;
+        if (last != null && last.getMedia() != null && isRadioFeed(last.getFeed())) {
+            return last;
+        }
         List<FeedItem> stations = stations(context);
         for (FeedItem station : stations) {
             if (station.getId() == id) {

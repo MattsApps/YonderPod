@@ -537,6 +537,11 @@ public final class RecordingGaps {
         }
     }
 
+    /** 1.0.30: whether statuses can be shown without reading anything. */
+    static boolean isWarm() {
+        return cache != null;
+    }
+
     private static Map<String, Record> all(Context context) {
         Map<String, Record> current = cache;
         for (int attempt = 0; current == null && attempt < 3; attempt++) {

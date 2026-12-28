@@ -61,6 +61,7 @@ import de.danoeh.antennapod.event.PlayerStatusEvent;
 import de.danoeh.antennapod.event.playback.BufferUpdateEvent;
 import de.danoeh.antennapod.event.playback.PlaybackPositionEvent;
 import de.danoeh.antennapod.event.playback.PlaybackServiceEvent;
+import de.danoeh.antennapod.event.playback.PlaybackStartedEvent;
 import de.danoeh.antennapod.event.playback.RebuildSmartPlayEvent;
 import de.danoeh.antennapod.event.playback.SleepTimerUpdatedEvent;
 import de.danoeh.antennapod.event.playback.SpeedChangedEvent;
@@ -105,6 +106,7 @@ import de.danoeh.antennapod.ui.notifications.NotificationUtils;
 import de.danoeh.antennapod.ui.widget.WidgetUpdater;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.core.Observable;
+import io.reactivex.rxjava3.core.Maybe;
 import io.reactivex.rxjava3.core.Single;
 import io.reactivex.rxjava3.disposables.Disposable;
 import io.reactivex.rxjava3.schedulers.Schedulers;
@@ -146,6 +148,16 @@ public class Media3PlaybackService extends MediaLibraryService {
      * sheet, world surfaces, car mode, media buttons).
      */
     public static volatile boolean isRunning = false;
+    /** 1.0.30: true only while sound is actually playing (isRunning is already true while it's about to). */
+    public static volatile boolean isSounding = false;
+    /** 1.0.30: until when (elapsedRealtime) a play that's on its way to the player is ignored; 0 for never. */
+    private static volatile long startCancelledUntil = 0;
+    /** The longest a tap takes to reach the player, starting the player included. */
+    private static final long START_CANCEL_MS = 5000;
+    /** 1.0.30: how long something loaded without playing waits for its artwork. While playing it isn't waited for. */
+    private static final long ARTWORK_WAIT_MS = 2000;
+    private String artworkAskedFor = null;
+    private Disposable artworkDisposable;
     private ExoPlayer exoPlayer;
     private Player player;
     private MediaLibrarySession mediaSession;
@@ -269,6 +281,17 @@ public class Media3PlaybackService extends MediaLibraryService {
 
             @Override
             public void play() {
+                if (startCancelledUntil > SystemClock.elapsedRealtime()) {
+                    startCancelledUntil = 0;
+                    Log.d(TAG, "Play ignored: the listener moved to another world before the sound started");
+                    super.pause();
+                    Integer type = getMediaMetadata().mediaType;
+                    if (type != null && type == MediaMetadata.MEDIA_TYPE_RADIO_STATION && liveBuffer == null) {
+                        super.stop();
+                    }
+                    EventBus.getDefault().post(new PlayerStatusEvent());
+                    return;
+                }
                 if (liveBuffer != null && isLiveStationLoaded()) {
                     // Resume behind live: the buffer is local, so no streaming question.
                     applyAudioAttributes();
@@ -464,6 +487,39 @@ public class Media3PlaybackService extends MediaLibraryService {
         ColdStart.stage("player service ready (player and media session built)");
     }
 
+    /**
+     * 1.0.30: the listener swiped to another world while the play circle still showed its hourglass, so that play
+     * is called off: stopped if it has reached the player, otherwise ignored when it does.
+     */
+    public static void cancelStart(Context context) {
+        startCancelledUntil = SystemClock.elapsedRealtime() + START_CANCEL_MS;
+        if (!isRunning || isSounding) {
+            return;
+        }
+        PlaybackController.bindToMedia3Service(context, controller -> {
+            startCancelledUntil = 0;
+            stopTrying(controller);
+        });
+    }
+
+    /** 1.0.30: a new tap on play: whatever was called off before no longer matters. */
+    public static void allowStart() {
+        startCancelledUntil = 0;
+    }
+
+    /** Stops a play that hasn't sounded yet: live radio stops, so no live pause starts; anything else pauses. */
+    public static void stopTrying(Player player) {
+        if (!player.getPlayWhenReady()) {
+            return;
+        }
+        Integer type = player.getMediaMetadata().mediaType;
+        if (type != null && type == MediaMetadata.MEDIA_TYPE_RADIO_STATION && !LiveBehind.isActive()) {
+            player.stop();
+        } else {
+            player.pause();
+        }
+    }
+
     private boolean isLiveStationLoaded() {
         if (currentPlayable == null || !currentPlayable.isLiveRadio() || player == null) {
             return false;
@@ -574,6 +630,7 @@ public class Media3PlaybackService extends MediaLibraryService {
         @UnstableApi
         public boolean onMediaButtonEvent(@NonNull MediaSession session,
                 @NonNull MediaSession.ControllerInfo controllerInfo, @NonNull Intent intent) {
+            allowStart();
             KeyEvent keyEvent = intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT);
             String source = intent.getStringExtra(MediaButtonStarter.EXTRA_MEDIA_BUTTON_SOURCE);
             if (keyEvent != null && MediaButtonStarter.MEDIA_BUTTON_SOURCE_WIDGET.equals(source)
@@ -696,6 +753,7 @@ public class Media3PlaybackService extends MediaLibraryService {
             if (isPlaying) {
                 clearStarting("the sound started");
             }
+            isSounding = isPlaying;
             isRunning = !Util.shouldShowPlayButton(player);
             updateLiveBehind(false);
             if (isPlaying && player.getCurrentMediaItem() != null) {
@@ -723,6 +781,10 @@ public class Media3PlaybackService extends MediaLibraryService {
             Schedulers.io().scheduleDirect(() ->
                     WidgetUpdater.updateWidget(Media3PlaybackService.this, widgetState));
             updatePlaybackPreferences();
+            if (isPlaying) {
+                postPlaybackStarted();
+                addArtwork.run();
+            }
 
             // An automatic timer from the sleep window that's still waiting goes once the window has ended.
             if (isRunning) {
@@ -773,6 +835,9 @@ public class Media3PlaybackService extends MediaLibraryService {
                 }
             } else {
                 ensureCurrentMediaLoaded();
+                artworkAskedFor = null;
+                foregroundHandler.removeCallbacks(addArtwork);
+                foregroundHandler.postDelayed(addArtwork, ARTWORK_WAIT_MS);
             }
         }
 
@@ -880,6 +945,67 @@ public class Media3PlaybackService extends MediaLibraryService {
             redrawWidget();
         }
     };
+
+    /**
+     * 1.0.30: sound has started. Until what's playing has been looked up, currentPlayable may still be what was
+     * loaded before, so the event goes without it and switchToPlayable posts it again.
+     */
+    private void postPlaybackStarted() {
+        MediaItem item = player.getCurrentMediaItem();
+        boolean known = currentPlayable != null && item != null
+                && String.valueOf(currentPlayable.getId()).equals(item.mediaId);
+        EventBus.getDefault().post(new PlaybackStartedEvent(known ? currentPlayable : null));
+    }
+
+    /**
+     * 1.0.30: adds the artwork to what's loaded, once its sound has started. Only the item's metadata changes, so
+     * Media3 updates it in place (MediaSource.canUpdateMediaItem: the same address): the sound carries on and no new
+     * item is announced, only new metadata, which the notification, lock screen and Android Auto follow.
+     */
+    private final Runnable addArtwork = new Runnable() {
+        @Override
+        public void run() {
+            foregroundHandler.removeCallbacks(this);
+            MediaItem item = player != null ? player.getCurrentMediaItem() : null;
+            if (item == null || item.mediaMetadata.artworkData != null || isCasting()
+                    || MediaItemAdapter.MEDIA_ID_CONFIRM_STREAMING.equals(item.mediaId)
+                    || item.mediaId.equals(artworkAskedFor)) {
+                return;
+            }
+            long mediaId;
+            try {
+                mediaId = Long.parseLong(item.mediaId);
+            } catch (NumberFormatException e) {
+                return;
+            }
+            artworkAskedFor = item.mediaId;
+            if (artworkDisposable != null) {
+                artworkDisposable.dispose();
+            }
+            artworkDisposable = Maybe.fromCallable(() -> {
+                FeedMedia media = DBReader.getFeedMedia(mediaId);
+                return media == null ? null
+                        : MediaItemAdapter.withArtwork(Media3PlaybackService.this, item.mediaMetadata, media);
+            })
+                    .subscribeOn(Schedulers.io())
+                    .observeOn(AndroidSchedulers.mainThread())
+                    .subscribe(metadata -> showArtwork(item.mediaId, metadata),
+                            error -> Log.e(TAG, "Couldn't add the artwork", error));
+        }
+    };
+
+    private void showArtwork(String mediaId, MediaMetadata metadata) {
+        MediaItem item = player != null ? player.getCurrentMediaItem() : null;
+        if (item == null || !item.mediaId.equals(mediaId) || isCasting()) {
+            return;
+        }
+        if (liveItem != null && liveItem.mediaId.equals(mediaId)) {
+            liveItem = liveItem.buildUpon().setMediaMetadata(metadata).build();
+        }
+        player.replaceMediaItem(player.getCurrentMediaItemIndex(),
+                item.buildUpon().setMediaMetadata(metadata).build());
+        Log.d(TAG, "Artwork added");
+    }
 
     /** Redraws the widgets now, from the player if something is loaded, otherwise from what was last played. */
     private void redrawWidget() {
@@ -1376,6 +1502,7 @@ public class Media3PlaybackService extends MediaLibraryService {
     @Override
     public void onDestroy() {
         isRunning = false;
+        isSounding = false;
         foregroundHandler.removeCallbacks(startingTimeout);
         WidgetUpdater.setStarting(false);
         if (liveBuffer != null) {
@@ -1400,6 +1527,10 @@ public class Media3PlaybackService extends MediaLibraryService {
         if (queueLoaderDisposable != null) {
             queueLoaderDisposable.dispose();
             queueLoaderDisposable = null;
+        }
+        if (artworkDisposable != null) {
+            artworkDisposable.dispose();
+            artworkDisposable = null;
         }
         saveCurrentPosition();
         if (loudnessEnhancer != null) {
@@ -1622,6 +1753,9 @@ public class Media3PlaybackService extends MediaLibraryService {
                 isRunning ? PlayerStatus.PLAYING : PlayerStatus.PAUSED,
                 currentPlayable.getPosition(), currentPlayable.getDuration(), speed);
         Schedulers.io().scheduleDirect(() -> WidgetUpdater.updateWidget(this, widgetState));
+        if (player.isPlaying()) {
+            postPlaybackStarted();
+        }
     }
 
     private void updatePlaybackPreferences() {

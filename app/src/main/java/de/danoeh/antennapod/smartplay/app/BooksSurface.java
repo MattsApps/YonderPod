@@ -25,7 +25,7 @@ import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.storage.preferences.NextUpPreferences;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.core.Completable;
-import io.reactivex.rxjava3.core.Single;
+import io.reactivex.rxjava3.core.Observable;
 import io.reactivex.rxjava3.schedulers.Schedulers;
 
 public class BooksSurface extends WorldSurface {
@@ -57,7 +57,8 @@ public class BooksSurface extends WorldSurface {
     @Override
     protected void load() {
         Context app = requireContext().getApplicationContext();
-        disposables.add(Single.fromCallable(() -> {
+        boolean first = isFirstLoad();
+        disposables.add(Observable.<Runnable>create(emitter -> {
             State state = new State();
             Set<Long> books = Books.bookIds(app);
             Set<Long> folders = new HashSet<>();
@@ -76,17 +77,18 @@ public class BooksSurface extends WorldSurface {
             long best = -1;
             for (Feed feed : feeds) {
                 boolean folder = folders.contains(feed.getId());
+                Long played = lastPlayed.get(feed.getId());
+                long value = played != null ? played : 0;
+                if (state.book != null && value <= best) {
+                    continue; // 1.0.30: checked first, so only a folder that would be shown is read again
+                }
                 if (folder ? Books.progress(app, feed).next == null
                         : !books.contains(feed.getId()) || Books.isFinished(app, feed.getId())) {
                     continue;
                 }
-                Long played = lastPlayed.get(feed.getId());
-                long value = played != null ? played : 0;
-                if (state.book == null || value > best) {
-                    state.book = feed;
-                    state.folder = folder;
-                    best = value;
-                }
+                state.book = feed;
+                state.folder = folder;
+                best = value;
             }
             for (Feed feed : feeds) {
                 if (feed.getState() != Feed.STATE_SUBSCRIBED || !LocalFolders.isAddedFiles(feed)) {
@@ -103,10 +105,16 @@ public class BooksSurface extends WorldSurface {
             }
             if (state.single != null) {
                 state.book = null;
-                return state;
+                emitter.onNext(() -> show(state, true));
+                emitter.onComplete();
+                return;
             }
             if (state.book != null) {
                 state.progress = Books.progress(app, state.book);
+                if (first) {
+                    // 1.0.30: the circle first; how much is left and the "then" line follow.
+                    emitter.onNext(() -> show(state, false));
+                }
                 List<FeedItem> chapters = Books.chaptersInOrder(app, state.book);
                 for (int i = 0; i < chapters.size(); i++) {
                     FeedMedia media = chapters.get(i).getMedia();
@@ -119,17 +127,28 @@ public class BooksSurface extends WorldSurface {
                     }
                 }
             }
-            return state;
+            emitter.onNext(() -> show(state, true));
+            emitter.onComplete();
         })
                 .subscribeOn(Schedulers.io())
                 .observeOn(AndroidSchedulers.mainThread())
-                .subscribe(this::show, error -> Log.e(TAG, Log.getStackTraceString(error))));
+                .subscribe(Runnable::run, error -> {
+                    Log.e(TAG, Log.getStackTraceString(error));
+                    loadFailed();
+                }));
     }
 
-    private void show(State state) {
-        if (root == null) {
+    private void show(State state, boolean complete) {
+        if (root == null || (!complete && !isFirstLoad())) {
             return;
         }
+        showParts(state, complete);
+        if (complete) {
+            loaded();
+        }
+    }
+
+    private void showParts(State state, boolean complete) {
         TextView author = root.findViewById(R.id.worldShow);
         TextView title = root.findViewById(R.id.worldTitle);
         TextView hint = root.findViewById(R.id.worldHint);
@@ -150,7 +169,7 @@ public class BooksSurface extends WorldSurface {
             next.setVisibility(View.INVISIBLE);
             showPlaying(false);
             View.OnClickListener main = state.hasOwnAudio ? v -> openTend() : v -> addFolder.launch(null);
-            root.findViewById(R.id.worldPlay).setOnClickListener(main);
+            circleReady(() -> main.onClick(root));
             title.setOnClickListener(main);
             hint.setOnClickListener(main);
             return;
@@ -163,14 +182,16 @@ public class BooksSurface extends WorldSurface {
         title.setText(book.getTitle() != null ? book.getDisplayTitle() : "");
         hint.setVisibility(View.GONE);
         chapterBox.setVisibility(View.VISIBLE);
-        progressRow.setVisibility(View.VISIBLE);
+        progressRow.setVisibility(complete ? View.VISIBLE : View.INVISIBLE);
         ((TextView) root.findViewById(R.id.worldChapterLabel))
                 .setText(state.folder ? R.string.world_track : R.string.world_chapter);
         ((TextView) root.findViewById(R.id.worldChapter)).setText(String.valueOf(Math.max(1, progress.chapter)));
         ((TextView) root.findViewById(R.id.worldChapters))
                 .setText(getString(R.string.world_chapter_of, progress.chapters));
-        float done = state.totalMillis > 0
-                ? (float) (state.totalMillis - progress.millisLeft) / state.totalMillis : 0;
+        // Until everything has loaded, the total and the chapter after are still being worked out.
+        long totalMillis = complete ? state.totalMillis : 0;
+        FeedItem after = complete ? state.after : null;
+        float done = totalMillis > 0 ? (float) (totalMillis - progress.millisLeft) / totalMillis : 0;
         WildInkBar bar = root.findViewById(R.id.worldProgress);
         bar.setTickStyle(false);
         bar.setProgress(done);
@@ -179,10 +200,10 @@ public class BooksSurface extends WorldSurface {
                         Math.round(done * 100)));
         ((TextView) root.findViewById(R.id.worldTime))
                 .setText(getString(R.string.world_left, duration(progress.millisLeft)));
-        if (state.after != null && state.after.getMedia() != null) {
+        if (after != null && after.getMedia() != null) {
             next.setText(getString(state.folder ? R.string.world_then_track : R.string.world_then_chapter,
                     progress.chapter + 1,
-                    duration(state.after.getMedia().getDuration())));
+                    duration(after.getMedia().getDuration())));
             next.setVisibility(View.VISIBLE);
         } else {
             next.setVisibility(View.INVISIBLE);
@@ -190,13 +211,20 @@ public class BooksSurface extends WorldSurface {
         FeedMedia media = progress.next != null ? progress.next.getMedia() : null;
         showPlaying(isPlaying(media));
         Context app = requireContext().getApplicationContext();
-        root.findViewById(R.id.worldPlay).setOnClickListener(v -> {
+        circleReady(() -> {
             if (isPlaying(media)) {
                 pause();
             } else {
+                if (media != null) {
+                    showStarting();
+                }
                 disposables.add(Completable.fromAction(() -> Books.listen(app, book))
                         .subscribeOn(Schedulers.io())
-                        .subscribe(() -> { }, error -> Log.e(TAG, Log.getStackTraceString(error))));
+                        .observeOn(AndroidSchedulers.mainThread())
+                        .subscribe(() -> { }, error -> {
+                            Log.e(TAG, Log.getStackTraceString(error));
+                            clearStarting();
+                        }));
             }
         });
         View.OnClickListener open = v -> {
@@ -228,10 +256,11 @@ public class BooksSurface extends WorldSurface {
         ((TextView) root.findViewById(R.id.worldTime))
                 .setText(getString(R.string.world_left, duration(Math.max(0, duration - position))));
         showPlaying(isPlaying(media));
-        root.findViewById(R.id.worldPlay).setOnClickListener(v -> {
+        circleReady(() -> {
             if (isPlaying(media)) {
                 pause();
             } else {
+                showStarting();
                 NextUpPreferences.startWorld(media.getId(), NextUpPreferences.WORLD_ADDED_FILES);
                 new PlaybackServiceStarter(requireContext().getApplicationContext(), media)
                         .callEvenIfRunning(true)
