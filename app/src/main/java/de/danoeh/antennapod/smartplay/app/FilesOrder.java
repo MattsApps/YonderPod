@@ -153,6 +153,9 @@ public final class FilesOrder {
         for (int step = 1; step <= order.size(); step++) {
             Feed other = order.get(Math.floorMod(me + step, order.size()));
             boolean otherBook = books.contains(other.getId()) || playsAsBook(context, other.getId());
+            if (FolderAccess.isLost(context, other)) {
+                continue; // 1.0.31: it can't play until it's reconnected, and its places stay as they are
+            }
             if (!book && !otherBook) {
                 for (FeedItem item : Books.chaptersInOrder(context, other)) {
                     if (item.getMedia() != null) {
@@ -178,6 +181,9 @@ public final class FilesOrder {
      */
     static boolean playAll(Context context, Feed feed) {
         Context app = context.getApplicationContext();
+        if (FolderAccess.isLost(app, feed)) {
+            return false;
+        }
         FeedItem start = playsAsBook(app, feed.getId()) ? Books.progress(app, feed).next : null;
         boolean fromStart = start == null;
         if (fromStart) {

@@ -1063,9 +1063,13 @@
 
     <!-- Local feeds -->
     <string name="local_folder">Local folder</string>
-    <string name="reconnect_local_folder">Re-connect local folder</string>
-    <string name="reconnect_local_folder_summary">Risky: only re-connect to the exact same folder. Otherwise, you will lose all your playback state.</string>
-    <string name="reconnect_local_folder_warning">In case of permission denials, you can use this to re-connect to the exact same folder. Do not select another folder.</string>
+    <string name="reconnect_local_folder">Reconnect folder</string>
+    <string name="reconnect_local_folder_summary">For when Zennor needs permission to open this folder again. Your places are kept.</string>
+    <string name="folder_needs_permission">Zennor needs permission to open this folder again</string>
+    <string name="folder_reconnect">Reconnect folder</string>
+    <string name="folder_different">That’s a different folder. Choose %1$s to keep your place</string>
+    <string name="folders_need_reconnecting">Your folders are back, but each one needs reconnecting before it will play</string>
+    <string name="added_file_needs_permission">Zennor needs permission to open this file again. Open it with Zennor from your files app and it will keep your place.</string>
     <string name="local_feed_description">This virtual podcast was created by adding a folder to Zennor.</string>
     <string name="unable_to_start_system_file_manager">Unable to start system file manager</string>
 
@@ -1147,9 +1151,9 @@
     <string name="on_demand_config_download_text">Looks like you download a lot. Do you want episode lists to show download buttons?</string>
 
     <!-- Shortcuts -->
-    <string name="shortcut_subscription_label">Followed show shortcut</string>
-    <string name="shortcut_select_subscription">Select a followed show</string>
-    <string name="add_shortcut">Add shortcut</string>
+    <string name="home_screen_add">Add to home screen</string>
+    <string name="shortcut_show_gone">This show is no longer in Zennor</string>
+    <string name="shortcut_station_gone">This station is no longer in Zennor</string>
 
     <!-- Parental Control -->
     <string name="pref_parental_control_set_password">Set password</string>
@@ -2054,12 +2058,15 @@
     <string name="help_about_own_files">Add a folder at the top of Files Tend. A folder plays in order, like an album or a book: track 1 to the last, with no shuffle. Your files are never deleted unless you allow it. Files you open with Zennor or share to it go in Added files. The Files screen shows whatever you played last: a book, a folder at the track you\'re up to, or one added file. Zennor isn\'t a music player: for music, put an app like Spotify at the edges (Tune → worlds). Keep your own audiobooks in a folder? Long-press it in Files Tend, or use ⋮ on its page, and tick Play as a book: it then resumes where you left it and leads on to your next unfinished book. Long-press a folder for Play all, which starts at track 1; a folder that plays as a book has Continue instead. Folders and books only play in a Smart Play if you name them in its rules or add a track with Add to playlist; what plays next then comes from that Smart Play.</string>
     <string name="help_topic_files_tend">Files Tend</string>
     <string name="help_about_files_tend">Swipe up from Files. The search at the top finds free audiobooks on LibriVox. Under it is your audio: add a folder, your folders, and Added files (files you opened with Zennor or shared to it). Then your books, with how far you are.</string>
+    <string name="help_topic_reconnect_folder">Reconnecting a folder</string>
+    <string name="help_about_reconnect_folder">Android forgets which folders Zennor may open when you reinstall it, clear its data or restore a backup on another phone. Open the folder in Files Tend and tap Reconnect folder, then choose the same folder. Your places and played tracks are kept. If you pick a different folder, Zennor tells you and nothing changes.</string>
+    <string name="help_words_reconnect_folder">permission, reconnect, local folder, restore, reinstall, new phone, sd card, won\'t play</string>
     <string name="help_topic_find_station">Finding a radio station</string>
     <string name="help_about_find_station">Search the station directory or paste a stream link. Some stations are offline or only play in their own country.</string>
     <string name="help_topic_subscriptions">How following a show works</string>
     <string name="help_about_subscriptions">What following means, the new and downloaded counts beside each show, and why episodes list newest first (change it in Tune → Usual download settings, or with Sort on a show\'s page).</string>
     <string name="help_topic_show_menu">Refreshing, changing or deleting a show</string>
-    <string name="help_about_show_menu">Long-press a show in Podcasts Tend, or use ⋮ on its page: Refresh checks it now and downloads by its own download settings; Download settings; Category; Delete show. Books and folders in Files Tend have Refresh on their long press too. Deleting stops it straight away if it\'s playing and deletes its downloads at once.</string>
+    <string name="help_about_show_menu">Long-press a show in Podcasts Tend, or use ⋮ on its page: Refresh checks it now and downloads by its own download settings; Download settings; Category; Add to home screen; Delete show. Books and folders in Files Tend have Refresh on their long press too. Deleting stops it straight away if it\'s playing and deletes its downloads at once.</string>
     <string name="help_topic_categories">Categories</string>
     <string name="help_about_categories">Tag shows with categories, sort several at once, and use categories in Smart Play. Long-press a category on Podcasts Tend to rename or delete it. A new name carries through to your Smart Plays, and deleting a category never deletes its shows.</string>
     <string name="help_topic_category_refresh">Categories and refreshing</string>
@@ -2132,6 +2139,9 @@
     <string name="help_about_player">Tap what\'s playing to open it: skip back and forward, sleep timer, speed, the speaker for volume boost, car mode and chapters. The buttons stay in the same places for every show and station. Pull down to close.</string>
     <string name="help_topic_widget">The widgets</string>
     <string name="help_about_widget">The 4x2 and slim 4x1 home-screen widgets, in your palette. Tap the title to open the world that\'s playing.</string>
+    <string name="help_topic_shortcuts">Shortcuts on your home screen</string>
+    <string name="help_about_shortcuts">Long-press a podcast, a radio station or a recorded show, then choose Add to home screen. A station\'s shortcut plays it live; a show\'s opens its page. For podcasts and recorded shows it\'s also in ⋯ on their page. If you delete the show or station, its shortcut stops working.</string>
+    <string name="help_words_shortcuts">shortcut, home screen, icon, pin, launcher, add</string>
     <string name="help_topic_skip_silence">Skipping silences</string>
     <string name="help_about_skip_silence">Zennor can shorten the pauses in talky shows. While a show plays, tap the player\'s speed button and tick \"Skip silence in\" the show. Or open the show\'s page, tap the settings button, then Skip silence: On, Off, or Usual. Usual follows Tune › Controls › Speed and silences, which is off to begin with. Radio recordings can skip silences too; live radio is never trimmed.</string>
     <string name="help_topic_volume_boost">Making a show louder or quieter</string>

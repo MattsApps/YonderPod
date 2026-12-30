@@ -17,6 +17,7 @@ import java.util.Map;
 
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.smartplay.download.DownloadMode;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.core.Completable;
 import io.reactivex.rxjava3.core.Single;
@@ -98,7 +99,7 @@ public final class BeyondPodImportFlow {
     }
 
     private static void confirm(Fragment fragment, BeyondPodImport.Summary summary) {
-        new MaterialAlertDialogBuilder(fragment.requireContext())
+        new MaterialAlertDialogBuilder(ThemeSwitcher.sheetContext(fragment))
                 .setTitle(R.string.beyondpod_title)
                 .setMessage(describe(fragment.requireContext(), summary))
                 .setPositiveButton(R.string.beyondpod_import, (dialog, which) -> apply(fragment, summary))
@@ -108,7 +109,7 @@ public final class BeyondPodImportFlow {
 
     private static void apply(Fragment fragment, BeyondPodImport.Summary summary) {
         Context app = fragment.requireContext().getApplicationContext();
-        AlertDialog working = new MaterialAlertDialogBuilder(fragment.requireContext())
+        AlertDialog working = new MaterialAlertDialogBuilder(ThemeSwitcher.sheetContext(fragment))
                 .setMessage(R.string.beyondpod_working)
                 .setCancelable(false)
                 .show();
@@ -118,7 +119,7 @@ public final class BeyondPodImportFlow {
                 .subscribe(() -> {
                     working.dismiss();
                     if (fragment.isAdded()) {
-                        new MaterialAlertDialogBuilder(fragment.requireContext())
+                        new MaterialAlertDialogBuilder(ThemeSwitcher.sheetContext(fragment))
                                 .setTitle(R.string.beyondpod_done_title)
                                 .setMessage(R.string.beyondpod_done)
                                 .setPositiveButton(R.string.yonder_button_ok, null)

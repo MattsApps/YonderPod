@@ -148,6 +148,7 @@ public final class Radio {
         }
         try {
             DBWriter.deleteFeedItems(context, Collections.singletonList(station)).get();
+            HomeShortcuts.stationDeleted(context, station);
             RadioPreferences.remove(station.getId());
             Recordings.dropDeadEntries();
         } catch (Exception e) {

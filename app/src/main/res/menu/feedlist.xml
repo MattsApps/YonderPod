@@ -80,7 +80,7 @@
         custom:showAsAction="never"
         android:title="@string/share_label" />
 
-    <!-- A show's list (0.9.34), the same four items and order as the long press in Podcasts Tend (ShowActions).
+    <!-- A show's list (0.9.34), the same items and order as the long press in Podcasts Tend (ShowActions).
          A recorded radio show uses show_delete alone, as "delete this show". -->
     <item
         android:id="@+id/show_refresh"
@@ -100,6 +100,13 @@
         android:id="@+id/show_category"
         android:menuCategory="container"
         android:title="@string/show_menu_category"
+        android:visible="false"
+        custom:showAsAction="never" />
+
+    <item
+        android:id="@+id/show_home_screen"
+        android:menuCategory="container"
+        android:title="@string/home_screen_add"
         android:visible="false"
         custom:showAsAction="never" />
 

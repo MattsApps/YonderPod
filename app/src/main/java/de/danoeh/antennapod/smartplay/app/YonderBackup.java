@@ -448,9 +448,11 @@ public final class YonderBackup {
         if (recordings.exists()) {
             replace(context, recordings, RECORDINGS_DB);
         }
+        HomeShortcuts.forgetNumbers(context);
         if (preferences != null) {
             restorePreferences(context, preferences);
         }
+        FolderAccess.noteRestored(context);
         FileUtils.deleteQuietly(summary.folder);
         FileUtils.touch(new File(context.getFilesDir(), UPDATE_AFTER_RESTORE));
     }

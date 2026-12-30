@@ -27,6 +27,8 @@ import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.smartplay.app.BookDialogs;
 import de.danoeh.antennapod.smartplay.app.BookPanel;
 import de.danoeh.antennapod.smartplay.app.FilesOrder;
+import de.danoeh.antennapod.smartplay.app.FolderAccess;
+import de.danoeh.antennapod.smartplay.app.HomeShortcuts;
 import de.danoeh.antennapod.smartplay.app.LocalFolders;
 import de.danoeh.antennapod.smartplay.app.PlayInDialog;
 import de.danoeh.antennapod.smartplay.app.Radio;
@@ -411,6 +413,8 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
         viewBinding.toolbar.getMenu().findItem(R.id.show_refresh).setVisible(showList);
         viewBinding.toolbar.getMenu().findItem(R.id.show_download_settings).setVisible(showList);
         viewBinding.toolbar.getMenu().findItem(R.id.show_category).setVisible(showList);
+        viewBinding.toolbar.getMenu().findItem(R.id.show_home_screen)
+                .setVisible(HomeShortcuts.canAdd(requireContext(), feed));
         viewBinding.toolbar.getMenu().findItem(R.id.show_delete).setVisible(showList || recordings)
                 .setTitle(recordings ? R.string.record_delete_show : R.string.show_menu_delete);
         // 1.0.22: a folder offers "Play as a book" instead (it stays in Your audio); one already marked a book
@@ -820,7 +824,10 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
             compactRecordingHeader();
         }
         showRefreshing();
-        if (feed.hasLastUpdateFailed()) {
+        boolean locked = FolderAccess.isLost(requireContext(), feed);
+        viewBinding.header.folderNeedsPermission.setVisibility(locked ? View.VISIBLE : View.GONE);
+        viewBinding.header.folderReconnect.setVisibility(locked ? View.VISIBLE : View.GONE);
+        if (feed.hasLastUpdateFailed() && !locked) {
             viewBinding.header.txtvFailure.setVisibility(View.VISIBLE);
         } else {
             viewBinding.header.txtvFailure.setVisibility(View.GONE);
@@ -1005,6 +1012,11 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
             FeedItemFilterDialog.newInstance(feed).show(getChildFragmentManager(), null);
         });
         viewBinding.header.txtvFailure.setOnClickListener(v -> showErrorDetails());
+        viewBinding.header.folderReconnect.setOnClickListener(v -> {
+            if (feed != null && getActivity() instanceof MainActivity) {
+                ((MainActivity) getActivity()).reconnectFolder(feed);
+            }
+        });
         viewBinding.header.txtvAuthor.setOnLongClickListener(view -> {
             ClipboardUtils.copyText(viewBinding.header.txtvAuthor);
             return true;
@@ -1097,7 +1109,9 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
                         scrollPosition = null;
                         if (!localFolderRefreshed && feed.isLocalFeed() && !LocalFolders.isAddedFiles(feed)) {
                             localFolderRefreshed = true;
-                            FeedUpdateManager.getInstance().runOnce(getContext(), feed);
+                            if (!FolderAccess.isLost(requireContext(), feed)) {
+                                FeedUpdateManager.getInstance().runOnce(getContext(), feed);
+                            }
                         }
                         if (!staleChecked) {
                             staleChecked = true; // 1.0.17: once per opening, checked quietly, never downloads

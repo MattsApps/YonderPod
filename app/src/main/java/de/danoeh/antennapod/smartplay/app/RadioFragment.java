@@ -222,12 +222,17 @@ public class RadioFragment extends Fragment {
         PopupMenu menu = new PopupMenu(requireContext(), anchor);
         menu.getMenu().add(0, 1, 0, R.string.radio_edit);
         menu.getMenu().add(0, 3, 1, R.string.record_a_show);
-        menu.getMenu().add(0, 2, 2, R.string.radio_delete);
+        if (HomeShortcuts.isSupported(requireContext())) {
+            menu.getMenu().add(0, 4, 2, R.string.home_screen_add);
+        }
+        menu.getMenu().add(0, 2, 3, R.string.radio_delete);
         menu.setOnMenuItemClickListener(item -> {
             if (item.getItemId() == 1) {
                 RadioStationDialog.show(requireContext(), station, this::load);
             } else if (item.getItemId() == 3) {
                 RecordShowDialog.create(requireContext(), station);
+            } else if (item.getItemId() == 4) {
+                HomeShortcuts.addStation(requireContext(), station);
             } else {
                 confirmDelete(requireContext(), station, () -> { });
             }

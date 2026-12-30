@@ -313,7 +313,10 @@ public class RadioStationFragment extends Fragment {
             menu.getMenu().add(0, 2, 1, R.string.record_stop_today);
         }
         menu.getMenu().add(0, 3, 2, show.stopped ? R.string.record_start_show : R.string.record_stop_show);
-        menu.getMenu().add(0, 4, 3, R.string.record_delete_show);
+        if (HomeShortcuts.isSupported(requireContext())) {
+            menu.getMenu().add(0, 5, 3, R.string.home_screen_add);
+        }
+        menu.getMenu().add(0, 4, 4, R.string.record_delete_show);
         menu.setOnMenuItemClickListener(item -> {
             if (!isAdded()) {
                 return true;
@@ -324,6 +327,8 @@ public class RadioStationFragment extends Fragment {
                 RecordShowDialog.stopToday(themed(), show);
             } else if (item.getItemId() == 3) {
                 RecordShowDialog.stopOrStartShow(themed(), show, null);
+            } else if (item.getItemId() == 5) {
+                HomeShortcuts.addShow(requireContext(), show.feedId);
             } else {
                 RecordShowDialog.confirmRemove(themed(), show, null);
             }

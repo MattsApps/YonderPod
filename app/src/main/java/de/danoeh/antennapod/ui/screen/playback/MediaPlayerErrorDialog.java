@@ -10,9 +10,14 @@ import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.activity.MainActivity;
 import de.danoeh.antennapod.event.PlayerErrorEvent;
 import de.danoeh.antennapod.net.common.NetworkUtils;
+import de.danoeh.antennapod.smartplay.app.FolderAccess;
 
 public class MediaPlayerErrorDialog {
     public static void show(Activity activity, PlayerErrorEvent event) {
+        FolderAccess.explain(activity, event, () -> showError(activity, event));
+    }
+
+    private static void showError(Activity activity, PlayerErrorEvent event) {
         final MaterialAlertDialogBuilder errorDialog = new MaterialAlertDialogBuilder(activity);
         errorDialog.setTitle(R.string.error_label);
 

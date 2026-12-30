@@ -12,6 +12,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import de.danoeh.antennapod.R;
+import de.danoeh.antennapod.playback.service.PlaybackController;
 import de.danoeh.antennapod.playback.service.PlaybackServiceStarter;
 import de.danoeh.antennapod.storage.preferences.NextUpPreferences;
 import de.danoeh.antennapod.ui.common.ThemeSwitcher;
@@ -65,9 +66,17 @@ public class OpenAudioActivity extends AppCompatActivity {
                     if (action == PLAY_NOW && result.item.getMedia() != null) {
                         NextUpPreferences.startWorld(result.item.getMedia().getId(),
                                 NextUpPreferences.WORLD_ADDED_FILES);
-                        new PlaybackServiceStarter(getApplicationContext(), result.item.getMedia())
-                                .callEvenIfRunning(true)
-                                .start();
+                        Runnable play = () -> new PlaybackServiceStarter(getApplicationContext(),
+                                result.item.getMedia()).callEvenIfRunning(true).start();
+                        if (result.mended && Radio.isPlaying(result.item)) {
+                            PlaybackController.unloadThen(getApplicationContext(), () -> {
+                                NextUpPreferences.startWorld(result.item.getMedia().getId(),
+                                        NextUpPreferences.WORLD_ADDED_FILES);
+                                play.run();
+                            });
+                        } else {
+                            play.run();
+                        }
                     } else if (action == PLAY_NEXT) {
                         SmartPlayQueueManager.getInstance().playNext(result.item);
                     } else if (action == ADD) {

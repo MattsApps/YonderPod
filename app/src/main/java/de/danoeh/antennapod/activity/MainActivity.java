@@ -55,10 +55,14 @@ import androidx.appcompat.app.AppCompatActivity;
 import de.danoeh.antennapod.playback.service.PlaybackController;
 import de.danoeh.antennapod.storage.databasemaintenanceservice.DatabaseMaintenanceWorker;
 import de.danoeh.antennapod.storage.importexport.AutomaticDatabaseExportWorker;
+import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.storage.preferences.PlaybackPreferences;
 import de.danoeh.antennapod.smartplay.app.BooksTendFragment;
+import de.danoeh.antennapod.smartplay.app.FolderAccess;
+import de.danoeh.antennapod.smartplay.app.FolderReconnect;
+import de.danoeh.antennapod.smartplay.app.HomeShortcuts;
 import de.danoeh.antennapod.smartplay.app.PodcastsTendFragment;
 import de.danoeh.antennapod.smartplay.app.RadioFragment;
 import de.danoeh.antennapod.smartplay.app.SheetView;
@@ -110,6 +114,9 @@ import androidx.appcompat.view.ContextThemeWrapper;
  */
 public class MainActivity extends AppCompatActivity implements NavigationToolbarActivity {
     private final CarModeAutoOpener carModeAutoOpener = new CarModeAutoOpener(this);
+    private final FolderReconnect folderReconnect = new FolderReconnect(this);
+    /** 1.0.31: until the first intent is dealt with, Zennor has only just opened. */
+    private boolean justOpened;
 
     private static final String TAG = "MainActivity";
     public static final String MAIN_FRAGMENT_TAG = "main";
@@ -149,6 +156,14 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
     public void onCreate(Bundle savedInstanceState) {
         lastTheme = ThemeSwitcher.getNoTitleTheme(this);
         setTheme(lastTheme);
+        if (savedInstanceState != null) {
+            folderReconnect.restore(savedInstanceState);
+        }
+        if (savedInstanceState != null
+                || (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) {
+            getIntent().removeExtra(HomeShortcuts.EXTRA_SHORTCUT); // reopened, not tapped again: nothing plays
+        }
+        justOpened = savedInstanceState == null;
         if (savedInstanceState != null
                 && savedInstanceState.getInt(KEY_STATE_VERSION, 0) != BuildConfig.VERSION_CODE) {
             // 1.0.23: screens saved by another version may be gone (the old Home screen), so start afresh.
@@ -183,6 +198,8 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
             currentWorld = PlayingWorld.last(this); // starts there, so the worlds don't jump once it's looked up
         } else if (getIntent().getBooleanExtra(EXTRA_FRESH_LAUNCH, false)) {
             currentWorld = PlayingWorld.toOpen(this);
+        } else if (getIntent().hasExtra(HomeShortcuts.EXTRA_SHORTCUT)) {
+            currentWorld = HomeShortcuts.worldOf(getIntent().getStringExtra(HomeShortcuts.EXTRA_SHORTCUT));
         }
         mainSheet.setPalette(sheetPalette());
         mainView.setVisibility(sheetsOpen ? View.VISIBLE : View.INVISIBLE);
@@ -303,6 +320,7 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
         outState.putInt(KEY_GENERATED_VIEW_ID, View.generateViewId());
         outState.putBoolean(KEY_WORLDS_HIDDEN, worldsHidden());
         outState.putInt(KEY_WORLD, currentWorld);
+        folderReconnect.save(outState);
         outState.putInt(KEY_STATE_VERSION, BuildConfig.VERSION_CODE);
         int[] sheets = new int[childSheets.size()];
         for (int i = 0; i < sheets.length; i++) {
@@ -708,6 +726,12 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
             restartActivity();
         }
         NextUpQuestions.showPending(this);
+        FolderAccess.showAfterRestore(this);
+    }
+
+    /** 1.0.31: opens the picker at a folder Zennor needs permission to read again. */
+    public void reconnectFolder(Feed feed) {
+        folderReconnect.start(feed);
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
@@ -812,6 +836,28 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
                         ((WorldsFragment) worlds).jumpToWorld(world);
                     }
                 }, error -> Log.e(TAG, Log.getStackTraceString(error)));
+    }
+
+    /** 1.0.31: shows a world, with no page or player over it. */
+    public void showWorld(int world) {
+        goHome(false);
+        sheetBehavior.setState(BottomSheetBehavior.STATE_COLLAPSED);
+        jumpToWorld(world);
+    }
+
+    private void jumpToWorld(int world) {
+        Fragment worlds = getSupportFragmentManager().findFragmentByTag(WorldsFragment.TAG);
+        if (worlds instanceof WorldsFragment) {
+            ((WorldsFragment) worlds).jumpToWorld(world);
+        }
+    }
+
+    /** 1.0.31: opens a show's page, on its world's own page. Plays nothing. */
+    public void openShow(int world, long feedId) {
+        sheetBehavior.setState(BottomSheetBehavior.STATE_COLLAPSED);
+        jumpToWorld(world);
+        openWorld(world);
+        loadChildFragment(FeedItemlistFragment.newInstance(feedId));
     }
 
     /** 1.0.23: opening the player from the worlds leaves the playing world's page under it. */
@@ -1024,6 +1070,14 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
     private void handleNavIntent() {
         Log.d(TAG, "handleNavIntent()");
         Intent intent = getIntent();
+        if (intent.hasExtra(HomeShortcuts.EXTRA_SHORTCUT)) {
+            HomeShortcuts.open(this, intent.getStringExtra(HomeShortcuts.EXTRA_SHORTCUT), justOpened);
+        } else if (Intent.ACTION_MAIN.equals(intent.getAction())
+                && intent.hasExtra(MainActivityStarter.EXTRA_FEED_ID)) {
+            HomeShortcuts.openOld(this, intent.getLongExtra(MainActivityStarter.EXTRA_FEED_ID, 0), justOpened);
+            intent.removeExtra(MainActivityStarter.EXTRA_FEED_ID);
+        }
+        justOpened = false;
         if (intent.hasExtra(MainActivityStarter.EXTRA_EPISODE_ID) || intent.hasExtra(MainActivityStarter.EXTRA_FEED_ID)
                 || intent.hasExtra(MainActivityStarter.EXTRA_FRAGMENT_TAG) || intent.getData() != null
                 || intent.getBooleanExtra(MainActivityStarter.EXTRA_OPEN_DOWNLOAD_LOGS, false)) {

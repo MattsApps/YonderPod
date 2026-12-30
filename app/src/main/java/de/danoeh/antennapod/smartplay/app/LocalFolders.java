@@ -130,6 +130,9 @@ public final class LocalFolders {
             }
         } catch (Exception e) {
             Log.d(TAG, "No track number for " + item.getLink());
+            if (FolderAccess.isLost(context, item.getFeed())) {
+                return track; // 1.0.31: not remembered, so it's read once the folder is reconnected
+            }
         } finally {
             try {
                 retriever.release();

@@ -858,8 +858,12 @@ public class Media3PlaybackService extends MediaLibraryService {
                 Log.e(TAG, "Live pause: the buffer couldn't be played", error);
                 endLivePause(false);
             }
+            // 1.0.31: still saved as playing, the next play of the same track changed nothing, so every play
+            // button stayed on play while it sounded. The widget stayed on pause after the failure too.
+            updatePlaybackPreferences();
+            redrawWidget();
             EventBus.getDefault().post(new PlayerErrorEvent(
-                    ExoPlayerUtils.translateErrorReason(error, Media3PlaybackService.this)));
+                    ExoPlayerUtils.translateErrorReason(error, Media3PlaybackService.this), loadedMediaId()));
             EventBus.getDefault().post(new PlayerStatusEvent());
         }
     };
@@ -2051,6 +2055,15 @@ public class Media3PlaybackService extends MediaLibraryService {
         }
         long duration = player.getDuration() > 0 ? player.getDuration() : currentPlayable.getDuration();
         return noAudioThere && duration > 0 && duration - player.getCurrentPosition() <= RAN_OUT_NEAR_END_MS;
+    }
+
+    private long loadedMediaId() {
+        MediaItem item = player != null ? player.getCurrentMediaItem() : null;
+        try {
+            return item != null ? Long.parseLong(item.mediaId) : PlayerErrorEvent.NO_MEDIA;
+        } catch (NumberFormatException e) {
+            return PlayerErrorEvent.NO_MEDIA;
+        }
     }
 
     private void noteEnd(String what) {

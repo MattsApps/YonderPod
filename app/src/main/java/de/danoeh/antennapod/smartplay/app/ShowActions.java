@@ -32,11 +32,11 @@ import io.reactivex.rxjava3.schedulers.Schedulers;
 public final class ShowActions {
     private static final String TAG = "ShowActions";
     private static final int[] IDS = {
-        R.id.show_refresh, R.id.show_download_settings, R.id.show_category, R.id.show_delete
+        R.id.show_refresh, R.id.show_download_settings, R.id.show_category, R.id.show_home_screen, R.id.show_delete
     };
     private static final int[] TITLES = {
         R.string.show_menu_refresh, R.string.show_menu_download_settings, R.string.show_menu_category,
-        R.string.show_menu_delete
+        R.string.home_screen_add, R.string.show_menu_delete
     };
 
     public interface Listener {
@@ -68,11 +68,14 @@ public final class ShowActions {
         return false;
     }
 
-    /** The long press: the four items in a small list, the same style as the radio station menu. */
+    /** The long press: the items in a small list, the same style as the radio station menu. */
     public static void showMenu(Fragment fragment, View anchor, Feed feed, Listener listener) {
         PopupMenu menu = new PopupMenu(fragment.requireContext(), anchor);
         Menu items = menu.getMenu();
         for (int i = 0; i < IDS.length; i++) {
+            if (IDS[i] == R.id.show_home_screen && !HomeShortcuts.canAdd(fragment.requireContext(), feed)) {
+                continue;
+            }
             items.add(0, IDS[i], i, TITLES[i]);
         }
         menu.setOnMenuItemClickListener(item -> handle(fragment, item.getItemId(), feed, listener));
@@ -95,6 +98,8 @@ public final class ShowActions {
                 TagSettingsDialog.newInstance(Collections.singletonList(feed.getPreferences()))
                         .show(fragment.getChildFragmentManager(), TagSettingsDialog.TAG);
             }
+        } else if (itemId == R.id.show_home_screen) {
+            HomeShortcuts.addShow(context, feed);
         } else if (itemId == R.id.show_delete) {
             confirmDelete(context, feed, listener);
         } else {
@@ -109,6 +114,10 @@ public final class ShowActions {
      * show set not to download), with the same Wi-Fi rule as "update now".
      */
     static boolean refresh(Context context, Feed feed) {
+        if (FolderAccess.isLost(context, feed)) {
+            FolderAccess.ask(context, feed);
+            return false;
+        }
         if (!feed.isLocalFeed() && !NetworkUtils.networkAvailable()) {
             Toast.makeText(context, R.string.download_error_no_connection, Toast.LENGTH_SHORT).show();
             return false;
@@ -165,6 +174,7 @@ public final class ShowActions {
             Disposable ignored = Completable.fromAction(() -> {
                 DeletedShows.remember(app, feedId, title);
                 DBWriter.deleteFeed(app, feedId).get();
+                HomeShortcuts.showDeleted(app, feed);
                 UpdateScheduler.forgetUnusedCategories(app);
             })
                     .subscribeOn(Schedulers.io())

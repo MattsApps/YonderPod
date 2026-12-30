@@ -490,6 +490,8 @@ public final class HelpIndex {
                 OPEN_TOPIC, 0);
         wordedTopic(books, R.string.help_topic_files_tend, R.string.help_about_files_tend,
                 R.string.help_words_files_tend, OPEN_TOPIC, 0);
+        wordedTopic(books, R.string.help_topic_reconnect_folder, R.string.help_about_reconnect_folder,
+                R.string.help_words_reconnect_folder, OPEN_TOPIC, 0);
         topic(books, R.string.help_topic_book_pages, R.string.help_about_book_pages, OPEN_TOPIC, 0);
         topic(books, R.string.help_topic_book_extras, R.string.help_about_book_extras, OPEN_TOPIC, 0);
         topic(books, R.string.help_topic_book_delete, R.string.help_about_book_delete, OPEN_TOPIC, 0);
@@ -510,6 +512,8 @@ public final class HelpIndex {
                 R.string.help_words_volume_boost, OPEN_TOPIC, 0);
         topic(playback, R.string.help_topic_player, R.string.help_about_player, OPEN_TOPIC, 0);
         topic(playback, R.string.help_topic_widget, R.string.help_about_widget, OPEN_TOPIC, 0);
+        wordedTopic(playback, R.string.help_topic_shortcuts, R.string.help_about_shortcuts,
+                R.string.help_words_shortcuts, OPEN_TOPIC, 0);
 
         Group look = group(R.string.help_group_look);
         topic(look, R.string.help_topic_colours, R.string.help_about_colours, OPEN_TUNE, R.string.look_everywhere);

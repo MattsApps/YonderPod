@@ -28,6 +28,7 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
 import de.danoeh.antennapod.event.FeedItemEvent;
+import de.danoeh.antennapod.event.PlayerErrorEvent;
 import de.danoeh.antennapod.event.PlayerStatusEvent;
 import de.danoeh.antennapod.event.QueueEvent;
 import de.danoeh.antennapod.event.playback.PlaybackStartedEvent;
@@ -943,6 +944,11 @@ public class SmartPlayQueueManager {
         if (event.media != null) {
             PlayingWorld.remember(context, PlayingWorld.of(context, event.media));
         }
+    }
+
+    @Subscribe(threadMode = ThreadMode.POSTING)
+    public void onPlayerError(PlayerErrorEvent event) {
+        FolderAccess.noteIfUnseen(context, event);
     }
 
     @Subscribe(threadMode = ThreadMode.POSTING)

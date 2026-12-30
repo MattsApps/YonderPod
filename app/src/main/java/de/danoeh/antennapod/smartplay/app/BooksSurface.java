@@ -148,6 +148,13 @@ public class BooksSurface extends WorldSurface {
         }
     }
 
+    /** 1.0.31: a play that failed for want of permission, with no screen to say so, is explained here. */
+    @Override
+    public void onResume() {
+        super.onResume();
+        FolderAccess.askIfWaiting(requireActivity());
+    }
+
     private void showParts(State state, boolean complete) {
         TextView author = root.findViewById(R.id.worldShow);
         TextView title = root.findViewById(R.id.worldTitle);

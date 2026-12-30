@@ -23,6 +23,7 @@ import java.util.List;
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.activity.OpmlImportActivity;
 import de.danoeh.antennapod.smartplay.backup.BackupCrypto;
+import de.danoeh.antennapod.ui.common.ThemeSwitcher;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.core.Completable;
 import io.reactivex.rxjava3.core.Single;
@@ -90,10 +91,11 @@ public final class ImportFlow {
     }
 
     private static void askPassword(Fragment fragment, Uri uri, boolean wrong) {
-        View content = LayoutInflater.from(fragment.requireContext()).inflate(R.layout.backup_password_dialog, null);
+        View content = LayoutInflater.from(ThemeSwitcher.sheetContext(fragment))
+                .inflate(R.layout.backup_password_dialog, null);
         EditText field = content.findViewById(R.id.backupPassword);
         content.findViewById(R.id.backupPasswordAgain).setVisibility(View.GONE);
-        new MaterialAlertDialogBuilder(fragment.requireContext())
+        new MaterialAlertDialogBuilder(ThemeSwitcher.sheetContext(fragment))
                 .setTitle(R.string.restore_password_title)
                 .setMessage(wrong ? R.string.restore_password_wrong : R.string.restore_password_message)
                 .setView(content)
@@ -121,7 +123,7 @@ public final class ImportFlow {
     }
 
     private static void confirm(Fragment fragment, YonderBackup.Summary summary) {
-        Context context = fragment.requireContext();
+        Context context = ThemeSwitcher.sheetContext(fragment);
         String date = summary.created > 0 ? DateUtils.formatDateTime(context, summary.created,
                 DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME | DateUtils.FORMAT_SHOW_YEAR) : "";
         String countLine = counts(context, summary.shows, summary.smartPlays, summary.stations, summary.recordings);
@@ -141,7 +143,7 @@ public final class ImportFlow {
 
     private static void restore(Fragment fragment, YonderBackup.Summary summary) {
         Context app = fragment.requireContext().getApplicationContext();
-        AlertDialog working = new MaterialAlertDialogBuilder(fragment.requireContext())
+        AlertDialog working = new MaterialAlertDialogBuilder(ThemeSwitcher.sheetContext(fragment))
                 .setMessage(R.string.restore_working)
                 .setCancelable(false)
                 .show();

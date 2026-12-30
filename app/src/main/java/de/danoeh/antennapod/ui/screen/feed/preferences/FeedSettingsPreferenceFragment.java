@@ -1,14 +1,12 @@
 package de.danoeh.antennapod.ui.screen.feed.preferences;
 
 import android.Manifest;
-import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.provider.DocumentsContract;
 import android.provider.Settings;
 import android.util.Log;
 import android.view.LayoutInflater;
@@ -16,9 +14,6 @@ import android.view.ViewGroup;
 import android.widget.Toast;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
-import androidx.documentfile.provider.DocumentFile;
 import androidx.core.content.ContextCompat;
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
@@ -27,8 +22,8 @@ import androidx.preference.SwitchPreferenceCompat;
 import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import de.danoeh.antennapod.R;
+import de.danoeh.antennapod.activity.MainActivity;
 import de.danoeh.antennapod.databinding.PlaybackSpeedFeedSettingDialogBinding;
-import de.danoeh.antennapod.event.MessageEvent;
 import de.danoeh.antennapod.event.settings.SkipIntroEndingChangedEvent;
 import de.danoeh.antennapod.event.settings.SpeedPresetChangedEvent;
 import de.danoeh.antennapod.event.settings.VolumeAdaptionChangedEvent;
@@ -41,11 +36,9 @@ import de.danoeh.antennapod.model.feed.VolumeAdaptionSetting;
 import de.danoeh.antennapod.net.download.serviceinterface.FeedUpdateManager;
 import de.danoeh.antennapod.smartplay.app.DownloadSettingsDialog;
 import de.danoeh.antennapod.smartplay.app.LocalFolderDialog;
-import de.danoeh.antennapod.smartplay.app.LocalFolders;
 import de.danoeh.antennapod.smartplay.app.Recordings;
 import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.storage.database.DBWriter;
-import de.danoeh.antennapod.storage.database.FeedDatabaseWriter;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.ui.preferences.screen.AuthenticationDialog;
 import de.danoeh.antennapod.ui.screen.feed.RenameFeedDialog;
@@ -97,9 +90,6 @@ public class FeedSettingsPreferenceFragment extends PreferenceFragmentCompat {
         fragment.setArguments(arguments);
         return fragment;
     }
-
-    private final ActivityResultLauncher<Uri> addLocalFolderLauncher =
-            registerForActivityResult(new AddLocalFolder(), this::addLocalFolderResult);
 
     boolean notificationPermissionDenied = false;
     private final ActivityResultLauncher<String> enableNotificationsRequestPermissionLauncher =
@@ -358,17 +348,7 @@ public class FeedSettingsPreferenceFragment extends PreferenceFragmentCompat {
             return true;
         });
         findPreference(PREF_RECONNECT_LOCAL_FOLDER).setOnPreferenceClickListener(preference -> {
-            MaterialAlertDialogBuilder alert = new MaterialAlertDialogBuilder(getContext());
-            alert.setMessage(R.string.reconnect_local_folder_warning);
-            alert.setPositiveButton(R.string.yonder_button_ok, (dialog, which) -> {
-                try {
-                    addLocalFolderLauncher.launch(currentFolder());
-                } catch (ActivityNotFoundException e) {
-                    Log.e(TAG, "No activity found. Should never happen...");
-                }
-            });
-            alert.setNegativeButton(R.string.cancel_label, null);
-            alert.show();
+            ((MainActivity) requireActivity()).reconnectFolder(feed);
             return true;
         });
     }
@@ -403,61 +383,6 @@ public class FeedSettingsPreferenceFragment extends PreferenceFragmentCompat {
         };
         autoDownloadPreference.setSummary(summary);
         autoDownloadPreference.setValue("" + feedPreferences.getAutoDownload().code);
-    }
-
-    /**
-     * Where the folder picker opens when reconnecting: the folder being reconnected (thread 18), not wherever the
-     * last picker was left (such as the backup folder). Null, so the picker decides, if it can't be worked out.
-     */
-    @Nullable
-    private Uri currentFolder() {
-        if (feed == null || feed.getDownloadUrl() == null
-                || !feed.getDownloadUrl().startsWith(Feed.PREFIX_LOCAL_FOLDER)) {
-            return null;
-        }
-        try {
-            Uri tree = Uri.parse(feed.getDownloadUrl().substring(Feed.PREFIX_LOCAL_FOLDER.length()));
-            return DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
-        } catch (RuntimeException e) {
-            Log.d(TAG, "No folder to open the picker at: " + e);
-            return null;
-        }
-    }
-
-    private void addLocalFolderResult(final Uri uri) {
-        if (uri == null) {
-            return;
-        }
-        if (feed == null) {
-            return;
-        }
-        Completable.fromAction(() -> {
-            getActivity().getContentResolver()
-                    .takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
-                            | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-            DocumentFile documentFile = DocumentFile.fromTreeUri(getContext(), uri);
-            if (documentFile == null) {
-                throw new IllegalArgumentException("Unable to retrieve document tree");
-            }
-            feed.setDownloadUrl(Feed.PREFIX_LOCAL_FOLDER + uri.toString());
-            FeedDatabaseWriter.updateFeed(getContext(), feed, false);
-        })
-                .subscribeOn(Schedulers.computation())
-                .observeOn(AndroidSchedulers.mainThread())
-                .subscribe(
-                        () -> EventBus.getDefault().post(new MessageEvent(getString(R.string.yonder_button_ok))),
-                        error -> EventBus.getDefault().post(new MessageEvent(error.getLocalizedMessage())));
-    }
-
-    private static class AddLocalFolder extends ActivityResultContracts.OpenDocumentTree {
-        @NonNull
-        @Override
-        public Intent createIntent(@NonNull final Context context, @Nullable final Uri input) {
-            return super.createIntent(context, input)
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
-                            | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                            | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-        }
     }
 
     /**

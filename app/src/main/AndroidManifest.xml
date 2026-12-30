@@ -249,16 +249,6 @@
             </intent-filter>
         </activity>
 
-        <activity android:name=".activity.SelectSubscriptionActivity"
-            android:label="@string/shortcut_subscription_label"
-            android:icon="@drawable/ic_shortcut_subscriptions"
-            android:theme="@style/Theme.AntennaPod.Splash.Translucent"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.CREATE_SHORTCUT" />
-            </intent-filter>
-        </activity>
-
         <provider
             android:authorities="@string/provider_authority"
             android:name="androidx.core.content.FileProvider"

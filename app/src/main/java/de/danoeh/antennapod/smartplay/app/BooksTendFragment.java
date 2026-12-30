@@ -252,6 +252,8 @@ public class BooksTendFragment extends Fragment {
         menu.setOnMenuItemClickListener(item -> {
             if (item.getItemId() == 1) {
                 ShowActions.refresh(requireContext(), feed);
+            } else if (item.getItemId() == 4 && FolderAccess.isLost(requireContext(), feed)) {
+                FolderAccess.ask(requireContext(), feed);
             } else if (item.getItemId() == 4) {
                 Context app = requireContext().getApplicationContext();
                 Schedulers.io().scheduleDirect(() -> FilesOrder.playAll(app, feed));
@@ -277,6 +279,7 @@ public class BooksTendFragment extends Fragment {
                         disposables.add(Completable.fromAction(() -> {
                             Books.removeFromSmartPlays(app, feed.getId());
                             DBWriter.deleteFeed(app, feed.getId()).get();
+                            HomeShortcuts.showDeleted(app, feed);
                         })
                                 .subscribeOn(Schedulers.io())
                                 .observeOn(AndroidSchedulers.mainThread())

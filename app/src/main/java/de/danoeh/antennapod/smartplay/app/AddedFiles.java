@@ -47,11 +47,14 @@ public final class AddedFiles {
         public final FeedItem item;
         public final boolean copied;
         public final long size;
+        /** 1.0.31: it was here but couldn't play any more (permission or Zennor's copy gone); now it can. */
+        public final boolean mended;
 
-        Result(FeedItem item, boolean copied, long size) {
+        Result(FeedItem item, boolean copied, long size, boolean mended) {
             this.item = item;
             this.copied = copied;
             this.size = size;
+            this.mended = mended;
         }
     }
 
@@ -64,6 +67,7 @@ public final class AddedFiles {
         String mimeType = resolver.getType(uri);
         long originalSize = fileSize(resolver, uri);
         Feed feed = addedFilesFeed(context);
+        FeedItem broken = null;
         for (FeedItem existing : feed.getItems()) {
             FeedMedia existingMedia = existing.getMedia();
             if (existingMedia == null) {
@@ -72,7 +76,11 @@ public final class AddedFiles {
             boolean sameFile = name.equals(existing.getLink()) && originalSize > 0
                     && originalSize == existingMedia.getSize();
             if (uri.toString().equals(existingMedia.getDownloadUrl()) || sameFile) {
-                return new Result(existing, false, 0);
+                if (canPlay(context, existingMedia)) {
+                    return new Result(existing, false, 0, false);
+                }
+                broken = existing;
+                break;
             }
         }
         boolean persisted = false;
@@ -108,6 +116,18 @@ public final class AddedFiles {
             size = destination.length();
         }
 
+        if (broken != null) {
+            FeedMedia media = broken.getMedia();
+            media.setStreamUrl(downloadUrl, media.getMimeType());
+            media.setLocalFileUrl(localFileUrl);
+            try {
+                DBWriter.setFeedMedia(media).get();
+            } catch (Exception e) {
+                throw new IOException(e);
+            }
+            return new Result(broken, !persisted, size, true);
+        }
+
         String guid = UUID.randomUUID().toString();
         FeedItem item = new FeedItem(0, stripExtension(name), guid, name, new Date(), FeedItem.UNPLAYED, feed);
         item.disableAutoDownload();
@@ -117,7 +137,16 @@ public final class AddedFiles {
         feed.getItems().add(item);
         FeedDatabaseWriter.updateFeed(context, feed, false);
         FeedItem saved = DBReader.getFeedItemByGuidOrEpisodeUrl(guid, downloadUrl);
-        return new Result(saved != null ? saved : item, !persisted, size);
+        return new Result(saved != null ? saved : item, !persisted, size, false);
+    }
+
+    private static boolean canPlay(Context context, FeedMedia media) {
+        String address = media.getLocalFileUrl();
+        if (address == null) {
+            return false;
+        }
+        return address.startsWith(ContentResolver.SCHEME_CONTENT) ? !FolderAccess.isFileLost(context, media)
+                : new File(address).exists();
     }
 
     public static void confirmRemove(Context context, FeedItem item) {

@@ -345,6 +345,7 @@ public final class Recordings {
             Feed feed = DBReader.getFeed(show.feedId, false, 0, 0);
             if (feed != null) {
                 DBWriter.deleteFeed(context, feed.getId()).get();
+                HomeShortcuts.showDeleted(context, feed);
             }
         } catch (Exception e) {
             Log.e(TAG, "Could not remove " + show.name, e);

@@ -25,6 +25,8 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import androidx.core.app.ShareCompat;
 import androidx.core.content.FileProvider;
 import com.google.android.material.snackbar.Snackbar;
+import de.danoeh.antennapod.smartplay.app.FolderAccess;
+import de.danoeh.antennapod.smartplay.app.HomeShortcuts;
 import de.danoeh.antennapod.ui.common.MessageBar;
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.activity.OpmlImportActivity;
@@ -261,7 +263,12 @@ public class ImportExportPreferencesFragment extends AnimatedPreferenceFragment 
         }
         final Uri uri = result.getData().getData();
         progressDialog.show();
-        disposable = Completable.fromAction(() -> DatabaseExporter.importBackup(uri, getContext()))
+        Context app = requireContext().getApplicationContext();
+        disposable = Completable.fromAction(() -> {
+            DatabaseExporter.importBackup(uri, app);
+            HomeShortcuts.forgetNumbers(app);
+            FolderAccess.noteRestored(app);
+        })
                 .subscribeOn(Schedulers.computation())
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(() -> {
