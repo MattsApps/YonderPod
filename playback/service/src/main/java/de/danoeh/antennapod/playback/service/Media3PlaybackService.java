@@ -46,6 +46,7 @@ import androidx.media3.session.MediaLibraryService;
 import androidx.media3.session.MediaSession;
 import androidx.media3.session.SessionCommand;
 import androidx.media3.session.SessionResult;
+import androidx.work.NetworkType;
 import com.google.common.util.concurrent.Futures;
 import com.google.common.util.concurrent.ListenableFuture;
 
@@ -64,6 +65,7 @@ import de.danoeh.antennapod.event.playback.PlaybackServiceEvent;
 import de.danoeh.antennapod.event.playback.PlaybackStartedEvent;
 import de.danoeh.antennapod.event.playback.RebuildSmartPlayEvent;
 import de.danoeh.antennapod.event.playback.SleepTimerUpdatedEvent;
+import de.danoeh.antennapod.event.playback.SoundStateEvent;
 import de.danoeh.antennapod.event.playback.SpeedChangedEvent;
 import de.danoeh.antennapod.model.feed.Chapter;
 import de.danoeh.antennapod.model.feed.Feed;
@@ -73,10 +75,12 @@ import de.danoeh.antennapod.model.feed.FeedPreferences;
 import de.danoeh.antennapod.model.feed.VolumeAdaptionSetting;
 import de.danoeh.antennapod.net.common.NetworkUtils;
 import de.danoeh.antennapod.net.download.serviceinterface.AutoDownloadManager;
+import de.danoeh.antennapod.playback.base.CantPlay;
 import de.danoeh.antennapod.playback.base.ColdStart;
 import de.danoeh.antennapod.playback.base.LiveBehind;
 import de.danoeh.antennapod.playback.base.MediaItemAdapter;
 import de.danoeh.antennapod.playback.base.PlayerStatus;
+import de.danoeh.antennapod.playback.base.SoundState;
 import de.danoeh.antennapod.playback.cast.CastPlayerWrapper;
 import de.danoeh.antennapod.playback.service.internal.ExoPlayerUtils;
 import de.danoeh.antennapod.playback.service.internal.MediaLibrarySessionCallback;
@@ -86,6 +90,7 @@ import de.danoeh.antennapod.playback.service.internal.AudioFocusPolicy;
 import de.danoeh.antennapod.playback.service.internal.ButtonPressHandler;
 import de.danoeh.antennapod.playback.service.internal.DuckingFocus;
 import de.danoeh.antennapod.playback.service.internal.SleepTimer;
+import de.danoeh.antennapod.playback.service.internal.StreamPermission;
 import de.danoeh.antennapod.playback.service.internal.ClockSleepTimer;
 import de.danoeh.antennapod.playback.service.internal.EpisodeSleepTimer;
 import de.danoeh.antennapod.storage.database.DBReader;
@@ -103,6 +108,7 @@ import de.danoeh.antennapod.ui.appstartintent.MainActivityStarter;
 import de.danoeh.antennapod.ui.chapters.ChapterUtils;
 import de.danoeh.antennapod.ui.episodes.PlaybackSpeedUtils;
 import de.danoeh.antennapod.ui.notifications.NotificationUtils;
+import de.danoeh.antennapod.ui.widget.CantPlayWorker;
 import de.danoeh.antennapod.ui.widget.WidgetUpdater;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.core.Observable;
@@ -141,6 +147,16 @@ public class Media3PlaybackService extends MediaLibraryService {
     private static final long RAN_OUT_NEAR_END_MS = 60_000;
     private static final long CALL_CHECK_MS = 500;
     private static final long CALL_LOOK_MS = 5000;
+    /** 1.0.32: how long a stream may take to start, and how long it may be silent once it was playing. */
+    private static final long GIVE_UP_STARTING_MS = 30_000;
+    private static final long GIVE_UP_DROPPED_MS = 60_000;
+    /** Silence shorter than this isn't shown. */
+    private static final long DROPOUT_SHOWN_MS = 2000;
+    /** The longest a press outside Zennor may take to reach the player, a Smart Play rebuild included. */
+    private static final long PRESS_MAX_MS = 15_000;
+    /** The same question asked twice within this is one question. */
+    private static final long SAME_QUESTION_MS = 1500;
+    private static final String ANDROID_CONTROLS = "com.android.systemui";
 
     /**
      * Yonder's "is playing" flag (1.0.10, moved here from AntennaPod's older PlaybackService, now deleted). True
@@ -148,8 +164,6 @@ public class Media3PlaybackService extends MediaLibraryService {
      * sheet, world surfaces, car mode, media buttons).
      */
     public static volatile boolean isRunning = false;
-    /** 1.0.30: true only while sound is actually playing (isRunning is already true while it's about to). */
-    public static volatile boolean isSounding = false;
     /** 1.0.30: until when (elapsedRealtime) a play that's on its way to the player is ignored; 0 for never. */
     private static volatile long startCancelledUntil = 0;
     /** The longest a tap takes to reach the player, starting the player included. */
@@ -162,8 +176,21 @@ public class Media3PlaybackService extends MediaLibraryService {
     private Player player;
     private MediaLibrarySession mediaSession;
     private FeedMedia currentPlayable;
-    private String pendingStreamMediaId;
     private boolean allowStreamingThisTime = false;
+    /** The mobile data question came as it was loaded, so it's already rewound a little, as after any pause. */
+    private boolean askedAsLoaded = false;
+    // 1.0.32: see updateSound. The media id last heard since play was pressed, and the one being waited for.
+    @Nullable
+    private String heardId = null;
+    @Nullable
+    private String waitingId = null;
+    private boolean waitingAfterSound = false;
+    /** Play was pressed outside Zennor and hasn't reached the player yet. */
+    private boolean pressed = false;
+    /** What couldn't play and is being left for something on the phone: its place and status stay as they are. */
+    private long leftAloneId = -1;
+    private long askedAboutId = -1;
+    private long askedAt = 0;
     private Disposable mediaLoaderDisposable;
     private Disposable positionObserverDisposable;
     private Disposable queueLoaderDisposable;
@@ -226,6 +253,7 @@ public class Media3PlaybackService extends MediaLibraryService {
         super.onCreate();
         LiveBuffer.deleteLeftovers(this);
         EventBus.getDefault().register(this);
+        CantPlay.setListener(() -> foregroundHandler.post(this::onCantPlayChanged));
         buttonPressHandler = new ButtonPressHandler(this, this::performButtonAction);
         registerAudioDeviceCallback();
         ContextCompat.registerReceiver(this, screenOnReceiver, new IntentFilter(Intent.ACTION_SCREEN_ON),
@@ -284,12 +312,17 @@ public class Media3PlaybackService extends MediaLibraryService {
                 if (startCancelledUntil > SystemClock.elapsedRealtime()) {
                     startCancelledUntil = 0;
                     Log.d(TAG, "Play ignored: the listener moved to another world before the sound started");
+                    pressed = false;
                     super.pause();
+                    updateSound();
                     Integer type = getMediaMetadata().mediaType;
                     if (type != null && type == MediaMetadata.MEDIA_TYPE_RADIO_STATION && liveBuffer == null) {
                         super.stop();
                     }
                     EventBus.getDefault().post(new PlayerStatusEvent());
+                    return;
+                }
+                if (isRequestOfOtherApp() && playInstead()) {
                     return;
                 }
                 if (liveBuffer != null && isLiveStationLoaded()) {
@@ -299,12 +332,17 @@ public class Media3PlaybackService extends MediaLibraryService {
                     super.play();
                     return;
                 }
-                if (handleStreamingConfirmation()) {
-                    return;
-                } else if (shouldBlockForStreamingConfirmation()) {
+                boolean streamNow = allowStreamingThisTime;
+                allowStreamingThisTime = false;
+                if (!streamNow && !SoundState.isSounding() && SoundState.get() != SoundState.DROPPED_OUT) {
+                    StreamPermission.newListen();
+                }
+                if (isCurrentLoaded() && cantStream(currentPlayable)) {
+                    askedAsLoaded = false;
                     showStreamingConfirmation(currentPlayable);
                     return;
                 }
+                clearCantPlay();
 
                 if (isLiveStationLoaded()) {
                     if (getPlaybackState() == Player.STATE_IDLE) {
@@ -319,7 +357,8 @@ public class Media3PlaybackService extends MediaLibraryService {
                 }
                 if (currentPlayable != null && !getPlayWhenReady()) {
                     MediaItem item = getCurrentMediaItem();
-                    if (item != null && String.valueOf(currentPlayable.getId()).equals(item.mediaId)) {
+                    if (item != null && String.valueOf(currentPlayable.getId()).equals(item.mediaId)
+                            && !(streamNow && askedAsLoaded)) {
                         int savedPosition = (int) getCurrentPosition();
                         int startPosition = ControlsPreferences.positionWithRewind(currentPlayable.getId(),
                                 savedPosition, currentPlayable.getLastPlayedTimeStatistics());
@@ -350,8 +389,19 @@ public class Media3PlaybackService extends MediaLibraryService {
 
             @Override
             public void pause() {
+                if (SoundState.isStarting() && isRequestOfAndroidControls()) {
+                    Log.d(TAG, "Pause ignored, a play is still starting");
+                    return;
+                }
+                // 1.0.32: paused while the signal is gone. There's nothing to buffer, so live radio just stops.
+                boolean dropped = SoundState.get() == SoundState.DROPPED_OUT && liveBuffer == null
+                        && isLiveStationLoaded();
                 super.pause();
-                maybeStartLivePause();
+                if (dropped) {
+                    super.stop();
+                } else {
+                    maybeStartLivePause();
+                }
             }
 
             @Override
@@ -367,7 +417,7 @@ public class Media3PlaybackService extends MediaLibraryService {
             @NonNull
             public MediaMetadata getMediaMetadata() {
                 MediaMetadata metadata = super.getMediaMetadata();
-                String line = liveBuffer != null ? liveLine() : null;
+                String line = liveBuffer != null ? liveLine() : cantPlayLine();
                 return line == null ? metadata : metadata.buildUpon().setArtist(line).setSubtitle(line).build();
             }
 
@@ -493,7 +543,7 @@ public class Media3PlaybackService extends MediaLibraryService {
      */
     public static void cancelStart(Context context) {
         startCancelledUntil = SystemClock.elapsedRealtime() + START_CANCEL_MS;
-        if (!isRunning || isSounding) {
+        if (!isRunning || SoundState.isSounding()) {
             return;
         }
         PlaybackController.bindToMedia3Service(context, controller -> {
@@ -533,6 +583,13 @@ public class Media3PlaybackService extends MediaLibraryService {
         MediaSession.ControllerInfo controller = mediaSession.getControllerForCurrentRequest();
         // Skip buttons of the app itself (player screen, notification, widget) are not remapped
         return controller != null && !getPackageName().equals(controller.getPackageName());
+    }
+
+    /** The notification or lock screen's own buttons, which Android runs from version 13 on. */
+    @UnstableApi
+    private boolean isRequestOfAndroidControls() {
+        MediaSession.ControllerInfo controller = mediaSession.getControllerForCurrentRequest();
+        return controller != null && ANDROID_CONTROLS.equals(controller.getPackageName());
     }
 
     private void loadCurrentMediaWhileCasting() {
@@ -614,6 +671,17 @@ public class Media3PlaybackService extends MediaLibraryService {
                     setVideoScreen(null);
                 }
                 return Futures.immediateFuture(new SessionResult(SessionResult.RESULT_SUCCESS));
+            } else if (customCommand.customAction.equals(
+                    MediaLibrarySessionCallback.SESSION_COMMAND_STREAM_NOW.customAction)) {
+                streamNow(MediaLibrarySessionCallback.getLong(args, -1));
+                return Futures.immediateFuture(new SessionResult(SessionResult.RESULT_SUCCESS));
+            } else if (customCommand.customAction.equals(
+                    MediaLibrarySessionCallback.SESSION_COMMAND_PLAY_INSTEAD.customAction)) {
+                if (!playInstead()) {
+                    updateSound();
+                    EventBus.getDefault().post(new SoundStateEvent(true));
+                }
+                return Futures.immediateFuture(new SessionResult(SessionResult.RESULT_SUCCESS));
             }
             return super.onCustomCommand(session, controller, customCommand, args);
         }
@@ -635,13 +703,16 @@ public class Media3PlaybackService extends MediaLibraryService {
             String source = intent.getStringExtra(MediaButtonStarter.EXTRA_MEDIA_BUTTON_SOURCE);
             if (keyEvent != null && MediaButtonStarter.MEDIA_BUTTON_SOURCE_WIDGET.equals(source)
                     && isPlayPauseKey(keyEvent.getKeyCode())) {
-                if (WidgetUpdater.isStarting()) {
+                if (SoundState.isStarting()) {
                     // 1.0.8: a second widget tap while a play is starting is ignored, not taken as pause.
                     Log.d(TAG, "Widget: play/pause ignored, a play is still starting");
                     return true;
                 }
-                if (!player.getPlayWhenReady()) {
-                    markStarting();
+                if (Util.shouldShowPlayButton(player)) {
+                    if (playInstead()) {
+                        return true;
+                    }
+                    pressPlay();
                 }
             } else if (keyEvent != null && MediaButtonStarter.MEDIA_BUTTON_SOURCE_APP.equals(source)) {
                 if (keyEvent.getKeyCode() == KeyEvent.KEYCODE_MEDIA_NEXT) {
@@ -655,7 +726,22 @@ public class Media3PlaybackService extends MediaLibraryService {
                             + KeyEvent.keyCodeToString(keyEvent.getKeyCode()));
                     return true;
                 }
+                if (keyEvent.getKeyCode() == KeyEvent.KEYCODE_MEDIA_PLAY && isFirstPress(keyEvent)
+                        && playInstead()) {
+                    return true;
+                }
                 if (buttonPressHandler.onKeyEvent(keyEvent)) {
+                    return true;
+                }
+            } else if (keyEvent != null && source == null && isFirstPress(keyEvent)
+                    && (isPlayPauseKey(keyEvent.getKeyCode())
+                    || keyEvent.getKeyCode() == KeyEvent.KEYCODE_MEDIA_PAUSE)) {
+                // Zennor's own notification (before Android 13).
+                if (SoundState.isStarting()) {
+                    Log.d(TAG, "Notification: play/pause ignored, a play is still starting");
+                    return true;
+                }
+                if (Util.shouldShowPlayButton(player) && playInstead()) {
                     return true;
                 }
             }
@@ -666,6 +752,11 @@ public class Media3PlaybackService extends MediaLibraryService {
     @UnstableApi
     private final Player.Listener playerListener = new Player.Listener() {
         private boolean wasTemporarilySuspended = false;
+
+        @Override
+        public void onEvents(@NonNull Player changed, @NonNull Player.Events events) {
+            updateSound();
+        }
 
         @Override
         public void onPlaybackSuppressionReasonChanged(int playbackSuppressionReason) {
@@ -695,6 +786,7 @@ public class Media3PlaybackService extends MediaLibraryService {
 
         @Override
         public void onPlaybackStateChanged(int playbackState) {
+            updateSound();
             if (playbackState == Player.STATE_BUFFERING) {
                 ColdStart.play("player prepare started (buffering)");
             } else if (playbackState == Player.STATE_READY) {
@@ -733,6 +825,7 @@ public class Media3PlaybackService extends MediaLibraryService {
         @Override
         public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
             Log.d(TAG, "Audio focus: playWhenReady " + playWhenReady + ", reason " + reason);
+            updateSound();
             pausedByDisconnect = AudioFocusPolicy.pausedByDisconnect(playWhenReady,
                     reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY);
             disconnectPausedAt = pausedByDisconnect ? SystemClock.elapsedRealtime() : 0;
@@ -743,17 +836,11 @@ public class Media3PlaybackService extends MediaLibraryService {
             }
             isRunning = !Util.shouldShowPlayButton(player);
             updatePlaybackPreferences();
-            if (!playWhenReady) {
-                clearStarting("paused or stopped");
-            }
         }
 
         @Override
         public void onIsPlayingChanged(boolean isPlaying) {
-            if (isPlaying) {
-                clearStarting("the sound started");
-            }
-            isSounding = isPlaying;
+            updateSound();
             isRunning = !Util.shouldShowPlayButton(player);
             updateLiveBehind(false);
             if (isPlaying && player.getCurrentMediaItem() != null) {
@@ -843,8 +930,15 @@ public class Media3PlaybackService extends MediaLibraryService {
 
         @Override
         public void onPlayerError(@NonNull PlaybackException error) {
+            if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW && liveBuffer == null
+                    && isLiveStationLoaded() && player.getPlayWhenReady()) {
+                // 1.0.32: the signal was gone for longer than the station keeps: carry on from live.
+                Log.d(TAG, "Sound: fell behind the live stream, back to live");
+                exoPlayer.seekToDefaultPosition();
+                exoPlayer.prepare();
+                return;
+            }
             isRunning = false;
-            clearStarting("playing failed");
             if (liveBuffer == null && ranOutOfAudio(error)) {
                 noteEnd("Ran out of audio (" + error.getErrorCodeName() + ", " + error.getCause()
                         + "), counted as finished");
@@ -857,6 +951,12 @@ public class Media3PlaybackService extends MediaLibraryService {
             if (liveBuffer != null) {
                 Log.e(TAG, "Live pause: the buffer couldn't be played", error);
                 endLivePause(false);
+            } else if (isCurrentLoaded() && needsStreaming(currentPlayable)) {
+                if (isUnreachable(error)) {
+                    giveUp();
+                    return;
+                }
+                setCantPlay(CantPlay.TAP_FOR_NEXT, currentPlayable.getId());
             }
             // 1.0.31: still saved as playing, the next play of the same track changed nothing, so every play
             // button stayed on play while it sounded. The widget stayed on pause after the failure too.
@@ -907,48 +1007,239 @@ public class Media3PlaybackService extends MediaLibraryService {
                 || keyCode == KeyEvent.KEYCODE_HEADSETHOOK;
     }
 
-    /**
-     * 1.0.8: a widget play is starting. Every widget shows the turning hourglass from now until the sound starts
-     * (onIsPlayingChanged), playing fails (onPlayerError), something pauses it, or STARTING_MAX_MS passes; a
-     * second widget play/pause tap in that time is ignored.
-     */
-    private void markStarting() {
-        WidgetUpdater.setStarting(true);
-        foregroundHandler.removeCallbacks(startingTimeout);
-        foregroundHandler.postDelayed(startingTimeout, WidgetUpdater.STARTING_MAX_MS);
-        Log.d(TAG, "Widget: starting, hourglass shown");
-        ColdStart.play("widget shows the hourglass");
-        redrawWidget();
+    private static boolean isFirstPress(KeyEvent keyEvent) {
+        return keyEvent.getAction() == KeyEvent.ACTION_DOWN && keyEvent.getRepeatCount() == 0;
     }
 
-    private void clearStarting(String why) {
-        foregroundHandler.removeCallbacks(startingTimeout);
-        if (!WidgetUpdater.isStarting()) {
+    // Is there sound? (1.0.32) ---------------------------------------------------------------------------
+
+    /**
+     * Works out SoundState from the player: every change of it comes through here. From play being pressed until
+     * the first sound it's starting; a gap after that counts as a dropout once it has lasted 2 seconds. Each wait
+     * has a limit, then Zennor gives up. A phone call or another app taking the sound isn't a dropout.
+     */
+    @OptIn(markerClass = UnstableApi.class)
+    private void updateSound() {
+        if (player == null) {
             return;
         }
-        WidgetUpdater.setStarting(false);
-        Log.d(TAG, "Widget: hourglass gone, " + why);
+        MediaItem item = player.getCurrentMediaItem();
+        String id = item != null ? item.mediaId : "";
+        boolean asked = !Util.shouldShowPlayButton(player);
+        if (isRunning != asked) {
+            isRunning = asked;
+            updatePlaybackPreferences();
+        }
+        if (player.isPlaying()) {
+            pressed = false;
+            heardId = id;
+            stopWaiting();
+            setSound(SoundState.SOUNDING);
+        } else if (asked) {
+            pressed = false;
+            boolean afterSound = id.equals(heardId);
+            if (!id.equals(waitingId) || afterSound != waitingAfterSound) {
+                stopWaiting();
+                waitingId = id;
+                waitingAfterSound = afterSound;
+                foregroundHandler.postDelayed(giveUpWaiting,
+                        afterSound ? GIVE_UP_DROPPED_MS : GIVE_UP_STARTING_MS);
+                if (afterSound) {
+                    foregroundHandler.postDelayed(showDropout, DROPOUT_SHOWN_MS);
+                }
+            }
+            if (!afterSound) {
+                setSound(SoundState.STARTING);
+            }
+        } else {
+            heardId = null;
+            stopWaiting();
+            setSound(pressed ? SoundState.STARTING : SoundState.NOT_PLAYING);
+        }
+    }
+
+    private void stopWaiting() {
+        waitingId = null;
+        foregroundHandler.removeCallbacks(giveUpWaiting);
+        foregroundHandler.removeCallbacks(showDropout);
+    }
+
+    private void setSound(int state) {
+        if (state == SoundState.get()) {
+            return;
+        }
+        SoundState.set(state);
+        Log.d(TAG, "Sound: " + (state == SoundState.STARTING ? "starting, hourglass"
+                : state == SoundState.SOUNDING ? "playing"
+                : state == SoundState.DROPPED_OUT ? "dropped out, hourglass" : "not playing"));
+        EventBus.getDefault().post(new SoundStateEvent(false));
         redrawWidget();
     }
 
-    private final Runnable startingTimeout = new Runnable() {
-        @Override
-        public void run() {
-            // The safety net: nothing has sounded within 10 s. The play that's still trying is stopped, so the
-            // circle shows play again and the next tap starts afresh (still trying, it would show pause).
-            WidgetUpdater.setStarting(false);
-            Log.d(TAG, "Widget: hourglass gone, no sound within " + WidgetUpdater.STARTING_MAX_MS / 1000
-                    + " s, stopped trying");
-            if (player != null && player.getPlayWhenReady() && !player.isPlaying()) {
-                if (isLiveStationLoaded()) {
-                    player.stop();
-                } else {
-                    player.pause();
-                }
+    private final Runnable showDropout = () -> setSound(SoundState.DROPPED_OUT);
+
+    private final Runnable giveUpWaiting = this::giveUp;
+
+    /**
+     * No sound for too long, or nothing there: stops properly, so nothing is tried again or kept awake. A stream
+     * is then said to be out of reach, or, if only mobile data is left and it isn't allowed, Zennor asks (when
+     * it's next opened, if it isn't on screen).
+     */
+    private void giveUp() {
+        FeedMedia media = isCurrentLoaded() ? currentPlayable : null;
+        Log.d(TAG, "Sound: gave up, " + NetworkUtils.describeNetwork());
+        pressed = false;
+        stopWaiting();
+        exoPlayer.setPlayWhenReady(false);
+        player.stop();
+        isRunning = false;
+        updatePlaybackPreferences();
+        updateSound();
+        if (media != null && needsStreaming(media)) {
+            setCantPlay(CantPlay.TAP_FOR_NEXT, media.getId());
+            if (!NetworkUtils.isOffline() && !StreamPermission.mayStream(String.valueOf(media.getId()))) {
+                EventBus.getDefault().postSticky(new StreamingConfirmationEvent(media.getSize(), media.getId()));
+            } else {
+                sayCantReach(media);
             }
-            redrawWidget();
+        }
+        EventBus.getDefault().post(new SoundStateEvent(true));
+        EventBus.getDefault().post(new PlayerStatusEvent());
+        redrawWidget();
+    }
+
+    /** In Zennor. Offline, the next tap on the circle or in the player plays something on the phone instead. */
+    private void sayCantReach(FeedMedia media) {
+        EventBus.getDefault().post(new MessageEvent(getString(NetworkUtils.isOffline()
+                ? R.string.cant_reach_tap_for_next : R.string.cant_reach_right_now,
+                media.isLiveRadio() ? media.getEpisodeTitle() : media.getFeedTitle())));
+    }
+
+    /** The connection or the server, rather than the sound itself. A missing episode keeps the fuller message. */
+    private boolean isUnreachable(PlaybackException error) {
+        return error.errorCode >= PlaybackException.ERROR_CODE_IO_UNSPECIFIED
+                && error.errorCode < PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED
+                && (currentPlayable.isLiveRadio()
+                || error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
+                || error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT);
+    }
+
+    private boolean isCurrentLoaded() {
+        return currentPlayable != null && currentPlayable.getId() == loadedMediaId();
+    }
+
+    /** Play was pressed outside Zennor: the hourglass from now, before it has reached the player. */
+    private void pressPlay() {
+        pressed = true;
+        foregroundHandler.removeCallbacks(pressTimeout);
+        foregroundHandler.postDelayed(pressTimeout, PRESS_MAX_MS);
+        ColdStart.play("widget shows the hourglass");
+        updateSound();
+    }
+
+    private final Runnable pressTimeout = () -> {
+        if (pressed) {
+            Log.d(TAG, "Sound: a press never reached the player");
+            pressed = false;
+            updateSound();
         }
     };
+
+    // Can't play right now (1.0.32) ----------------------------------------------------------------------
+
+    private void setCantPlay(int kind, long mediaId) {
+        Log.d(TAG, "Can't play " + mediaId + " right now" + (kind == CantPlay.NOTHING_ON_PHONE
+                ? ", nothing on the phone" : ""));
+        CantPlay.set(this, kind, mediaId, connection());
+        NetworkType waitFor = NetworkType.NOT_REQUIRED;
+        if (NetworkUtils.isOffline() || !NetworkUtils.isStreamingAllowed()) {
+            waitFor = !UserPreferences.isAllowMobileStreaming() && NetworkUtils.isNetworkRestricted()
+                    ? NetworkType.UNMETERED : NetworkType.CONNECTED;
+        }
+        CantPlayWorker.enqueue(this, waitFor);
+    }
+
+    private void clearCantPlay() {
+        EventBus.getDefault().removeStickyEvent(StreamingConfirmationEvent.class);
+        if (CantPlay.clear(this)) {
+            CantPlayWorker.cancel(this);
+        }
+    }
+
+    private static String connection() {
+        return NetworkUtils.describeNetwork() + ", streaming " + NetworkUtils.isStreamingAllowed();
+    }
+
+    private void onCantPlayChanged() {
+        if (player == null) {
+            return;
+        }
+        announceMetadata();
+        redrawWidget();
+    }
+
+    @Nullable
+    private String cantPlayLine() {
+        return CantPlay.kind(this) != CantPlay.NO && CantPlay.mediaId(this) == loadedMediaId()
+                ? WidgetUpdater.cantPlayLine(this) : null;
+    }
+
+    /** 1.0.32: a tap on play in Zennor plays something on the phone: this couldn't play and there's no signal. */
+    public static boolean tapMovesOn(Context context, @Nullable FeedMedia media) {
+        return media != null && CantPlay.kind(context) != CantPlay.NO && CantPlay.mediaId(context) == media.getId()
+                && NetworkUtils.isOffline();
+    }
+
+    /**
+     * Play pressed on the widget, the notification or headphones, or in Zennor while offline (tapMovesOn). If
+     * what's loaded couldn't play and still can't, the next thing on the phone plays instead (true). Never a yes
+     * to mobile data.
+     */
+    private boolean playInstead() {
+        if (CantPlay.kind(this) == CantPlay.NO || SoundState.isStarting()) {
+            return false;
+        }
+        if (NetworkUtils.isStreamingAllowed() && !NetworkUtils.isOffline()
+                && !connection().equals(CantPlay.network(this))) {
+            Log.d(TAG, "Can play again: the connection has changed");
+            clearCantPlay();
+            return false;
+        }
+        long left = CantPlay.mediaId(this);
+        if (loadedMediaId() != left && loadedMediaId() != PlayerErrorEvent.NO_MEDIA) {
+            clearCantPlay(); // something else has been chosen since
+            return false;
+        }
+        exoPlayer.setPlayWhenReady(false);
+        if (exoPlayer.getPlaybackState() != Player.STATE_IDLE) {
+            exoPlayer.stop();
+        }
+        pressPlay();
+        if (queueLoaderDisposable != null) {
+            queueLoaderDisposable.dispose();
+        }
+        queueLoaderDisposable = Maybe.fromCallable(() -> NextUpRule.nextOnPhone(DBReader.getFeedMedia(left)))
+                .subscribeOn(Schedulers.io())
+                .observeOn(AndroidSchedulers.mainThread())
+                .subscribe(next -> {
+                    Log.d(TAG, "On the phone instead: " + next.getTitle());
+                    leftAloneId = left;
+                    clearCantPlay();
+                    new PlaybackServiceStarter(this, next.getMedia()).start();
+                }, error -> {
+                    Log.e(TAG, "Couldn't look for something on the phone", error);
+                    nothingOnPhone(left);
+                }, () -> nothingOnPhone(left));
+        return true;
+    }
+
+    private void nothingOnPhone(long left) {
+        pressed = false;
+        setCantPlay(CantPlay.NOTHING_ON_PHONE, left);
+        updateSound();
+        EventBus.getDefault().post(new SoundStateEvent(true));
+        EventBus.getDefault().post(new MessageEvent(getString(R.string.nothing_downloaded_to_play)));
+    }
 
     /**
      * 1.0.30: sound has started. Until what's playing has been looked up, currentPlayable may still be what was
@@ -972,7 +1263,6 @@ public class Media3PlaybackService extends MediaLibraryService {
             foregroundHandler.removeCallbacks(this);
             MediaItem item = player != null ? player.getCurrentMediaItem() : null;
             if (item == null || item.mediaMetadata.artworkData != null || isCasting()
-                    || MediaItemAdapter.MEDIA_ID_CONFIRM_STREAMING.equals(item.mediaId)
                     || item.mediaId.equals(artworkAskedFor)) {
                 return;
             }
@@ -1118,6 +1408,9 @@ public class Media3PlaybackService extends MediaLibraryService {
         }
         if (isCasting() || liveBuffer != null) {
             // A live buffer counts as busy: the idle stop starts only once it has ended.
+            return false;
+        }
+        if (pressed) {
             return false;
         }
         if (videoScreen != null) {
@@ -1487,13 +1780,7 @@ public class Media3PlaybackService extends MediaLibraryService {
         if (active != wasActive) {
             sessionCallback.refreshNotification(mediaSession);
         }
-        MediaMetadata metadata = player.getMediaMetadata();
-        Player.Events events = new Player.Events(new FlagSet.Builder()
-                .add(Player.EVENT_MEDIA_METADATA_CHANGED).build());
-        for (Player.Listener listener : metadataListeners) {
-            listener.onMediaMetadataChanged(metadata);
-            listener.onEvents(player, events);
-        }
+        announceMetadata();
         WidgetUpdater.WidgetState widgetState = new WidgetUpdater.WidgetState(currentPlayable,
                 player.getPlayWhenReady() ? PlayerStatus.PLAYING : PlayerStatus.PAUSED,
                 (int) player.getContentPosition(), (int) player.getDuration(),
@@ -1502,13 +1789,24 @@ public class Media3PlaybackService extends MediaLibraryService {
         EventBus.getDefault().post(new PlayerStatusEvent());
     }
 
+    /** The line under the title has changed: tells the notification and Android's media controls. */
+    @OptIn(markerClass = UnstableApi.class)
+    private void announceMetadata() {
+        MediaMetadata metadata = player.getMediaMetadata();
+        Player.Events events = new Player.Events(new FlagSet.Builder()
+                .add(Player.EVENT_MEDIA_METADATA_CHANGED).build());
+        for (Player.Listener listener : metadataListeners) {
+            listener.onMediaMetadataChanged(metadata);
+            listener.onEvents(player, events);
+        }
+    }
+
     @UnstableApi
     @Override
     public void onDestroy() {
         isRunning = false;
-        isSounding = false;
-        foregroundHandler.removeCallbacks(startingTimeout);
-        WidgetUpdater.setStarting(false);
+        CantPlay.setListener(null);
+        SoundState.set(SoundState.NOT_PLAYING);
         if (liveBuffer != null) {
             liveBuffer.stop();
             liveBuffer = null;
@@ -1576,7 +1874,7 @@ public class Media3PlaybackService extends MediaLibraryService {
                             if (duration > 0) {
                                 EventBus.getDefault().post(
                                         new PlaybackPositionEvent((int) position, (int) duration));
-                                if (isScreenOn()) {
+                                if (isScreenOn() && !SoundState.isWaiting()) {
                                     updateWidgetNow();
                                 }
                                 long currentTime = System.currentTimeMillis();
@@ -1629,10 +1927,9 @@ public class Media3PlaybackService extends MediaLibraryService {
         if (player == null || player.getCurrentMediaItem() == null) {
             return;
         }
-        if (MediaItemAdapter.MEDIA_ID_CONFIRM_STREAMING.equals(player.getCurrentMediaItem().mediaId)) {
-            return;
-        }
-        pendingStreamMediaId = null;
+        StreamPermission.loaded(player.getCurrentMediaItem().mediaId);
+        long leftAlone = leftAloneId;
+        leftAloneId = -1;
         try {
             long mediaId = Long.parseLong(player.getCurrentMediaItem().mediaId);
             if (currentPlayable == null || currentPlayable.getId() != mediaId) {
@@ -1641,7 +1938,8 @@ public class Media3PlaybackService extends MediaLibraryService {
                 }
                 mediaLoaderDisposable = Single.fromCallable(() -> {
                     long previousMediaId = PlaybackPreferences.getCurrentlyPlayingFeedMediaId();
-                    if (previousMediaId != PlaybackPreferences.NO_MEDIA_PLAYING && previousMediaId != mediaId) {
+                    if (previousMediaId != PlaybackPreferences.NO_MEDIA_PLAYING && previousMediaId != mediaId
+                            && previousMediaId != leftAlone) {
                         updateDatabaseAfterPlayback(DBReader.getFeedMedia(previousMediaId), -1, false, false, true);
                     }
                     FeedMedia media = DBReader.getFeedMedia(mediaId);
@@ -1662,7 +1960,7 @@ public class Media3PlaybackService extends MediaLibraryService {
                         .subscribeOn(Schedulers.io())
                         .observeOn(AndroidSchedulers.mainThread())
                         .subscribe(media -> {
-                            if (player == null || confirmStreamingIfNeeded(media)) {
+                            if (player == null) {
                                 return;
                             }
                             media.setPosition((int) player.getCurrentPosition());
@@ -1671,6 +1969,9 @@ public class Media3PlaybackService extends MediaLibraryService {
                                 addPlayedToQueue(media);
                             }
                             switchToPlayable(media);
+                            if (confirmStreamingIfNeeded(media)) {
+                                return;
+                            }
                             if (!media.localFileAvailable()) {
                                 // 1.0.11: a stream's chapters load after it's taken on, never holding it up.
                                 Schedulers.io().scheduleDirect(() -> ChapterUtils.loadChapters(media,
@@ -1719,12 +2020,11 @@ public class Media3PlaybackService extends MediaLibraryService {
 
     @OptIn(markerClass = UnstableApi.class)
     private boolean confirmStreamingIfNeeded(FeedMedia media) {
-        if (needsStreaming(media) && !NetworkUtils.isStreamingAllowed()
-                && !allowStreamingThisTime && !isCasting()) {
+        if (cantStream(media)) {
+            askedAsLoaded = true;
             showStreamingConfirmation(media);
             return true;
         }
-        allowStreamingThisTime = false;
         return false;
     }
 
@@ -1899,48 +2199,56 @@ public class Media3PlaybackService extends MediaLibraryService {
         player.seekTo(chapters.get(nextChapter).getStart());
     }
 
-    private boolean shouldBlockForStreamingConfirmation() {
-        return currentPlayable != null
-                && (player.getPlaybackState() == Player.STATE_READY
-                    || player.getPlaybackState() == Player.STATE_BUFFERING)
-                && needsStreaming(currentPlayable)
-                && !NetworkUtils.isStreamingAllowed()
-                && !isCasting();
+    /** It would have to stream, and there's no connection, or only mobile data without a yes. */
+    private boolean cantStream(FeedMedia media) {
+        return needsStreaming(media) && !isCasting() && (NetworkUtils.isDisconnected()
+                || !StreamPermission.mayStream(String.valueOf(media.getId())));
     }
 
-    private boolean handleStreamingConfirmation() {
-        if (pendingStreamMediaId != null && player.getCurrentMediaItem() != null
-                && MediaItemAdapter.MEDIA_ID_CONFIRM_STREAMING.equals(player.getCurrentMediaItem().mediaId)) {
-            final String mediaId = pendingStreamMediaId;
-            pendingStreamMediaId = null;
-            allowStreamingThisTime = true;
-            MediaItem mediaItem = new MediaItem.Builder()
-                    .setMediaId(mediaId)
-                    .build();
-            PlaybackController.bindToMedia3Service(
-                    Media3PlaybackService.this, controller -> {
-                        controller.setMediaItem(mediaItem);
-                        controller.prepare();
-                        controller.play();
-                    });
-            return true;
+    /** "Stream now" in Zennor's question: the only yes to mobile data there is. */
+    @OptIn(markerClass = UnstableApi.class)
+    private void streamNow(long mediaId) {
+        if (mediaId < 0) {
+            return;
         }
-        return false;
+        Log.d(TAG, "Stream now: " + mediaId);
+        StreamPermission.approve(String.valueOf(mediaId));
+        allowStreamingThisTime = true;
+        if (loadedMediaId() == mediaId) {
+            Util.handlePlayButtonAction(player);
+            return;
+        }
+        PlaybackController.bindToMedia3Service(this, controller -> {
+            controller.setMediaItem(MediaItemAdapter.fromMediaIdStub(mediaId));
+            controller.prepare();
+            controller.play();
+        });
     }
 
+    /**
+     * Zennor asks before using mobile data. What was pressed stays loaded, stopped, so pressing play in Zennor asks
+     * again. If Zennor isn't on screen nobody sees the question; the widgets and the notification say it can't play.
+     * With no connection at all there's nothing to ask, so Zennor says it can't be reached.
+     */
     @UnstableApi
     private void showStreamingConfirmation(FeedMedia media) {
-        pendingStreamMediaId = String.valueOf(media.getId());
-        currentPlayable = null;
-        MediaItem confirmItem = MediaItemAdapter.buildStreamingConfirmationItem(this,
-                R.raw.no_streaming,
-                getString(R.string.confirm_mobile_streaming_notification_title),
-                getString(R.string.confirm_mobile_streaming_notification_message));
-        player.setMediaItem(confirmItem);
-        player.setPlayWhenReady(false);
-        player.prepare();
+        boolean again = askedAboutId == media.getId()
+                && SystemClock.elapsedRealtime() - askedAt < SAME_QUESTION_MS;
+        askedAboutId = media.getId();
+        askedAt = SystemClock.elapsedRealtime();
+        pressed = false;
+        exoPlayer.setPlayWhenReady(false);
+        exoPlayer.stop();
         isRunning = false;
-        EventBus.getDefault().post(new StreamingConfirmationEvent(media.getSize()));
+        updatePlaybackPreferences();
+        updateSound();
+        setCantPlay(CantPlay.TAP_FOR_NEXT, media.getId());
+        if (!again && NetworkUtils.isDisconnected()) {
+            sayCantReach(media);
+        } else if (!again) {
+            EventBus.getDefault().post(new StreamingConfirmationEvent(media.getSize(), media.getId()));
+        }
+        EventBus.getDefault().post(new SoundStateEvent(true));
         EventBus.getDefault().post(new PlayerStatusEvent());
     }
 
@@ -2157,15 +2465,18 @@ public class Media3PlaybackService extends MediaLibraryService {
                                 return;
                             }
                             final FeedMedia nextMedia = choice.item.getMedia();
-                            if (confirmStreamingIfNeeded(nextMedia)) {
-                                return;
-                            }
                             Log.d(TAG, "Next: " + (nextMedia.localFileAvailable() ? "downloaded" : "streaming")
                                     + ", skipped " + wasSkipped + ", " + choice.reason
                                     + (choice.play ? "" : ", waiting for play"));
                             switchToPlayable(nextMedia);
-                            player.setPlayWhenReady(choice.play);
+                            boolean ask = cantStream(nextMedia);
+                            player.setPlayWhenReady(choice.play && !ask);
                             player.setMediaItem(pair.second, resumePosition(nextMedia));
+                            if (ask) {
+                                askedAsLoaded = true;
+                                showStreamingConfirmation(nextMedia);
+                                return;
+                            }
                             player.prepare();
                         },
                         error -> {
@@ -2387,8 +2698,14 @@ public class Media3PlaybackService extends MediaLibraryService {
                 break;
             case PLAY_PAUSE:
             default:
-                if (player.getPlayWhenReady()) {
+                if (SoundState.isStarting()) {
+                    Log.d(TAG, "Media button: play/pause ignored, a play is still starting");
+                } else if (player.getPlayWhenReady() && player.getPlaybackState() != Player.STATE_IDLE) {
                     player.pause();
+                } else if (playInstead()) {
+                    Log.d(TAG, "Media button: playing something on the phone instead");
+                } else if (player.getCurrentMediaItem() != null) {
+                    Util.handlePlayButtonAction(player);
                 } else {
                     player.play();
                 }

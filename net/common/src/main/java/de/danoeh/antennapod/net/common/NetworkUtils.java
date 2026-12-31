@@ -76,6 +76,12 @@ public abstract class NetworkUtils {
                 || !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
     }
 
+    /** 1.0.32: no connection at all (aeroplane mode, or Wi-Fi and mobile data both off). Android calls that metered. */
+    public static boolean isDisconnected() {
+        ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+        return cm != null && cm.getActiveNetwork() == null;
+    }
+
     public static boolean networkAvailable() {
         ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
         NetworkInfo info = cm.getActiveNetworkInfo();

@@ -10,7 +10,6 @@ import de.danoeh.antennapod.net.common.HttpCredentialEncoder;
 import android.util.Log;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.Nullable;
-import androidx.annotation.RawRes;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.MimeTypes;
@@ -30,7 +29,6 @@ import java.util.concurrent.TimeUnit;
 public class MediaItemAdapter {
     private static final String TAG = "MediaItemAdapter";
     public static final String MEDIA_ID_FEED_PREFIX = "FeedId:";
-    public static final String MEDIA_ID_CONFIRM_STREAMING = "confirm_streaming";
     public static final String KEY_STREAM_URL = "stream_url";
     public static final String KEY_AUTHORIZATION_HEADER = "authorization_header";
     public static final String KEY_LIVE = "live_radio";
@@ -247,28 +245,6 @@ public class MediaItemAdapter {
         return new MediaItem.Builder()
                 .setMediaId(id)
                 .setMediaMetadata(metadataBuilder.build())
-                .build();
-    }
-
-    public static MediaItem buildStreamingConfirmationItem(Context context,
-                                                              @RawRes int audioResId,
-                                                              String title, String description) {
-        Uri uri = new Uri.Builder()
-                .scheme(ContentResolver.SCHEME_ANDROID_RESOURCE)
-                .authority(context.getResources().getResourcePackageName(audioResId))
-                .appendPath(context.getResources().getResourceTypeName(audioResId))
-                .appendPath(context.getResources().getResourceEntryName(audioResId))
-                .build();
-        MediaMetadata metadata = new MediaMetadata.Builder()
-                .setTitle(title)
-                .setDescription(description)
-                .setIsPlayable(true)
-                .setIsBrowsable(false)
-                .build();
-        return new MediaItem.Builder()
-                .setMediaId(MEDIA_ID_CONFIRM_STREAMING)
-                .setUri(uri)
-                .setMediaMetadata(metadata)
                 .build();
     }
 

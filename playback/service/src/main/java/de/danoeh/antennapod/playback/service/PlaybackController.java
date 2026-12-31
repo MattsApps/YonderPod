@@ -44,6 +44,13 @@ public final class PlaybackController {
 
     }
 
+    /** 1.0.32: see Media3PlaybackService.tapMovesOn. */
+    public static void playInstead(Context context) {
+        bindToMedia3Service(context, controller -> controller.sendCustomCommand(
+                de.danoeh.antennapod.playback.service.internal.MediaLibrarySessionCallback
+                        .SESSION_COMMAND_PLAY_INSTEAD, android.os.Bundle.EMPTY));
+    }
+
     /**
      * Deleting a show or station while something of it is loaded (0.9.34): tells the player to stop at once and
      * unload it with nothing next, then runs {@code then} on the main thread. {@code then} always runs, once:

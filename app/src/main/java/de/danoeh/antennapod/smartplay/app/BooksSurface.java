@@ -174,6 +174,7 @@ public class BooksSurface extends WorldSurface {
             chapterBox.setVisibility(View.INVISIBLE);
             progressRow.setVisibility(View.INVISIBLE);
             next.setVisibility(View.INVISIBLE);
+            offer(null);
             showPlaying(false);
             View.OnClickListener main = state.hasOwnAudio ? v -> openTend() : v -> addFolder.launch(null);
             circleReady(() -> main.onClick(root));
@@ -216,6 +217,7 @@ public class BooksSurface extends WorldSurface {
             next.setVisibility(View.INVISIBLE);
         }
         FeedMedia media = progress.next != null ? progress.next.getMedia() : null;
+        offer(media);
         showPlaying(isPlaying(media));
         Context app = requireContext().getApplicationContext();
         circleReady(() -> {
@@ -262,6 +264,7 @@ public class BooksSurface extends WorldSurface {
                 .setText(getString(R.string.world_file_percent, Math.round(done * 100)));
         ((TextView) root.findViewById(R.id.worldTime))
                 .setText(getString(R.string.world_left, duration(Math.max(0, duration - position))));
+        offer(media);
         showPlaying(isPlaying(media));
         circleReady(() -> {
             if (isPlaying(media)) {

@@ -98,6 +98,12 @@ public class MediaLibrarySessionCallback implements MediaLibraryService.MediaLib
      */
     public static final SessionCommand SESSION_COMMAND_VIDEO_SCREEN
             = new SessionCommand("video_screen", Bundle.EMPTY);
+    /** 1.0.32: "Stream now" in Zennor's mobile data question, with what it was asked about (media id). */
+    public static final SessionCommand SESSION_COMMAND_STREAM_NOW
+            = new SessionCommand("stream_now", Bundle.EMPTY);
+    /** 1.0.32: what's loaded can't play and there's no signal: something on the phone instead. */
+    public static final SessionCommand SESSION_COMMAND_PLAY_INSTEAD
+            = new SessionCommand("play_instead", Bundle.EMPTY);
 
     private static final String EXTRA_VALUE = "value";
 
@@ -147,6 +153,8 @@ public class MediaLibrarySessionCallback implements MediaLibraryService.MediaLib
                 .add(SESSION_COMMAND_STOP_LIVE)
                 .add(SESSION_COMMAND_UNLOAD)
                 .add(SESSION_COMMAND_VIDEO_SCREEN)
+                .add(SESSION_COMMAND_STREAM_NOW)
+                .add(SESSION_COMMAND_PLAY_INSTEAD)
                 .build();
         Player.Commands playerCommands = new Player.Commands.Builder()
                 .addAllCommands()

@@ -43,6 +43,7 @@ import de.danoeh.antennapod.smartplay.radio.ShowOverlap;
 import de.danoeh.antennapod.smartplay.radio.ShowTimes;
 import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.storage.preferences.RadioPreferences;
+import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.core.Single;
 import io.reactivex.rxjava3.disposables.Disposable;
@@ -180,7 +181,10 @@ public final class RecordShowDialog {
             updateTimes.run();
         }, show.endMinute / 60, show.endMinute % 60, DateFormat.is24HourFormat(context))));
 
-        mobile.setChecked(show.allowMobile);
+        // 1.0.32: when it's allowed for every show in Tune, there's nothing to choose here.
+        boolean mobileForAll = UserPreferences.isAllowMobileRecording();
+        mobile.setChecked(show.mayUseMobile());
+        mobile.setEnabled(!mobileForAll);
         List<SmartPlayStore.StoredSmartPlay> others = new ArrayList<>();
         List<CheckBox> otherBoxes = new ArrayList<>();
         boolean[] loaded = {false};
@@ -214,7 +218,9 @@ public final class RecordShowDialog {
             String newName = name.getText().toString().trim();
             show.name = newName.isEmpty() ? Recordings.defaultName(context, station.getTitle(), show) : newName;
             show.zoneId = zones.get(Math.max(0, zone.getSelectedItemPosition()));
-            show.allowMobile = mobile.isChecked();
+            if (!mobileForAll) {
+                show.allowMobile = mobile.isChecked();
+            }
             Set<Long> otherIds = new LinkedHashSet<>();
             for (int i = 0; i < otherBoxes.size(); i++) {
                 if (otherBoxes.get(i).isChecked()) {

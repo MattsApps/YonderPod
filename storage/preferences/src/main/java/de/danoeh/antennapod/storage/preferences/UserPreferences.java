@@ -596,6 +596,11 @@ public abstract class UserPreferences {
         return isAllowMobileFor("streaming");
     }
 
+    /** 1.0.32: every recorded show may use mobile data. Otherwise each show's own switch decides. */
+    public static boolean isAllowMobileRecording() {
+        return isAllowMobileFor("recording");
+    }
+
     public static boolean isAllowMobileImages() {
         return isAllowMobileFor("images");
     }

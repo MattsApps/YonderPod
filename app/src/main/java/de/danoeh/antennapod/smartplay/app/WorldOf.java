@@ -135,19 +135,7 @@ final class WorldOf {
     static FeedItem next(Context context, FeedItem finished, int world) {
         List<FeedItem> candidates = new ArrayList<>();
         if (world == NextUpPreferences.WORLD_RADIO) {
-            for (RecordingStore.Show show : RecordingStore.getInstance(context).getShows()) {
-                Feed feed = DBReader.getFeed(show.feedId, false, 0, 0);
-                if (feed == null) {
-                    continue;
-                }
-                for (FeedItem item : DBReader.getFeedItemList(feed, new FeedItemFilter(FeedItemFilter.UNPLAYED),
-                        SortOrder.DATE_NEW_OLD, 0, Integer.MAX_VALUE)) {
-                    if (item.getItemIdentifier() == null || !Recordings.isTailGuid(item.getItemIdentifier())) {
-                        candidates.add(item);
-                    }
-                }
-            }
-            Collections.sort(candidates, (a, b) -> Long.compare(time(b), time(a)));
+            candidates = readyRecordings(context);
         } else if (world == NextUpPreferences.WORLD_ADDED_FILES) {
             for (Feed feed : DBReader.getFeedList()) {
                 if (feed.getState() == Feed.STATE_SUBSCRIBED && LocalFolders.isAddedFiles(feed)) {
@@ -156,17 +144,9 @@ final class WorldOf {
                 }
             }
         }
-        int at = -1;
-        for (int i = 0; i < candidates.size(); i++) {
-            if (candidates.get(i).getId() == finished.getId()) {
-                at = i;
-            }
-        }
-        for (int step = 1; step <= candidates.size(); step++) {
-            FeedItem item = candidates.get(Math.floorMod(at + step, candidates.size()));
-            if (item.getId() != finished.getId() && item.getMedia() != null && !item.isPlayed()) {
-                return item;
-            }
+        FeedItem following = following(candidates, finished.getId());
+        if (following != null) {
+            return following;
         }
         if (world == NextUpPreferences.WORLD_RADIO) {
             // No more ready recordings: we're in Radio, so the station the last one came from plays live.
@@ -175,6 +155,47 @@ final class WorldOf {
             if (station != null && station.getMedia() != null) {
                 Radio.setLastStation(context, station.getId());
                 return station;
+            }
+        }
+        return null;
+    }
+
+    /** 1.0.32: the next ready recording only, never the station live. */
+    @Nullable
+    static FeedItem nextRecording(Context context, long finishedItemId) {
+        return following(readyRecordings(context), finishedItemId);
+    }
+
+    private static List<FeedItem> readyRecordings(Context context) {
+        List<FeedItem> recordings = new ArrayList<>();
+        for (RecordingStore.Show show : RecordingStore.getInstance(context).getShows()) {
+            Feed feed = DBReader.getFeed(show.feedId, false, 0, 0);
+            if (feed == null) {
+                continue;
+            }
+            for (FeedItem item : DBReader.getFeedItemList(feed, new FeedItemFilter(FeedItemFilter.UNPLAYED),
+                    SortOrder.DATE_NEW_OLD, 0, Integer.MAX_VALUE)) {
+                if (item.getItemIdentifier() == null || !Recordings.isTailGuid(item.getItemIdentifier())) {
+                    recordings.add(item);
+                }
+            }
+        }
+        Collections.sort(recordings, (a, b) -> Long.compare(time(b), time(a)));
+        return recordings;
+    }
+
+    @Nullable
+    private static FeedItem following(List<FeedItem> candidates, long finishedItemId) {
+        int at = -1;
+        for (int i = 0; i < candidates.size(); i++) {
+            if (candidates.get(i).getId() == finishedItemId) {
+                at = i;
+            }
+        }
+        for (int step = 1; step <= candidates.size(); step++) {
+            FeedItem item = candidates.get(Math.floorMod(at + step, candidates.size()));
+            if (item.getId() != finishedItemId && item.getMedia() != null && !item.isPlayed()) {
+                return item;
             }
         }
         return null;

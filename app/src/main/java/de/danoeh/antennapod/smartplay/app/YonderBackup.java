@@ -42,6 +42,7 @@ import java.util.zip.ZipOutputStream;
 import de.danoeh.antennapod.BuildConfig;
 import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.model.feed.FeedItem;
+import de.danoeh.antennapod.playback.base.CantPlay;
 import de.danoeh.antennapod.smartplay.backup.BackupCrypto;
 import de.danoeh.antennapod.smartplay.download.DownloadMode;
 import de.danoeh.antennapod.storage.database.PodDBAdapter;
@@ -618,7 +619,7 @@ public final class YonderBackup {
 
     private static boolean skippedFile(String name) {
         return name.startsWith("androidx.") || name.startsWith("WorkManager") || name.startsWith("com.google")
-                || name.equals(BACKUP_PREFS) || name.equals(Tip.LOCAL_PREFS)
+                || name.equals(BACKUP_PREFS) || name.equals(CantPlay.PREFS) || name.equals(Tip.LOCAL_PREFS)
                 || name.equals("gpodder.net") || name.equals("synchronization"); // old sync, removed in 0.9.33
     }
 

@@ -10,13 +10,13 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.SystemClock;
 import android.util.Log;
 import android.util.SizeF;
 import android.util.TypedValue;
 import android.view.View;
 import android.widget.RemoteViews;
 
+import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 import androidx.media3.common.Player;
 
@@ -26,8 +26,10 @@ import java.util.Map;
 
 import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.model.playback.Playable;
+import de.danoeh.antennapod.playback.base.CantPlay;
 import de.danoeh.antennapod.playback.base.LiveBehind;
 import de.danoeh.antennapod.playback.base.PlayerStatus;
+import de.danoeh.antennapod.playback.base.SoundState;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.ui.appstartintent.MainActivityStarter;
 import de.danoeh.antennapod.ui.appstartintent.MediaButtonStarter;
@@ -56,21 +58,18 @@ public abstract class WidgetUpdater {
     private static final String SMART_PLAY_PREFS = "SmartPlayState";
     private static final String KEY_ACTIVE_NAME = "activeName";
     private static final int PROGRESS_WIDTH = 300;
-    /** 1.0.8: the longest the hourglass shows, even if the player never says it started or failed. */
-    public static final long STARTING_MAX_MS = 10_000;
-    private static volatile long startingUntil = 0;
 
-    /**
-     * 1.0.8: a widget play is starting (from the tap reaching the player until the sound starts): every widget
-     * shows a turning hourglass in the play circle instead of play or pause. Clears itself after
-     * STARTING_MAX_MS. The caller redraws the widgets.
-     */
-    public static void setStarting(boolean starting) {
-        startingUntil = starting ? SystemClock.elapsedRealtime() + STARTING_MAX_MS : 0;
-    }
-
-    public static boolean isStarting() {
-        return startingUntil > SystemClock.elapsedRealtime();
+    /** 1.0.32: "Can't play right now, tap for next", or that there's nothing on the phone. Null when all is well. */
+    @Nullable
+    public static String cantPlayLine(Context context) {
+        switch (CantPlay.kind(context)) {
+            case CantPlay.TAP_FOR_NEXT:
+                return context.getString(R.string.cant_play_tap_for_next);
+            case CantPlay.NOTHING_ON_PHONE:
+                return context.getString(R.string.nothing_downloaded_to_play);
+            default:
+                return null;
+        }
     }
 
     /** 1.0.21: which world something playing belongs to (set by the app), so the widget is in its colours. */
@@ -188,7 +187,8 @@ public abstract class WidgetUpdater {
         boolean playing = widgetState.status == PlayerStatus.PLAYING;
         views.setImageViewResource(R.id.butPlay, playing ? R.drawable.wildink_pause : R.drawable.wildink_play_centred);
         // 1.0.8: set both ways every time, since the home screen may lay a new picture over the old one.
-        boolean starting = isStarting();
+        // 1.0.32: from a press until there's sound, and again if the sound drops out.
+        boolean starting = SoundState.isWaiting();
         views.setViewVisibility(R.id.butPlay, starting ? View.GONE : View.VISIBLE);
         views.setViewVisibility(R.id.butStarting, starting ? View.VISIBLE : View.GONE);
         if (Build.VERSION.SDK_INT >= 31) {
@@ -196,7 +196,9 @@ public abstract class WidgetUpdater {
                     ColorStateList.valueOf(palette.onAccent));
         }
         views.setContentDescription(R.id.butPlayCircle,
-                context.getString(playing ? R.string.pause_label : R.string.play_label));
+                context.getString(starting ? R.string.waiting_for_sound
+                        : playing ? R.string.pause_label : R.string.play_label));
+        String cantPlay = playing || starting || widgetState.media == null ? null : cantPlayLine(context);
         if (widgetState.media != null) {
             views.setTextViewText(R.id.txtvTitle, widgetState.media.getEpisodeTitle());
             views.setOnClickPendingIntent(R.id.txtvTitle, startMediaPlayer);
@@ -214,10 +216,16 @@ public abstract class WidgetUpdater {
             boolean behind = isBehindLive(widgetState);
             placeSlim(context, views, widthDp, heightDp, behind);
             fillSlimBehind(context, views, palette, behind);
+            fillSlimCantPlay(views, heightDp, palette, behind ? null : cantPlay);
         } else {
             showBehindLive(context, views, false);
             fillWide(context, views, widgetState, palette, smartPlay, startMediaPlayer, startApp);
             placeWide(context, views, widthDp, heightDp);
+            if (cantPlay != null) {
+                // 1.0.32: in the show's place, a little smaller so it fits on the line.
+                views.setTextViewText(R.id.txtvShow, cantPlay);
+                textSize(views, R.id.txtvShow, Math.max(0, heightDp - 2 * WIDE_PAD) / 2 * 0.145f);
+            }
             if (isBehindLive(widgetState)) {
                 fillBehindLive(context, views, palette);
             }
@@ -333,6 +341,21 @@ public abstract class WidgetUpdater {
         views.setTextViewText(R.id.txtvBehind, LiveBehind.isPaused()
                 ? context.getString(R.string.live_pause_widget_paused, minutes)
                 : context.getString(R.string.live_pause_notification_behind, minutes));
+    }
+
+    /** 1.0.32: the title on one line, and under it why it can't play, on two lines if it needs them. */
+    private static void fillSlimCantPlay(RemoteViews views, float heightDp, Palette palette,
+                                         @Nullable String cantPlay) {
+        views.setInt(R.id.txtvBehind, "setMaxLines", cantPlay != null ? 2 : 1);
+        if (cantPlay == null) {
+            return;
+        }
+        views.setViewVisibility(R.id.txtvBehind, View.VISIBLE);
+        views.setInt(R.id.txtvTitle, "setMaxLines", 1);
+        views.setTextColor(R.id.txtvBehind, palette.secondary);
+        views.setTextViewText(R.id.txtvBehind, cantPlay);
+        textSize(views, R.id.txtvTitle, heightDp * 0.24f);
+        textSize(views, R.id.txtvBehind, heightDp * 0.17f);
     }
 
     private static void placeSlim(Context context, RemoteViews views, float widthDp, float heightDp,

@@ -27,6 +27,7 @@ import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 
 import de.danoeh.antennapod.model.feed.Feed;
+import de.danoeh.antennapod.playback.base.SoundState;
 import de.danoeh.antennapod.playback.service.PlaybackController;
 import de.danoeh.antennapod.playback.service.Media3PlaybackService;
 import de.danoeh.antennapod.playback.service.PlaybackServiceStarter;
@@ -72,6 +73,7 @@ import de.danoeh.antennapod.event.playback.BufferUpdateEvent;
 import de.danoeh.antennapod.event.playback.PlaybackPositionEvent;
 import de.danoeh.antennapod.event.playback.PlaybackServiceEvent;
 import de.danoeh.antennapod.event.playback.SleepTimerUpdatedEvent;
+import de.danoeh.antennapod.event.playback.SoundStateEvent;
 import de.danoeh.antennapod.event.playback.SpeedChangedEvent;
 import de.danoeh.antennapod.ui.episodeslist.FeedItemMenuHandler;
 import de.danoeh.antennapod.model.feed.Chapter;
@@ -228,10 +230,17 @@ public class AudioPlayerFragment extends Fragment implements
             return true;
         });
         butPlay.setOnClickListener(v -> {
-            if (Media3PlaybackService.isRunning
-                    && PlaybackPreferences.getCurrentPlayerStatus() == PlaybackPreferences.PLAYER_STATUS_PLAYING) {
+            if (isPlaying()) {
+                if (SoundState.isStarting()) {
+                    return; // 1.0.32: the hourglass only says the press was heard
+                }
                 PlaybackController.bindToMedia3Service(getContext(), MediaController::pause);
-            } else {
+            } else if (!butPlay.isWaiting()) {
+                butPlay.showPressed();
+                if (Media3PlaybackService.tapMovesOn(getContext(), currentMedia)) {
+                    PlaybackController.playInstead(getContext());
+                    return;
+                }
                 new PlaybackServiceStarter(getContext(), currentMedia)
                         .callEvenIfRunning(true)
                         .start();
@@ -345,9 +354,7 @@ public class AudioPlayerFragment extends Fragment implements
         // Invisible rather than gone, so the buttons beside it never move (coding thread 18).
         getView().findViewById(R.id.butChapters).setVisibility(hasChapters ? View.VISIBLE : View.INVISIBLE);
         loadThen(currentMedia);
-        boolean isPlaying = Media3PlaybackService.isRunning
-                && PlaybackPreferences.getCurrentPlayerStatus() == PlaybackPreferences.PLAYER_STATUS_PLAYING;
-        butPlay.setIsShowPlay(!isPlaying);
+        updatePlayButton();
     }
 
     private void loadThen(FeedMedia media) {
@@ -376,6 +383,21 @@ public class AudioPlayerFragment extends Fragment implements
                         then.setText(next.isEmpty() || media.isLiveRadio() ? "" : getString(R.string.world_then, next));
                     }
                 }, error -> Log.e(TAG, Log.getStackTraceString(error))));
+    }
+
+    private static boolean isPlaying() {
+        return Media3PlaybackService.isRunning
+                && PlaybackPreferences.getCurrentPlayerStatus() == PlaybackPreferences.PLAYER_STATUS_PLAYING;
+    }
+
+    private void updatePlayButton() {
+        butPlay.setIsShowPlay(!isPlaying());
+        butPlay.setIsWaiting(isPlaying() && SoundState.isWaiting());
+    }
+
+    @Subscribe(threadMode = ThreadMode.MAIN)
+    public void onSoundStateChanged(SoundStateEvent event) {
+        updatePlayButton();
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
@@ -423,9 +445,8 @@ public class AudioPlayerFragment extends Fragment implements
     @Subscribe(threadMode = ThreadMode.MAIN)
     @SuppressWarnings("unused")
     public void bufferUpdate(BufferUpdateEvent event) {
-        if (event.hasStarted()) {
-            progressIndicator.setVisibility(View.VISIBLE);
-        } else if (event.hasEnded()) {
+        if (event.hasStarted() || event.hasEnded()) {
+            // 1.0.32: the play button's hourglass says it's loading.
             progressIndicator.setVisibility(View.GONE);
         } else if (currentMedia != null && !currentMedia.localFileAvailable()) {
             sbPosition.setSecondaryProgress((int) (event.getProgress() * sbPosition.getMax()));

@@ -4,6 +4,7 @@ import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
+import android.webkit.URLUtil;
 import android.widget.Toast;
 
 import androidx.annotation.Nullable;
@@ -13,6 +14,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.model.feed.FeedItem;
@@ -152,6 +154,53 @@ public final class NextUpRule {
 
     @Nullable
     private static volatile SmartPlayOrigin smartPlayOrigin;
+
+    /**
+     * 1.0.32: what to play, already on the phone, when what was pressed (cantPlay) can't play right now. The app
+     * looks world by world, and notes the world it chose from. Null for nothing.
+     */
+    public interface OnPhone {
+        @Nullable
+        FeedItem next(@Nullable FeedMedia cantPlay);
+    }
+
+    @Nullable
+    private static volatile OnPhone onPhone;
+
+    public static void setOnPhone(OnPhone next) {
+        onPhone = next;
+    }
+
+    @Nullable
+    static FeedItem nextOnPhone(@Nullable FeedMedia cantPlay) {
+        OnPhone hook = onPhone;
+        return hook != null ? hook.next(cantPlay) : null;
+    }
+
+    /** Plays without the internet. Live radio never does. */
+    public static boolean isOnPhone(FeedItem item) {
+        FeedMedia media = item.getMedia();
+        return media != null && !media.isLiveRadio()
+                && (media.localFileAvailable() || URLUtil.isContentUrl(media.getStreamUrl()));
+    }
+
+    /** The next in the playlist after an episode, back to the top at its end, that can play now. */
+    @Nullable
+    public static FeedItem nextOnPhoneIn(List<FeedItem> queue, long afterItemId, Predicate<FeedItem> playable) {
+        int at = -1;
+        for (int i = 0; i < queue.size(); i++) {
+            if (queue.get(i).getId() == afterItemId) {
+                at = i;
+            }
+        }
+        for (int step = 1; step <= queue.size(); step++) {
+            FeedItem item = queue.get(Math.floorMod(at + step, queue.size()));
+            if (item.getId() != afterItemId && playable.test(item) && take(item, false, null)) {
+                return item;
+            }
+        }
+        return null;
+    }
 
     public static void setSmartPlayOrigin(SmartPlayOrigin origin) {
         smartPlayOrigin = origin;

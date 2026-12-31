@@ -343,7 +343,7 @@ public class RecordingService extends Service {
             if (station == null || station.getMedia() == null) {
                 return;
             }
-            if (!show.allowMobile && connectivity != null && connectivity.isActiveNetworkMetered()) {
+            if (!show.mayUseMobile() && connectivity != null && connectivity.isActiveNetworkMetered()) {
                 RecordingStarts.blocked(context, show.id, airing.getStart(), RecordingGaps.Cause.WIFI);
                 Recorder.noteIn(context.getNoBackupFilesDir(), "Show " + show.id + ": not on Wi-Fi, so not recording");
                 if (!extra) {

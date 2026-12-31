@@ -4,6 +4,9 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
 import android.media.AudioManager;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.content.Context;
 import android.os.Bundle;
 import android.os.SystemClock;
@@ -32,7 +35,6 @@ import androidx.fragment.app.FragmentTransaction;
 import androidx.work.WorkInfo;
 import androidx.work.WorkManager;
 import com.bumptech.glide.Glide;
-import androidx.media3.session.MediaController;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
@@ -51,8 +53,10 @@ import de.danoeh.antennapod.net.download.service.feed.FeedUpdateManagerImpl;
 import de.danoeh.antennapod.net.download.serviceinterface.DownloadServiceInterface;
 import de.danoeh.antennapod.net.download.serviceinterface.FeedUpdateManager;
 import de.danoeh.antennapod.net.common.NetworkUtils;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import de.danoeh.antennapod.playback.service.PlaybackController;
+import de.danoeh.antennapod.playback.service.internal.MediaLibrarySessionCallback;
 import de.danoeh.antennapod.storage.databasemaintenanceservice.DatabaseMaintenanceWorker;
 import de.danoeh.antennapod.storage.importexport.AutomaticDatabaseExportWorker;
 import de.danoeh.antennapod.model.feed.Feed;
@@ -142,6 +146,9 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
     private int lastTheme = 0;
     private Insets systemBarInsets = Insets.NONE;
     private FrameLayout worldsContainer;
+    /** 1.0.32: the mobile data question, while it's showing. */
+    @Nullable
+    private AlertDialog streamQuestion;
     private View mainView;
     private FrameLayout sheetStack;
     private SheetView mainSheet;
@@ -726,6 +733,13 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
             restartActivity();
         }
         NextUpQuestions.showPending(this);
+        // 1.0.32: a stream stopped because only mobile data was left, while Zennor wasn't on screen.
+        StreamingConfirmationEvent waiting = EventBus.getDefault().getStickyEvent(StreamingConfirmationEvent.class);
+        if (waiting != null && !NetworkUtils.isStreamingAllowed()) {
+            onStreamingConfirmation(waiting);
+        } else if (waiting != null) {
+            EventBus.getDefault().removeStickyEvent(waiting); // back on Wi-Fi since
+        }
         FolderAccess.showAfterRestore(this);
     }
 
@@ -749,6 +763,14 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
     protected void onStop() {
         super.onStop();
         EventBus.getDefault().unregister(this);
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (streamQuestion != null) {
+            streamQuestion.dismiss();
+        }
+        super.onDestroy();
     }
 
     @Override
@@ -1028,6 +1050,10 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
         if (getBottomSheet().getState() == BottomSheetBehavior.STATE_EXPANDED) {
             snackbar = MessageBar.make(worldColours(playerWorld), findViewById(android.R.id.content),
                     event.message, Snackbar.LENGTH_LONG);
+        } else if (!worldsHidden()) {
+            // 1.0.32: on a world, the pages' own layer is hidden, and a message shown there was never seen.
+            snackbar = MessageBar.make(worldColours(shownWorld()), findViewById(android.R.id.content),
+                    event.message, Snackbar.LENGTH_LONG);
         } else {
             snackbar = MessageBar.make(worldColours(shownWorld()), findViewById(R.id.main_content_view),
                     event.message, Snackbar.LENGTH_LONG);
@@ -1054,17 +1080,52 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onStreamingConfirmation(StreamingConfirmationEvent event) {
+        EventBus.getDefault().removeStickyEvent(StreamingConfirmationEvent.class);
         // 1.0.17: one ask for this tap, with the size, in Yonder's words: "stream now" or "not now".
         String message = getString(R.string.mobile_stream_question, DownloadActionButton.sizeText(this, event.size));
         if (NetworkUtils.isNetworkRestricted() && NetworkUtils.isVpnOverWifi()) {
             message += "\n\n" + getString(R.string.confirm_mobile_download_dialog_message_vpn);
         }
-        new MaterialAlertDialogBuilder(this)
+        if (streamQuestion != null) {
+            streamQuestion.dismiss();
+        }
+        AlertDialog question = new MaterialAlertDialogBuilder(this)
                 .setMessage(message)
                 .setPositiveButton(R.string.mobile_stream_now, (dialog, which) ->
-                        PlaybackController.bindToMedia3Service(this, MediaController::play))
+                        PlaybackController.bindToMedia3Service(this, controller -> controller.sendCustomCommand(
+                                MediaLibrarySessionCallback.SESSION_COMMAND_STREAM_NOW,
+                                MediaLibrarySessionCallback.createBundle(event.mediaId))))
                 .setNegativeButton(R.string.mobile_not_now, null)
                 .show();
+        streamQuestion = question;
+        closeOnWifi(question);
+    }
+
+    /** 1.0.32: back on Wi-Fi there's nothing left to ask, so the question goes. Nothing starts by itself. */
+    private void closeOnWifi(AlertDialog question) {
+        ConnectivityManager connectivity = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+        ConnectivityManager.NetworkCallback watch = new ConnectivityManager.NetworkCallback() {
+            @Override
+            public void onCapabilitiesChanged(@NonNull Network network, @NonNull NetworkCapabilities now) {
+                if (now.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                        && now.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+                        && !now.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
+                    runOnUiThread(question::dismiss);
+                }
+            }
+        };
+        try {
+            connectivity.registerDefaultNetworkCallback(watch);
+        } catch (RuntimeException e) {
+            Log.e(TAG, "Can't watch for Wi-Fi", e);
+            return;
+        }
+        question.setOnDismissListener(dialog -> {
+            connectivity.unregisterNetworkCallback(watch);
+            if (streamQuestion == question) {
+                streamQuestion = null;
+            }
+        });
     }
 
     private void handleNavIntent() {

@@ -218,6 +218,7 @@ public class PodcastsSurface extends WorldSurface {
         } else {
             next.setVisibility(View.INVISIBLE);
         }
+        offer(shown);
         showPlaying(isPlaying(shown));
         showVideoCircle(shown);
         FeedMedia media = shown;

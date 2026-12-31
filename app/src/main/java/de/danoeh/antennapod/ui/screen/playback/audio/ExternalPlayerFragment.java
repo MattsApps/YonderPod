@@ -19,8 +19,10 @@ import de.danoeh.antennapod.activity.MainActivity;
 import de.danoeh.antennapod.event.PlayerStatusEvent;
 import de.danoeh.antennapod.event.playback.PlaybackPositionEvent;
 import de.danoeh.antennapod.event.playback.PlaybackServiceEvent;
+import de.danoeh.antennapod.event.playback.SoundStateEvent;
 import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.model.playback.Playable;
+import de.danoeh.antennapod.playback.base.SoundState;
 import de.danoeh.antennapod.playback.service.PlaybackController;
 import de.danoeh.antennapod.playback.service.Media3PlaybackService;
 import de.danoeh.antennapod.playback.service.PlaybackServiceStarter;
@@ -75,10 +77,18 @@ public class ExternalPlayerFragment extends Fragment {
             }
         });
         butPlay.setOnClickListener(v -> {
-            if (Media3PlaybackService.isRunning
-                    && PlaybackPreferences.getCurrentPlayerStatus() == PlaybackPreferences.PLAYER_STATUS_PLAYING) {
+            if (isPlaying()) {
+                if (SoundState.isStarting()) {
+                    return; // 1.0.32: the hourglass only says the press was heard
+                }
                 PlaybackController.bindToMedia3Service(getContext(), controller -> controller.pause());
-            } else {
+            } else if (!butPlay.isWaiting()) {
+                butPlay.showPressed();
+                if (currentMedia instanceof FeedMedia
+                        && Media3PlaybackService.tapMovesOn(getContext(), (FeedMedia) currentMedia)) {
+                    PlaybackController.playInstead(getContext());
+                    return;
+                }
                 new PlaybackServiceStarter(getContext(), currentMedia)
                         .callEvenIfRunning(true)
                         .start();
@@ -98,6 +108,21 @@ public class ExternalPlayerFragment extends Fragment {
     public void onStop() {
         super.onStop();
         EventBus.getDefault().unregister(this);
+    }
+
+    private static boolean isPlaying() {
+        return Media3PlaybackService.isRunning
+                && PlaybackPreferences.getCurrentPlayerStatus() == PlaybackPreferences.PLAYER_STATUS_PLAYING;
+    }
+
+    private void updatePlayButton() {
+        butPlay.setIsShowPlay(!isPlaying());
+        butPlay.setIsWaiting(isPlaying() && SoundState.isWaiting());
+    }
+
+    @Subscribe(threadMode = ThreadMode.MAIN)
+    public void onSoundStateChanged(SoundStateEvent event) {
+        updatePlayButton();
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
@@ -164,9 +189,7 @@ public class ExternalPlayerFragment extends Fragment {
                 : RecordingGaps.statusOr(requireContext(), media.getFeedTitle(), media.getLocalFileUrl()));
         progressBar.setVisibility(isLiveRadio(media) ? View.INVISIBLE : View.VISIBLE);
         onPositionObserverUpdate(new PlaybackPositionEvent(media.getPosition(), media.getDuration()));
-        boolean isPlaying = Media3PlaybackService.isRunning
-                && PlaybackPreferences.getCurrentPlayerStatus() == PlaybackPreferences.PLAYER_STATUS_PLAYING;
-        butPlay.setIsShowPlay(!isPlaying);
+        updatePlayButton();
 
         RequestOptions options = new RequestOptions()
                 .placeholder(R.color.light_gray)

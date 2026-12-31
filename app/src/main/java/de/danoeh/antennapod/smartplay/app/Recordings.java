@@ -648,6 +648,17 @@ public final class Recordings {
         sweep(context);
     }
 
+    /** 1.0.32: "record live radio" was changed in Tune: downloads still waiting follow it. A running one carries on. */
+    public static void mobileDataChanged(Context context) {
+        rescheduleAll(context);
+        for (RecordingStore.Show show : RecordingStore.getInstance(context).getShows()) {
+            if (!RecordingBurstWorker.isRunning(show.id) && !show.preferLiveNext
+                    && RecordingService.recordingStart(show.id) <= 0) {
+                tryNow(context, show);
+            }
+        }
+    }
+
     private static void cancel(Context context, RecordingStore.Show show) {
         WorkManager.getInstance(context).cancelUniqueWork(WORK_BURST + show.id);
         cancelAlarm(context, show);
@@ -1031,7 +1042,7 @@ public final class Recordings {
     private static void enqueueBurst(Context context, String name, RecordingStore.Show show,
                                      ShowTimes.Airing airing, long delay, ExistingWorkPolicy policy) {
         Constraints constraints = new Constraints.Builder()
-                .setRequiredNetworkType(show.allowMobile ? NetworkType.CONNECTED : NetworkType.UNMETERED)
+                .setRequiredNetworkType(show.mayUseMobile() ? NetworkType.CONNECTED : NetworkType.UNMETERED)
                 .build();
         OneTimeWorkRequest request = new OneTimeWorkRequest.Builder(RecordingBurstWorker.class)
                 .setInputData(new Data.Builder().putLong(KEY_SHOW, show.id).putLong(KEY_START, airing.getStart())
@@ -1760,7 +1771,7 @@ public final class Recordings {
         } else if (!usesLive(show) && latest != null && latest.getStart() > show.lastSavedAiring
                 && latest.getStart() > show.lastMissedAiring
                 && RecordingRules.stillInWindow(latest, show.rewindSeconds, now)) {
-            parts.add(context.getString(show.allowMobile ? R.string.recording_status_saving_soon
+            parts.add(context.getString(show.mayUseMobile() ? R.string.recording_status_saving_soon
                     : R.string.recording_status_waiting_wifi, dayTime(context, latest.getStart())));
         } else if (currentNote(context, show, ownPage) != null) {
             parts.add(currentNote(context, show, ownPage));

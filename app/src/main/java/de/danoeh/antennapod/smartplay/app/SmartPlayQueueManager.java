@@ -26,6 +26,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 
 import de.danoeh.antennapod.event.FeedItemEvent;
 import de.danoeh.antennapod.event.PlayerErrorEvent;
@@ -135,6 +136,7 @@ public class SmartPlayQueueManager {
             return pick;
         });
         NextUpRule.setSmartPlayOrigin(instance::playedFromSmartPlay);
+        NextUpRule.setOnPhone(cantPlay -> OnPhoneNext.next(app, instance, cantPlay));
         NextUpRule.setWorldNext((finished, world) -> {
             if (world == NextUpPreferences.WORLD_FILES) {
                 return null;
@@ -435,6 +437,36 @@ public class SmartPlayQueueManager {
             }).get(10, TimeUnit.SECONDS);
         } catch (Exception e) {
             Log.e(TAG, "Could not move on to Podcasts", e);
+            return null;
+        }
+    }
+
+    /**
+     * 1.0.32: the next episode in the podcast smart play that's on the phone, after one that can't play. If there's
+     * none, whatever was highlighted stays highlighted. Waits, so never call it on the executor.
+     */
+    @Nullable
+    FeedItem podcastsOnPhone(long afterItemId, Predicate<FeedItem> playable) {
+        try {
+            return executor.submit(() -> {
+                long id = podcastsId();
+                long before = state.getLong(KEY_ACTIVE_ID, -1);
+                if (id != before) {
+                    switchWorldTo(id);
+                }
+                List<FeedItem> queue = DBReader.getQueue();
+                if (queue.isEmpty()) {
+                    update(true);
+                    queue = DBReader.getQueue();
+                }
+                FeedItem next = NextUpRule.nextOnPhoneIn(queue, afterItemId, playable);
+                if (next == null && id != before && before >= 0) {
+                    switchWorldTo(before);
+                }
+                return next;
+            }).get(10, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            Log.e(TAG, "Could not look for a podcast on the phone", e);
             return null;
         }
     }

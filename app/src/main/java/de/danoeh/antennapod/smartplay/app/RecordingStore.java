@@ -15,6 +15,7 @@ import java.util.Set;
 
 import de.danoeh.antennapod.smartplay.radio.RecordingRules;
 import de.danoeh.antennapod.smartplay.radio.ShowTimes;
+import de.danoeh.antennapod.storage.preferences.UserPreferences;
 
 public class RecordingStore extends SQLiteOpenHelper {
     private static final String DATABASE_NAME = "recordings.db";
@@ -37,6 +38,12 @@ public class RecordingStore extends SQLiteOpenHelper {
         public int endMinute;
         public boolean sameLocalTime = true;
         public boolean allowMobile;
+
+        /** 1.0.32: its own switch, or "record live radio" under "use mobile data for" in Tune. */
+        public boolean mayUseMobile() {
+            return allowMobile || UserPreferences.isAllowMobileRecording();
+        }
+
         public long feedId = -1;
         public String sourceUrl = "";
         public String method = RecordingRules.Method.LIVE.name();

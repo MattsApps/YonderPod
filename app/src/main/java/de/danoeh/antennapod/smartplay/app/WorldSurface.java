@@ -32,8 +32,10 @@ import de.danoeh.antennapod.event.QueueEvent;
 import de.danoeh.antennapod.event.StreamingConfirmationEvent;
 import de.danoeh.antennapod.event.playback.PlaybackPositionEvent;
 import de.danoeh.antennapod.event.playback.PlaybackStartedEvent;
+import de.danoeh.antennapod.event.playback.SoundStateEvent;
 import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.playback.base.ColdStart;
+import de.danoeh.antennapod.playback.base.SoundState;
 import de.danoeh.antennapod.playback.service.PlaybackController;
 import de.danoeh.antennapod.playback.service.Media3PlaybackService;
 import de.danoeh.antennapod.smartplay.worlds.WorldPages;
@@ -55,8 +57,8 @@ public abstract class WorldSurface extends Fragment {
     protected View root;
 
     private static final String[] NAMES = {"Files", "Podcasts", "Radio"};
-    /** 1.0.30: the longest the circle's hourglass shows (the same as the widget's). */
-    private static final long STARTING_MAX_MS = 10_000;
+    /** A tap's hourglass can't outlast this. The player gives up first, 30 seconds after the tap reaches it. */
+    private static final long STARTING_MAX_MS = 40_000;
     private static final long TURN_MS = 1600;
 
     /** 1.0.30: what a tap on the play circle does. Null until this world has loaded what the circle needs. */
@@ -68,6 +70,12 @@ public abstract class WorldSurface extends Fragment {
     private boolean starting;
     /** While running a waiting tap: whether that tap started something (rather than pausing, or opening a page). */
     private boolean tapStarted;
+    /** 1.0.32: the player has taken on what was tapped (so if it then stops, the hourglass goes). */
+    private boolean reachedPlayer;
+    /** 1.0.32: what the circle offers, and whether a tap on it moved on to something else on the phone. */
+    @Nullable
+    private FeedMedia offered;
+    private boolean movingOn;
     private boolean soundOn;
     private boolean soundKnown;
     private boolean playingShown;
@@ -147,7 +155,7 @@ public abstract class WorldSurface extends Fragment {
     public void onStart() {
         super.onStart();
         EventBus.getDefault().register(this);
-        if (starting && !tapWaiting && Media3PlaybackService.isSounding) {
+        if (starting && !tapWaiting && SoundState.isSounding()) {
             soundOn = true;
             soundKnown = true;
         }
@@ -175,6 +183,7 @@ public abstract class WorldSurface extends Fragment {
         disposables.clear();
         tapWaiting = false;
         clearStarting();
+        stopTurning();
         circleTap = null;
         loadHeld = false;
     }
@@ -229,10 +238,17 @@ public abstract class WorldSurface extends Fragment {
      * and the hourglass shows at once; circleReady then does exactly what a normal tap would.
      */
     private void circleTapped() {
-        if (starting) {
+        if (starting || (playingShown && SoundState.isStarting())) {
             return;
         }
         ColdStart.play("play circle tapped (" + NAMES[world()] + (circleTap != null ? ")" : ", still loading)"));
+        if (circleTap != null && !playingShown
+                && Media3PlaybackService.tapMovesOn(requireContext(), offered)) {
+            showStarting();
+            movingOn = true;
+            PlaybackController.playInstead(requireContext().getApplicationContext());
+            return;
+        }
         if (circleTap != null) {
             circleTap.run();
             return;
@@ -281,7 +297,7 @@ public abstract class WorldSurface extends Fragment {
         }
     }
 
-    /** The hourglass, from a tap that starts something until its sound starts. Always ends within 10 seconds. */
+    /** The hourglass, from a tap that starts something until its sound starts, or the player gives up. */
     protected void showStarting() {
         tapStarted = true;
         if (starting) {
@@ -291,14 +307,9 @@ public abstract class WorldSurface extends Fragment {
         Media3PlaybackService.allowStart();
         soundOn = false;
         soundKnown = false;
-        // On the same grid as the play symbol and turned about its own centre, so it stays centred in the circle.
-        ImageView icon = root.findViewById(R.id.worldPlayIcon);
-        icon.setImageResource(R.drawable.widget_hourglass);
-        turning = ObjectAnimator.ofFloat(icon, View.ROTATION, 0f, 360f);
-        turning.setDuration(TURN_MS);
-        turning.setInterpolator(new LinearInterpolator());
-        turning.setRepeatCount(ValueAnimator.INFINITE);
-        turning.start();
+        reachedPlayer = false;
+        movingOn = false;
+        drawPlayIcon();
         startingHandler.removeCallbacks(startingTimeout);
         startingHandler.postDelayed(startingTimeout, STARTING_MAX_MS);
     }
@@ -309,24 +320,20 @@ public abstract class WorldSurface extends Fragment {
             return;
         }
         starting = false;
-        if (turning != null) {
-            turning.cancel();
-            turning = null;
-        }
-        root.findViewById(R.id.worldPlayIcon).setRotation(0);
+        movingOn = false;
         drawPlayIcon();
     }
 
     /**
-     * Nothing has sounded within 10 seconds. As on the widget, a play that's still trying is stopped, so the circle
-     * shows play and the next tap starts afresh.
+     * The safety net: nothing has sounded and the player never gave up either. A play that's still trying is
+     * stopped, so the circle shows play and the next tap starts afresh.
      */
     private void giveUpStarting() {
         boolean onlyLoading = tapWaiting;
         tapWaiting = false;
         clearStarting();
         if (onlyLoading || getContext() == null || !Media3PlaybackService.isRunning
-                || Media3PlaybackService.isSounding) {
+                || SoundState.isSounding()) {
             return;
         }
         PlaybackController.bindToMedia3Service(requireContext().getApplicationContext(), controller -> {
@@ -338,11 +345,42 @@ public abstract class WorldSurface extends Fragment {
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onPlaybackStarted(PlaybackStartedEvent event) {
+        if (movingOn && event.media != null) {
+            movingOn = false;
+            showWorldOf(event.media);
+        }
         if (starting && !tapWaiting) {
             soundOn = true;
             soundKnown = event.media != null;
             load(); // showPlaying then puts pause in place of the hourglass
         }
+    }
+
+    /** What plays instead may be from another world: Zennor goes there, so its own circle shows it. */
+    private void showWorldOf(FeedMedia media) {
+        Context app = requireContext().getApplicationContext();
+        disposables.add(Single.fromCallable(() -> PlayingWorld.of(app, media))
+                .subscribeOn(Schedulers.io())
+                .observeOn(AndroidSchedulers.mainThread())
+                .subscribe(playing -> {
+                    if (playing != world() && isOnScreen() && getActivity() instanceof MainActivity) {
+                        ((MainActivity) getActivity()).showWorld(playing);
+                    }
+                }, error -> Log.e("WorldSurface", Log.getStackTraceString(error))));
+    }
+
+    /** 1.0.32: sound started, dropped out or stopped, or the player gave up. */
+    @Subscribe(threadMode = ThreadMode.MAIN)
+    public void onSoundStateChanged(SoundStateEvent event) {
+        if (starting && !tapWaiting) {
+            if (SoundState.isStarting()) {
+                reachedPlayer = true;
+            } else if (event.gaveUp || (reachedPlayer && SoundState.get() == SoundState.NOT_PLAYING)) {
+                clearStarting();
+                return;
+            }
+        }
+        drawPlayIcon();
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
@@ -456,20 +494,48 @@ public abstract class WorldSurface extends Fragment {
         PlaybackController.bindToMedia3Service(requireContext(), controller -> controller.pause());
     }
 
+    /** What the circle offers (called just before showPlaying). */
+    protected void offer(@Nullable FeedMedia media) {
+        offered = media;
+    }
+
     protected void showPlaying(boolean playing) {
         playingShown = playing;
         if (starting && soundOn && (playing || soundKnown)) {
             clearStarting();
-        } else if (!starting) {
+        } else {
             drawPlayIcon();
         }
-        root.findViewById(R.id.worldPlay).setContentDescription(
-                getString(playing ? R.string.pause_label : R.string.play_label));
     }
 
+    /** The turning hourglass while this world's tap is starting, or what it's playing has no sound (1.0.32). */
     private void drawPlayIcon() {
         ImageView icon = root.findViewById(R.id.worldPlayIcon);
+        boolean waiting = starting || (playingShown && SoundState.isWaiting());
+        root.findViewById(R.id.worldPlay).setContentDescription(getString(waiting ? R.string.waiting_for_sound
+                : playingShown ? R.string.pause_label : R.string.play_label));
+        if (waiting) {
+            if (turning == null) {
+                // On the play symbol's grid and turned about its own centre, so it stays centred in the circle.
+                icon.setImageResource(R.drawable.widget_hourglass);
+                turning = ObjectAnimator.ofFloat(icon, View.ROTATION, 0f, 360f);
+                turning.setDuration(TURN_MS);
+                turning.setInterpolator(new LinearInterpolator());
+                turning.setRepeatCount(ValueAnimator.INFINITE);
+                turning.start();
+            }
+            return;
+        }
+        stopTurning();
         icon.setImageResource(playingShown ? R.drawable.wildink_pause : R.drawable.wildink_play_centred);
+    }
+
+    private void stopTurning() {
+        if (turning != null) {
+            turning.cancel();
+            turning = null;
+            root.findViewById(R.id.worldPlayIcon).setRotation(0);
+        }
     }
 
     protected String duration(long millis) {

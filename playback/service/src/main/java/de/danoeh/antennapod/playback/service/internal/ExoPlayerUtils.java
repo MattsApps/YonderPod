@@ -26,6 +26,7 @@ import androidx.media3.exoplayer.drm.DrmSessionManagerProvider;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.source.MediaSource;
 import androidx.media3.exoplayer.util.EventLogger;
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy;
 import androidx.media3.extractor.DefaultExtractorsFactory;
 import androidx.media3.extractor.mp3.Mp3Extractor;
@@ -40,6 +41,7 @@ import de.danoeh.antennapod.storage.preferences.RadioPreferences;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.Collections;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -140,6 +142,10 @@ public class ExoPlayerUtils {
         @Override
         public MediaSource createMediaSource(@NonNull MediaItem mediaItem) {
             defaultFactory.setDataSourceFactory(buildDataSourceFactory(mediaItem));
+            boolean stream = mediaItem.localConfiguration != null
+                    && String.valueOf(mediaItem.localConfiguration.uri).startsWith("http");
+            defaultFactory.setLoadErrorHandlingPolicy(stream ? new StreamRetryPolicy(isLive(mediaItem))
+                    : new DefaultLoadErrorHandlingPolicy());
             if (loadErrorHandlingPolicy != null) {
                 defaultFactory.setLoadErrorHandlingPolicy(loadErrorHandlingPolicy);
             }
@@ -159,6 +165,18 @@ public class ExoPlayerUtils {
                     || RecordingCipher.isEncrypted(mediaItem.localConfiguration.uri.getPath())
                     || (mediaItem.requestMetadata.extras != null
                         && mediaItem.requestMetadata.extras.getBoolean(MediaItemAdapter.KEY_LIVE, false));
+        }
+
+        private static boolean isLive(MediaItem mediaItem) {
+            return mediaItem.requestMetadata.extras != null
+                    && mediaItem.requestMetadata.extras.getBoolean(MediaItemAdapter.KEY_LIVE, false);
+        }
+
+        /** 1.0.32: checked at every request, so leaving Wi-Fi never moves on to mobile data by itself. */
+        private static void checkAllowed(MediaItem mediaItem, Uri uri) throws IOException {
+            if (String.valueOf(uri).startsWith("http") && !StreamPermission.mayStream(mediaItem.mediaId)) {
+                throw new IOException("Streaming isn't allowed on this connection");
+            }
         }
 
         private static String stationListenerTag(MediaItem mediaItem) {
@@ -196,7 +214,11 @@ public class ExoPlayerUtils {
                 httpDataSourceFactory.setDefaultRequestProperties(
                         Collections.singletonMap("Authorization", authHeader));
             }
-            DataSource.Factory dataSourceFactory = new DefaultDataSource.Factory(context, httpDataSourceFactory);
+            DataSource.Factory dataSourceFactory = new ResolvingDataSource.Factory(
+                    new DefaultDataSource.Factory(context, httpDataSourceFactory), dataSpec -> {
+                checkAllowed(mediaItem, dataSpec.uri);
+                return dataSpec;
+            });
             if (mediaItem.requestMetadata.extras != null
                     && mediaItem.requestMetadata.extras.getBoolean(MediaItemAdapter.KEY_LIVE, false)) {
                 return dataSourceFactory;
@@ -206,6 +228,7 @@ public class ExoPlayerUtils {
                 if (!originalUrl.startsWith("http")) {
                     return dataSpec;
                 }
+                checkAllowed(mediaItem, dataSpec.uri);
                 String resolvedUrl = redirectCache.get(originalUrl);
                 if (resolvedUrl == null) {
                     resolvedUrl = RedirectChecker.getFinalUrl(originalUrl);

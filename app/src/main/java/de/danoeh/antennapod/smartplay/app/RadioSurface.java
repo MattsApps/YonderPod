@@ -144,6 +144,7 @@ public class RadioSurface extends WorldSurface {
             title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 44);
             hint.setText(R.string.world_radio_empty_hint);
             hint.setVisibility(View.VISIBLE);
+            offer(null);
             showPlaying(false);
             circleReady(this::openTend);
         } else {
@@ -158,6 +159,7 @@ public class RadioSurface extends WorldSurface {
             boolean behind = LiveBehind.isActive() && isCurrent(media);
             live.setVisibility(behind ? View.GONE : View.VISIBLE);
             showLivePause(behind);
+            offer(behind ? null : media);
             showPlaying(behind ? !LiveBehind.isPaused() : isPlaying(media));
             circleReady(() -> {
                 if (LiveBehind.isActive() && isCurrent(media)) {
@@ -241,6 +243,7 @@ public class RadioSurface extends WorldSurface {
         hint.setVisibility(View.GONE);
         live.setVisibility(View.INVISIBLE);
         showLivePause(false);
+        offer(media);
         showPlaying(isPlaying(media));
         circleReady(() -> {
             if (isPlaying(media)) {

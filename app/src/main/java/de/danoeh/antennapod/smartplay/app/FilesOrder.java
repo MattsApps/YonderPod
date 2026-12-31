@@ -219,7 +219,7 @@ public final class FilesOrder {
     }
 
     /** A folder track chosen as next starts at its beginning, as an album does. */
-    private static void fromTheStart(FeedItem item) {
+    static void fromTheStart(FeedItem item) {
         FeedMedia media = item.getMedia();
         if (media != null && media.getPosition() > 0) {
             media.setPosition(0);

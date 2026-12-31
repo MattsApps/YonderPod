@@ -433,6 +433,7 @@
     <string name="pref_mobileUpdate_images">Cover images</string>
     <string name="pref_mobileUpdate_episode_download">Episode download</string>
     <string name="pref_mobileUpdate_streaming">Streaming</string>
+    <string name="pref_mobileUpdate_recording">Record live radio</string>
     <string name="user_interface_label">User interface</string>
     <string name="user_interface_sum">Appearance, followed shows, lock screen</string>
     <string name="pref_black_theme_title">Full black</string>
@@ -2302,5 +2303,11 @@
     </plurals>
     <string name="help_topic_swipes">Swipes</string>
     <string name="help_about_swipes">Swipe right on an episode to play it next. Swipe left to delete it: it leaves the playlist and is marked played, and undo is offered for a moment. If it isn\'t downloaded, a left swipe takes it out of the playlist instead (on a show page, it marks it played). Change what each swipe does in Tune › advanced › user interface › swipe actions.</string>
+    <!-- 1.0.32 only say it's playing when there's sound -->
+    <string name="cant_reach_right_now">Can\'t reach %1$s right now</string>
+    <string name="cant_reach_tap_for_next">Can\'t reach %1$s right now, tap for next</string>
+    <string name="cant_play_tap_for_next">Can\'t play right now, tap for next</string>
+    <string name="nothing_downloaded_to_play">Nothing downloaded to play</string>
+    <string name="waiting_for_sound">Waiting for sound</string>
     <string name="help_words_swipes">swipe swipes swiping left right delete play next gesture</string>
 </resources>

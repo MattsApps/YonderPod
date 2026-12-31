@@ -21,7 +21,9 @@ import org.greenrobot.eventbus.ThreadMode;
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.event.PlayerStatusEvent;
 import de.danoeh.antennapod.event.playback.PlaybackPositionEvent;
+import de.danoeh.antennapod.event.playback.SoundStateEvent;
 import de.danoeh.antennapod.model.feed.FeedMedia;
+import de.danoeh.antennapod.playback.base.SoundState;
 import de.danoeh.antennapod.playback.service.PlaybackController;
 import de.danoeh.antennapod.playback.service.Media3PlaybackService;
 import de.danoeh.antennapod.playback.service.PlaybackServiceStarter;
@@ -87,6 +89,9 @@ public class CarModeActivity extends AppCompatActivity {
     }
 
     private void togglePlay() {
+        if (Media3PlaybackService.isRunning && SoundState.isStarting()) {
+            return;
+        }
         if (Media3PlaybackService.isRunning) {
             PlaybackController.bindToMedia3Service(this, controller -> controller.pause());
             return;
@@ -153,8 +158,16 @@ public class CarModeActivity extends AppCompatActivity {
 
     private void updatePlayButton() {
         boolean playing = Media3PlaybackService.isRunning;
-        play.setImageResource(playing ? R.drawable.ic_pause : R.drawable.ic_play_48dp);
-        play.setContentDescription(getString(playing ? R.string.pause_label : R.string.play_label));
+        boolean waiting = playing && SoundState.isWaiting();
+        play.setImageResource(waiting ? R.drawable.widget_hourglass
+                : playing ? R.drawable.ic_pause : R.drawable.ic_play_48dp);
+        play.setContentDescription(getString(waiting ? R.string.waiting_for_sound
+                : playing ? R.string.pause_label : R.string.play_label));
+    }
+
+    @Subscribe(threadMode = ThreadMode.MAIN)
+    public void onSoundStateChanged(SoundStateEvent event) {
+        updatePlayButton();
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
