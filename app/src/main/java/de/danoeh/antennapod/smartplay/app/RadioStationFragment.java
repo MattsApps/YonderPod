@@ -103,6 +103,7 @@ public class RadioStationFragment extends Fragment {
         checkedStream = null;
         showsView = root.findViewById(R.id.station_shows);
         MaterialToolbar toolbar = root.findViewById(R.id.toolbar);
+        toolbar.getMenu().findItem(R.id.station_home_screen).setVisible(HomeShortcuts.isSupported(requireContext()));
         toolbar.setOnMenuItemClickListener(this::onMenuItem);
         root.findViewById(R.id.station_listen).setOnClickListener(v -> {
             if (station != null) {
@@ -117,7 +118,7 @@ public class RadioStationFragment extends Fragment {
         return root;
     }
 
-    /** 1.0.23: Edit station and Delete station, the same two as the long press on the station in Radio. */
+    /** 1.0.23: the same as the long press on the station in Radio (1.0.33: Add to home screen too). */
     private boolean onMenuItem(MenuItem item) {
         if (station == null) {
             return true;
@@ -128,6 +129,8 @@ public class RadioStationFragment extends Fragment {
                     load();
                 }
             });
+        } else if (item.getItemId() == R.id.station_home_screen) {
+            HomeShortcuts.addStation(requireContext(), station);
         } else if (item.getItemId() == R.id.station_delete) {
             RadioFragment.confirmDelete(themed(), station, () -> {
                 // This page closes before the station goes, as a show's page does.

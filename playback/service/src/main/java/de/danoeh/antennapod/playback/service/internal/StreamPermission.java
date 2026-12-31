@@ -31,7 +31,8 @@ public final class StreamPermission {
         }
     }
 
-    public static boolean mayStream(String mediaId) {
-        return mediaId.equals(approvedId) || NetworkUtils.isStreamingAllowed();
+    public static boolean mayStream(String mediaId, boolean liveRadio) {
+        return mediaId.equals(approvedId)
+                || (liveRadio ? NetworkUtils.isRadioAllowed() : NetworkUtils.isStreamingAllowed());
     }
 }

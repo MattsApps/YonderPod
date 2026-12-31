@@ -23,6 +23,7 @@ import de.danoeh.antennapod.model.feed.SortOrder;
 import de.danoeh.antennapod.playback.service.PlaybackServiceStarter;
 import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.storage.preferences.NextUpPreferences;
+import de.danoeh.antennapod.storage.preferences.PlaybackPreferences;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.core.Completable;
 import io.reactivex.rxjava3.core.Observable;
@@ -39,6 +40,8 @@ public class BooksSurface extends WorldSurface {
         boolean hasOwnAudio;
         boolean folder;
         FeedItem single;
+        /** 1.0.33: it's at a track other than the next unplayed one, so play carries on with that track. */
+        boolean again;
     }
 
     private final ActivityResultLauncher<Uri> addFolder =
@@ -60,6 +63,11 @@ public class BooksSurface extends WorldSurface {
         boolean first = isFirstLoad();
         disposables.add(Observable.<Runnable>create(emitter -> {
             State state = new State();
+            // 1.0.33: what's loaded is the last thing played, whatever the times saved so far say. They're written a
+            // moment after it starts, so the circle used to stay on the folder before.
+            FeedMedia loaded = DBReader.getFeedMedia(PlaybackPreferences.getCurrentlyPlayingFeedMediaId());
+            long loadedId = loaded != null && loaded.getItem() != null ? loaded.getId() : -1;
+            long loadedFeed = loadedId > 0 ? loaded.getItem().getFeedId() : -1;
             Set<Long> books = Books.bookIds(app);
             Set<Long> folders = new HashSet<>();
             List<Feed> feeds = DBReader.getFeedList();
@@ -78,12 +86,14 @@ public class BooksSurface extends WorldSurface {
             for (Feed feed : feeds) {
                 boolean folder = folders.contains(feed.getId());
                 Long played = lastPlayed.get(feed.getId());
-                long value = played != null ? played : 0;
+                boolean isLoaded = feed.getId() == loadedFeed;
+                long value = isLoaded ? Long.MAX_VALUE : played != null ? played : 0;
                 if (state.book != null && value <= best) {
                     continue; // 1.0.30: checked first, so only a folder that would be shown is read again
                 }
-                if (folder ? Books.progress(app, feed).next == null
-                        : !books.contains(feed.getId()) || Books.isFinished(app, feed.getId())) {
+                if (folder ? Books.progressNow(app, feed, isLoaded ? loadedId : -1).next == null
+                        : !books.contains(feed.getId())
+                        || (Books.isFinished(app, feed.getId()) && !isLoaded)) {
                     continue;
                 }
                 state.book = feed;
@@ -97,7 +107,10 @@ public class BooksSurface extends WorldSurface {
                 for (FeedItem item : DBReader.getFeedItemList(feed, FeedItemFilter.unfiltered(),
                         SortOrder.DATE_NEW_OLD, 0, Integer.MAX_VALUE)) {
                     FeedMedia media = item.getMedia();
-                    if (media != null && !item.isPlayed() && media.getLastPlayedTimeStatistics() > best) {
+                    if (media != null && media.getId() == loadedId) {
+                        state.single = item;
+                        best = Long.MAX_VALUE;
+                    } else if (media != null && !item.isPlayed() && media.getLastPlayedTimeStatistics() > best) {
                         state.single = item;
                         best = media.getLastPlayedTimeStatistics();
                     }
@@ -110,7 +123,11 @@ public class BooksSurface extends WorldSurface {
                 return;
             }
             if (state.book != null) {
-                state.progress = Books.progress(app, state.book);
+                state.progress = Books.progressNow(app, state.book,
+                        state.book.getId() == loadedFeed ? loadedId : -1);
+                FeedItem usual = Books.progress(app, state.book).next;
+                state.again = state.progress.next != null
+                        && (usual == null || usual.getId() != state.progress.next.getId());
                 if (first) {
                     // 1.0.30: the circle first; how much is left and the "then" line follow.
                     emitter.onNext(() -> show(state, false));
@@ -226,6 +243,11 @@ public class BooksSurface extends WorldSurface {
             } else {
                 if (media != null) {
                     showStarting();
+                }
+                if (state.again) {
+                    NextUpPreferences.startWorld(media.getId(), NextUpPreferences.WORLD_FILES);
+                    new PlaybackServiceStarter(app, media).callEvenIfRunning(true).start();
+                    return;
                 }
                 disposables.add(Completable.fromAction(() -> Books.listen(app, book))
                         .subscribeOn(Schedulers.io())

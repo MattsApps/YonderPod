@@ -213,10 +213,8 @@ public class SmartPlayEditorFragment extends Fragment {
             int ime = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom;
             keyboardUp = insets.isVisible(WindowInsetsCompat.Type.ime());
             updateSaveButton();
-            int[] location = new int[2];
-            v.getLocationOnScreen(location);
-            int belowRoot = v.getRootView().getHeight() - (location[1] + v.getHeight());
-            v.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime - belowRoot));
+            // 1.0.33: MainActivity already takes off what's below the page, for every page.
+            v.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime));
             return WindowInsetsCompat.CONSUMED;
         });
         coverageWarning = root.findViewById(R.id.smartplay_coverage_warning);

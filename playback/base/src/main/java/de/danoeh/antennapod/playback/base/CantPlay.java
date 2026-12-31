@@ -19,6 +19,7 @@ public final class CantPlay {
     public static final String PREFS = "CantPlay";
     private static final String KEY_KIND = "kind";
     private static final String KEY_MEDIA = "mediaId";
+    private static final String KEY_LIVE = "liveRadio";
     private static final String KEY_NETWORK = "network";
 
     private static volatile int kind = -1;
@@ -34,10 +35,10 @@ public final class CantPlay {
     }
 
     /** network: a description of the connection at the time, to tell later whether it has changed. */
-    public static void set(Context context, int newKind, long mediaId, String network) {
+    public static void set(Context context, int newKind, long mediaId, boolean liveRadio, String network) {
         kind = newKind;
         prefs(context).edit().putInt(KEY_KIND, newKind).putLong(KEY_MEDIA, mediaId)
-                .putString(KEY_NETWORK, network).apply();
+                .putBoolean(KEY_LIVE, liveRadio).putString(KEY_NETWORK, network).apply();
         changed();
     }
 
@@ -61,6 +62,11 @@ public final class CantPlay {
 
     public static long mediaId(Context context) {
         return prefs(context).getLong(KEY_MEDIA, -1);
+    }
+
+    /** 1.0.33: it's a live station, so Radio's own mobile data tick decides. */
+    public static boolean isLiveRadio(Context context) {
+        return prefs(context).getBoolean(KEY_LIVE, false);
     }
 
     public static String network(Context context) {

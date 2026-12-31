@@ -174,7 +174,8 @@ public class ExoPlayerUtils {
 
         /** 1.0.32: checked at every request, so leaving Wi-Fi never moves on to mobile data by itself. */
         private static void checkAllowed(MediaItem mediaItem, Uri uri) throws IOException {
-            if (String.valueOf(uri).startsWith("http") && !StreamPermission.mayStream(mediaItem.mediaId)) {
+            if (String.valueOf(uri).startsWith("http")
+                    && !StreamPermission.mayStream(mediaItem.mediaId, isLive(mediaItem))) {
                 throw new IOException("Streaming isn't allowed on this connection");
             }
         }

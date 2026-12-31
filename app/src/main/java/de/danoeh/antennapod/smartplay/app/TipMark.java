@@ -18,6 +18,8 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import de.danoeh.antennapod.BuildConfig;
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.activity.MainActivity;
+import de.danoeh.antennapod.storage.preferences.RadioPreferences;
+import de.danoeh.antennapod.storage.preferences.UserPreferences;
 
 /** The wordmark at the top of each surface: "yonder", "tip me", or a brief "thank you". */
 final class TipMark {
@@ -99,7 +101,8 @@ final class TipMark {
     /** 1.0.27: Matt's own phone only (-PownPhone): "tip me" as testers see it, or back to always "Zennor". */
     private static void testMenu(Context context) {
         CharSequence[] choices = {context.getString(R.string.tip_test_jump),
-            context.getString(R.string.tip_test_year_out), context.getString(R.string.tip_test_normal)};
+            context.getString(R.string.tip_test_year_out), context.getString(R.string.tip_test_normal),
+            context.getString(R.string.radio_data_test)};
         new MaterialAlertDialogBuilder(context)
                 .setTitle(R.string.tip_test_title)
                 .setItems(choices, (dialog, which) -> {
@@ -107,6 +110,11 @@ final class TipMark {
                         Tip.testJumpMonth(context);
                     } else if (which == 1) {
                         Tip.testYearRanOut(context);
+                    } else if (which == 3) {
+                        UserPreferences.setAllowMobileRadio(false);
+                        UserPreferences.setAllowMobileRecording(false);
+                        RadioPreferences.forgetDataAnswer();
+                        RadioDataQuestion.settingsChanged(context.getApplicationContext());
                     } else {
                         Tip.testBackToNormal(context);
                     }

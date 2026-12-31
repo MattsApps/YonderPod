@@ -92,6 +92,8 @@ public class PlaybackPreferencesFragment extends AnimatedPreferenceFragment {
         setupSwitch("prefRewindOnResume", ControlsPreferences.isRewindEnabled(), ControlsPreferences::setRewindEnabled);
         setupSwitch("prefFadeIn", ControlsPreferences.fadeIn(), ControlsPreferences::setFadeIn);
         setupSwitch("prefKeepScreenOn", ControlsPreferences.keepScreenOn(), ControlsPreferences::setKeepScreenOn);
+        setupSwitch("prefStopWhenSwipedAway", ControlsPreferences.stopWhenSwipedAway(),
+                ControlsPreferences::setStopWhenSwipedAway);
         findPreference("prefRewindStepsLauncher").setOnPreferenceClickListener(preference -> {
             RewindStepsDialog.show(requireContext());
             return true;

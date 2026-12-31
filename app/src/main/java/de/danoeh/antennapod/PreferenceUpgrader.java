@@ -20,6 +20,7 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
+import de.danoeh.antennapod.storage.preferences.RadioPreferences;
 import de.danoeh.antennapod.storage.preferences.SleepTimerPreferences;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.storage.preferences.UserPreferences.EnqueueLocation;
@@ -46,6 +47,8 @@ public class PreferenceUpgrader {
             upgrade(oldVersion, newVersion, context);
             upgraderPrefs.edit().putInt(PREF_CONFIGURED_VERSION, newVersion).apply();
         }
+        UserPreferences.splitRadioFromStreaming();
+        RadioPreferences.isDataAnswered(); // whoever already allows both isn't asked, even if one is unticked later
     }
 
     private static void upgrade(int oldVersion, int newVersion, Context context) {

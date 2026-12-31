@@ -136,6 +136,7 @@
         <item>@string/pref_mobileUpdate_episode_download</item>
         <item>@string/pref_automatic_download_title</item>
         <item>@string/pref_mobileUpdate_streaming</item>
+        <item>@string/pref_mobileUpdate_radio</item>
         <item>@string/pref_mobileUpdate_recording</item>
         <item>@string/pref_mobileUpdate_images</item>
     </string-array>
@@ -145,6 +146,7 @@
         <item>episode_download</item>
         <item>auto_download</item>
         <item>streaming</item>
+        <item>radio_listening</item>
         <item>recording</item>
         <item>images</item>
     </string-array>

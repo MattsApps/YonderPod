@@ -46,6 +46,7 @@ import de.danoeh.antennapod.event.EpisodeDownloadEvent;
 import de.danoeh.antennapod.event.FeedUpdateRunningEvent;
 import de.danoeh.antennapod.event.MessageEvent;
 import de.danoeh.antennapod.event.playback.NextUpQuestionEvent;
+import de.danoeh.antennapod.event.playback.RadioDataQuestionEvent;
 import de.danoeh.antennapod.smartplay.app.NextUpQuestions;
 import de.danoeh.antennapod.event.StreamingConfirmationEvent;
 import de.danoeh.antennapod.model.download.DownloadStatus;
@@ -56,18 +57,19 @@ import de.danoeh.antennapod.net.common.NetworkUtils;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import de.danoeh.antennapod.playback.service.PlaybackController;
-import de.danoeh.antennapod.playback.service.internal.MediaLibrarySessionCallback;
 import de.danoeh.antennapod.storage.databasemaintenanceservice.DatabaseMaintenanceWorker;
 import de.danoeh.antennapod.storage.importexport.AutomaticDatabaseExportWorker;
 import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.storage.preferences.PlaybackPreferences;
+import de.danoeh.antennapod.storage.preferences.RadioPreferences;
 import de.danoeh.antennapod.smartplay.app.BooksTendFragment;
 import de.danoeh.antennapod.smartplay.app.FolderAccess;
 import de.danoeh.antennapod.smartplay.app.FolderReconnect;
 import de.danoeh.antennapod.smartplay.app.HomeShortcuts;
 import de.danoeh.antennapod.smartplay.app.PodcastsTendFragment;
+import de.danoeh.antennapod.smartplay.app.RadioDataQuestion;
 import de.danoeh.antennapod.smartplay.app.RadioFragment;
 import de.danoeh.antennapod.smartplay.app.SheetView;
 import de.danoeh.antennapod.smartplay.app.Sheets;
@@ -220,8 +222,13 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main_view), (v, insets) -> {
             systemBarInsets = insets.getInsets(WindowInsetsCompat.Type.systemBars());
             updateInsets();
+            // 1.0.33: the keyboard is measured from the bottom of the screen, but pages end above the mini player and
+            // the phone's buttons. Without this, that much showed as an empty strip above the keyboard.
+            Insets keyboard = insets.getInsets(WindowInsetsCompat.Type.ime());
             return new WindowInsetsCompat.Builder(insets)
                     .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.NONE)
+                    .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(keyboard.left, keyboard.top, keyboard.right,
+                            Math.max(0, keyboard.bottom - belowPages())))
                     .build();
         });
 
@@ -456,7 +463,17 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
                 .commit();
     }
 
+    /** How far above the bottom of the screen pages end: the phone's buttons, and the mini player if it's showing. */
+    private int belowPages() {
+        boolean player = findViewById(R.id.audioplayerFragment).getVisibility() == View.VISIBLE;
+        return systemBarInsets.bottom
+                + (player ? (int) getResources().getDimension(R.dimen.external_player_height) : 0);
+    }
+
     public void setPlayerVisible(boolean visible) {
+        if (visible != (findViewById(R.id.audioplayerFragment).getVisibility() == View.VISIBLE)) {
+            ViewCompat.requestApplyInsets(findViewById(R.id.main_view));
+        }
         getBottomSheet().setLocked(!visible);
         findViewById(R.id.audioplayerFragment).setVisibility(visible ? View.VISIBLE : View.GONE);
         paintStrip();
@@ -735,17 +752,25 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
         NextUpQuestions.showPending(this);
         // 1.0.32: a stream stopped because only mobile data was left, while Zennor wasn't on screen.
         StreamingConfirmationEvent waiting = EventBus.getDefault().getStickyEvent(StreamingConfirmationEvent.class);
-        if (waiting != null && !NetworkUtils.isStreamingAllowed()) {
+        if (waiting != null && !(waiting.liveRadio ? NetworkUtils.isRadioAllowed()
+                : NetworkUtils.isStreamingAllowed())) {
             onStreamingConfirmation(waiting);
         } else if (waiting != null) {
             EventBus.getDefault().removeStickyEvent(waiting); // back on Wi-Fi since
         }
+        RadioDataQuestion.showWaiting(this);
         FolderAccess.showAfterRestore(this);
     }
 
     /** 1.0.31: opens the picker at a folder Zennor needs permission to read again. */
     public void reconnectFolder(Feed feed) {
         folderReconnect.start(feed);
+    }
+
+    /** 1.0.33: live radio started with Zennor on screen: the question goes over it, and the sound carries on. */
+    @Subscribe(threadMode = ThreadMode.MAIN)
+    public void onRadioDataQuestion(RadioDataQuestionEvent event) {
+        RadioDataQuestion.showWaiting(this);
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
@@ -770,6 +795,7 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
         if (streamQuestion != null) {
             streamQuestion.dismiss();
         }
+        RadioDataQuestion.close(this);
         super.onDestroy();
     }
 
@@ -1081,6 +1107,11 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onStreamingConfirmation(StreamingConfirmationEvent event) {
         EventBus.getDefault().removeStickyEvent(StreamingConfirmationEvent.class);
+        if (event.liveRadio && !RadioPreferences.isDataAnswered()) {
+            // 1.0.33: the one question about radio comes instead, so nobody gets two.
+            RadioDataQuestion.showBeforePlaying(this, event.mediaId);
+            return;
+        }
         // 1.0.17: one ask for this tap, with the size, in Yonder's words: "stream now" or "not now".
         String message = getString(R.string.mobile_stream_question, DownloadActionButton.sizeText(this, event.size));
         if (NetworkUtils.isNetworkRestricted() && NetworkUtils.isVpnOverWifi()) {
@@ -1092,9 +1123,7 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
         AlertDialog question = new MaterialAlertDialogBuilder(this)
                 .setMessage(message)
                 .setPositiveButton(R.string.mobile_stream_now, (dialog, which) ->
-                        PlaybackController.bindToMedia3Service(this, controller -> controller.sendCustomCommand(
-                                MediaLibrarySessionCallback.SESSION_COMMAND_STREAM_NOW,
-                                MediaLibrarySessionCallback.createBundle(event.mediaId))))
+                        RadioDataQuestion.streamNow(this, event.mediaId))
                 .setNegativeButton(R.string.mobile_not_now, null)
                 .show();
         streamQuestion = question;

@@ -106,6 +106,11 @@ public abstract class NetworkUtils {
         return UserPreferences.isAllowMobileStreaming() || !NetworkUtils.isNetworkRestricted();
     }
 
+    /** 1.0.33: playing live radio, which has its own tick. */
+    public static boolean isRadioAllowed() {
+        return UserPreferences.isAllowMobileRadio() || !NetworkUtils.isNetworkRestricted();
+    }
+
     public static boolean isFeedRefreshAllowed() {
         return UserPreferences.isAllowMobileFeedRefresh() || !NetworkUtils.isNetworkRestricted();
     }

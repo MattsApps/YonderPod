@@ -433,6 +433,7 @@
     <string name="pref_mobileUpdate_images">Cover images</string>
     <string name="pref_mobileUpdate_episode_download">Episode download</string>
     <string name="pref_mobileUpdate_streaming">Streaming</string>
+    <string name="pref_mobileUpdate_radio">Listen to live radio</string>
     <string name="pref_mobileUpdate_recording">Record live radio</string>
     <string name="user_interface_label">User interface</string>
     <string name="user_interface_sum">Appearance, followed shows, lock screen</string>
@@ -803,6 +804,8 @@
     <string name="controls_skip_silence">Skip silence</string>
     <string name="controls_volume_boost">Volume boost</string>
     <!-- 1.0.11 video -->
+    <string name="controls_stop_on_swipe">Stop when Zennor is swiped away</string>
+    <string name="controls_stop_on_swipe_sum">Zennor always keeps playing when your screen is off or you\'re using another app.</string>
     <string name="pref_video_screen_on_play_title">Open the video screen when a video episode plays</string>
     <string name="pref_video_screen_on_play_sum">When you start a video episode in Zennor. Otherwise it plays as sound, and the video circle on Podcasts opens the picture.</string>
     <string name="world_video">Video</string>
@@ -1320,6 +1323,11 @@
     <string name="record_starts">Starts %1$s</string>
     <string name="record_ends">Ends %1$s</string>
     <string name="record_mobile">Use mobile data to save</string>
+    <string name="record_mobile_in_tune">Set in Tune</string>
+    <!-- 1.0.33: what a recorded show uses. %1$s is one of the two sizes below. -->
+    <string name="record_mobile_size">Uses about %1$s each time</string>
+    <string name="record_mobile_megabytes">%1$d MB</string>
+    <string name="record_mobile_gigabytes">%1$.1f GB</string>
     <string name="record_plays_in">Plays in</string>
     <string name="record_plays_in_detail">Tick any Smart Plays to mix it into. With none ticked, it plays in Radio.</string>
     <string name="record_plays_in_own">Its own Smart Play</string>
@@ -1848,6 +1856,11 @@
     <string name="mobile_wait_for_wifi">Wait for wifi</string>
     <string name="mobile_stream_now">Stream now</string>
     <string name="mobile_not_now">Not now</string>
+    <!-- 1.0.33: asked once, at the first live listen or the first recorded show. Matt's words. -->
+    <string name="radio_data_title">Radio and mobile data</string>
+    <string name="radio_data_message">When there\'s no Wi-Fi, can Zennor use mobile data to play live radio and record your shows? It\'s roughly 60 MB an hour, and more for higher quality streams. If you choose \"Ask me each time\", shows may be missed when there\'s no Wi-Fi. You can change this globally in Tune, or for each individual recording.</string>
+    <string name="radio_data_yes">Yes</string>
+    <string name="radio_data_ask">Ask me each time</string>
     <string name="symbol_remove" translatable="false">×</string>
     <string name="symbol_drag" translatable="false">≡</string>
     <string name="widget_rewind_seconds">−%1$d</string>
@@ -2056,7 +2069,7 @@
     <string name="help_topic_find_book">Finding an audiobook</string>
     <string name="help_about_find_book">Use the search at the top of Files Tend to find free audiobooks on LibriVox by title, author or genre, then Listen to this book.</string>
     <string name="help_topic_own_files">Adding your own audio files</string>
-    <string name="help_about_own_files">Add a folder at the top of Files Tend. A folder plays in order, like an album or a book: track 1 to the last, with no shuffle. Your files are never deleted unless you allow it. Files you open with Zennor or share to it go in Added files. The Files screen shows whatever you played last: a book, a folder at the track you\'re up to, or one added file. Zennor isn\'t a music player: for music, put an app like Spotify at the edges (Tune → worlds). Keep your own audiobooks in a folder? Long-press it in Files Tend, or use ⋮ on its page, and tick Play as a book: it then resumes where you left it and leads on to your next unfinished book. Long-press a folder for Play all, which starts at track 1; a folder that plays as a book has Continue instead. Folders and books only play in a Smart Play if you name them in its rules or add a track with Add to playlist; what plays next then comes from that Smart Play.</string>
+    <string name="help_about_own_files">Add a folder at the top of Files Tend. A folder plays in order, like an album or a book: track 1 to the last, with no shuffle. Your files are never deleted unless you allow it. Files you open with Zennor or share to it go in Added files, which aren\'t in backups, so keep the originals. The Files screen shows whatever you played last: a book, a folder at the track you\'re up to, or one added file. Zennor isn\'t a music player: for music, put an app like Spotify at the edges (Tune → worlds). Keep your own audiobooks in a folder? Long-press it in Files Tend, or use ⋮ on its page, and tick Play as a book: it then resumes where you left it and leads on to your next unfinished book. Long-press a folder for Play all, which starts at track 1; a folder that plays as a book has Continue instead. Folders and books only play in a Smart Play if you name them in its rules or add a track with Add to playlist; what plays next then comes from that Smart Play.</string>
     <string name="help_topic_files_tend">Files Tend</string>
     <string name="help_about_files_tend">Swipe up from Files. The search at the top finds free audiobooks on LibriVox. Under it is your audio: add a folder, your folders, and Added files (files you opened with Zennor or shared to it). Then your books, with how far you are.</string>
     <string name="help_topic_reconnect_folder">Reconnecting a folder</string>
@@ -2103,7 +2116,7 @@
     <string name="help_topic_smart_play_menu">Editing, copying or deleting a Smart Play</string>
     <string name="help_about_smart_play_menu">Long-press a Smart Play in Podcasts Tend for Edit, Duplicate and Delete.</string>
     <string name="help_topic_radio_live">Listening live</string>
-    <string name="help_about_radio_live">Tap a station in Radio to listen live.</string>
+    <string name="help_about_radio_live">Tap a station in Radio to listen live. When there\'s no Wi-Fi, Zennor asks before using mobile data, unless Listen to live radio is ticked in Tune → Storage, mobile data and clean-up → Use mobile data for.</string>
     <string name="help_topic_radio_pause">Pause live radio</string>
     <string name="help_about_radio_pause">Pause a live station and carry on from where you paused, up to an hour behind. Zennor records the stream behind you, privately and encrypted, and deletes it as it plays. A phone call pauses it the same way, and it carries on after the call. Tap live to catch up, or stop to end it. At an hour behind it stops by itself.</string>
     <string name="help_topic_radio_record">Recording a show</string>
@@ -2141,7 +2154,7 @@
     <string name="help_topic_widget">The widgets</string>
     <string name="help_about_widget">The 4x2 and slim 4x1 home-screen widgets, in your palette. Tap the title to open the world that\'s playing.</string>
     <string name="help_topic_shortcuts">Shortcuts on your home screen</string>
-    <string name="help_about_shortcuts">Long-press a podcast, a radio station or a recorded show, then choose Add to home screen. A station\'s shortcut plays it live; a show\'s opens its page. For podcasts and recorded shows it\'s also in ⋯ on their page. If you delete the show or station, its shortcut stops working.</string>
+    <string name="help_about_shortcuts">Long-press a podcast, a radio station or a recorded show, then choose Add to home screen. A station\'s shortcut plays it live; a show\'s opens its page. It\'s also in ⋯ on their page. If you delete the show or station, its shortcut stops working.</string>
     <string name="help_words_shortcuts">shortcut, home screen, icon, pin, launcher, add</string>
     <string name="help_topic_skip_silence">Skipping silences</string>
     <string name="help_about_skip_silence">Zennor can shorten the pauses in talky shows. While a show plays, tap the player\'s speed button and tick \"Skip silence in\" the show. Or open the show\'s page, tap the settings button, then Skip silence: On, Off, or Usual. Usual follows Tune › Controls › Speed and silences, which is off to begin with. Radio recordings can skip silences too; live radio is never trimmed.</string>
@@ -2158,7 +2171,7 @@
     <string name="help_topic_history">History, downloads and statistics</string>
     <string name="help_about_history">History and downloads are at the bottom of every Tend. Episodes, favourites and statistics are at the bottom of Tune.</string>
     <string name="help_topic_backup">Backup and restore</string>
-    <string name="help_about_backup">One file with everything Zennor knows (not the audio). Back up now and automatic backups both go into your backup folder, and Restore lists them. After reinstalling, choose the folder again. Restoring on a new phone.</string>
+    <string name="help_about_backup">One file with everything Zennor knows (not the audio). That includes Added files: they aren\'t in backups, so keep the originals and add them again on a new phone. Back up now and automatic backups both go into your backup folder, and Restore lists them. After reinstalling, choose the folder again. Restoring on a new phone.</string>
     <string name="help_topic_moving_other">Moving from another app</string>
     <string name="help_about_moving_other">Bring your shows from Pocket Casts, Overcast, Podcast Addict, AntennaPod and others.</string>
     <string name="help_topic_apple_spotify">Apple Podcasts and Spotify</string>
@@ -2198,7 +2211,8 @@
     <string name="tune_tip">Tip</string>
     <string name="tune_supporter">Supporter</string>
     <string name="tune_supporter_until">Until %1$s</string>
-    <string name="tip_test_title">Tip testing</string>
+    <string name="tip_test_title">Testing</string>
+    <string name="radio_data_test">Ask about radio and mobile data again (unticks both)</string>
     <string name="tip_test_jump">Show “Tip me” (the free month is up)</string>
     <string name="tip_test_normal">Always “Zennor”</string>
     <string name="tip_test_year_out">Show “Tip me” (a tipped year has run out)</string>
@@ -2309,5 +2323,8 @@
     <string name="cant_play_tap_for_next">Can\'t play right now, tap for next</string>
     <string name="nothing_downloaded_to_play">Nothing downloaded to play</string>
     <string name="waiting_for_sound">Waiting for sound</string>
+    <string name="help_topic_swiped_away">Swiping Zennor away</string>
+    <string name="help_about_swiped_away">Zennor keeps playing when your screen is off, when you use another app, and when you swipe it away from your recent apps. To pause it, pull down from the top of your screen and tap pause in its notification. If you\'d like swiping it away to stop it, turn on Stop when Zennor is swiped away in Tune → Controls → Playback: whatever\'s playing keeps its place, and live radio stops. Radio recordings always carry on.</string>
+    <string name="help_words_swiped_away">swipe away, recent apps, close, close all, exit, quit, stop, background, keeps playing, turn off</string>
     <string name="help_words_swipes">swipe swipes swiping left right delete play next gesture</string>
 </resources>

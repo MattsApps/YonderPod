@@ -251,6 +251,46 @@ public final class Books {
         return new Progress(nextIndex + 1, chapters.size(), millisLeft, next);
     }
 
+    /**
+     * 1.0.33: where the Files circle is in this folder or book: at the track that's loaded, or in a finished folder at
+     * the one last left part way, though it's marked played. Otherwise the same as progress.
+     * loadedMediaId is -1 unless what's loaded is in this feed.
+     */
+    static Progress progressNow(Context context, Feed feed, long loadedMediaId) {
+        Progress usual = progress(context, feed);
+        if (usual.next != null && (loadedMediaId < 0 || usual.next.getMedia().getId() == loadedMediaId)) {
+            return usual;
+        }
+        List<FeedItem> tracks = chaptersInOrder(context, feed);
+        int at = -1;
+        long latest = 0;
+        for (int i = 0; i < tracks.size(); i++) {
+            FeedMedia media = tracks.get(i).getMedia();
+            if (media == null) {
+                continue;
+            }
+            if (media.getId() == loadedMediaId) {
+                at = i;
+                break;
+            }
+            if (usual.next == null && media.getPosition() > 0 && media.getLastPlayedTimeStatistics() > latest) {
+                latest = media.getLastPlayedTimeStatistics();
+                at = i;
+            }
+        }
+        if (at < 0) {
+            return usual;
+        }
+        long millisLeft = 0;
+        for (int i = at; i < tracks.size(); i++) {
+            FeedMedia media = tracks.get(i).getMedia();
+            if (media != null) {
+                millisLeft += Math.max(0, media.getDuration() - (i == at ? media.getPosition() : 0));
+            }
+        }
+        return new Progress(at + 1, tracks.size(), millisLeft, tracks.get(at));
+    }
+
     public static SmartPlayDefinition bookSmartPlay(Feed feed) {
         return SmartPlayDefinition.builder(feed.getTitle())
                 .rule(SmartPlayRule.of(SmartPlayRule.Order.NEXT_CHAPTER, CHAPTERS_IN_LIST,

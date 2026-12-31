@@ -20,6 +20,9 @@ public final class RadioPreferences {
     private static final String KEY_BOOST = "boost_";
     /** The station's listener tag (1.0.13): one random code per station, sent on every connection to it. */
     private static final String KEY_TAG = "tag_";
+    /** 1.0.33: the question about radio and mobile data: answered, and waiting for Zennor to be opened. */
+    private static final String KEY_DATA_ANSWERED = "mobileDataAnswered";
+    private static final String KEY_DATA_WAITING = "mobileDataWaiting";
 
     public enum Quality {
         LOW(80_000),
@@ -143,6 +146,39 @@ public final class RadioPreferences {
             prefs.edit().putString(KEY_TAG + itemId, tag).apply();
         }
         return tag;
+    }
+
+    /**
+     * 1.0.33: never asked again once it's true. Allowing both listening and recording in Tune answers it too, and
+     * is remembered, so unticking one later doesn't bring the question.
+     */
+    public static boolean isDataAnswered() {
+        if (prefs == null || prefs.getBoolean(KEY_DATA_ANSWERED, false)) {
+            return true;
+        }
+        if (UserPreferences.isAllowMobileRadio() && UserPreferences.isAllowMobileRecording()) {
+            setDataAnswered();
+            return true;
+        }
+        return false;
+    }
+
+    public static void setDataAnswered() {
+        prefs.edit().putBoolean(KEY_DATA_ANSWERED, true).remove(KEY_DATA_WAITING).apply();
+    }
+
+    /** Live radio was played and the question hasn't been seen yet. */
+    public static boolean isDataWaiting() {
+        return prefs != null && prefs.getBoolean(KEY_DATA_WAITING, false);
+    }
+
+    public static void setDataWaiting(boolean waiting) {
+        prefs.edit().putBoolean(KEY_DATA_WAITING, waiting).apply();
+    }
+
+    /** Testing only. */
+    public static void forgetDataAnswer() {
+        prefs.edit().remove(KEY_DATA_ANSWERED).remove(KEY_DATA_WAITING).apply();
     }
 
     private static String newListenerTag() {

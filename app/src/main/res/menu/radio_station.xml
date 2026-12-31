@@ -8,6 +8,11 @@
         custom:showAsAction="never" />
 
     <item
+        android:id="@+id/station_home_screen"
+        android:title="@string/home_screen_add"
+        custom:showAsAction="never" />
+
+    <item
         android:id="@+id/station_delete"
         android:title="@string/radio_delete"
         custom:showAsAction="never" />

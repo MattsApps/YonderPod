@@ -22,6 +22,7 @@ import java.util.concurrent.TimeUnit;
 
 import de.danoeh.antennapod.net.common.AntennapodHttpClient;
 import de.danoeh.antennapod.net.common.UserAgentInterceptor;
+import de.danoeh.antennapod.playback.service.internal.StreamPermission;
 import de.danoeh.antennapod.smartplay.radio.AudioSniff;
 import de.danoeh.antennapod.smartplay.radio.HlsSegments;
 import de.danoeh.antennapod.smartplay.radio.RecordingCipher;
@@ -71,6 +72,7 @@ public final class LiveBuffer {
     }
 
     private final File folder;
+    private final String mediaId;
     private final String url;
     private final boolean hls;
     private final Unsupported unsupported;
@@ -88,9 +90,10 @@ public final class LiveBuffer {
     private byte[] sniff = new byte[AudioSniff.BYTES_NEEDED];
     private int sniffed;
 
-    private LiveBuffer(Context context, String url, @Nullable String mimeType, String userAgent,
+    private LiveBuffer(Context context, String mediaId, String url, @Nullable String mimeType, String userAgent,
                        Unsupported unsupported) {
         this.folder = folder(context);
+        this.mediaId = mediaId;
         this.url = url;
         this.hls = "application/x-mpegURL".equalsIgnoreCase(mimeType)
                 || "application/vnd.apple.mpegurl".equalsIgnoreCase(mimeType)
@@ -109,15 +112,15 @@ public final class LiveBuffer {
     }
 
     /** Starts buffering url (same User-Agent and listener tag as live listening). */
-    static LiveBuffer start(Context context, String url, @Nullable String mimeType, @Nullable String listenerTag,
-                            Unsupported unsupported) {
+    static LiveBuffer start(Context context, String mediaId, String url, @Nullable String mimeType,
+                            @Nullable String listenerTag, Unsupported unsupported) {
         LiveBuffer old = current;
         if (old != null) {
             old.stop();
         }
         deleteAll(folder(context));
         String userAgent = UserAgentInterceptor.liveRadioUserAgent(listenerTag);
-        LiveBuffer buffer = new LiveBuffer(context, url, mimeType, userAgent, unsupported);
+        LiveBuffer buffer = new LiveBuffer(context, mediaId, url, mimeType, userAgent, unsupported);
         current = buffer;
         Log.d(TAG, "Buffering " + (buffer.hls ? "HLS" : "stream") + ", User-Agent " + userAgent);
         buffer.thread.start();
@@ -178,6 +181,21 @@ public final class LiveBuffer {
             current = null;
         }
         Log.d(TAG, "Stopped and deleted");
+    }
+
+    /** 1.0.33: checked at every connection, so live pause doesn't carry on over mobile data unasked either. */
+    private void checkAllowed() throws IOException {
+        if (!StreamPermission.mayStream(mediaId, true)) {
+            throw new IOException("Mobile data isn't allowed for radio");
+        }
+    }
+
+    /** The ticks in Tune changed: a connection that's no longer allowed closes. It tries again until it may. */
+    void checkPermission() {
+        Call running = call;
+        if (running != null && !StreamPermission.mayStream(mediaId, true)) {
+            running.cancel();
+        }
     }
 
     boolean isStopped() {
@@ -279,7 +297,7 @@ public final class LiveBuffer {
         while (!stopped) {
             Call next = client.newCall(new Request.Builder().url(url).build());
             call = next;
-            try (Response response = next.execute()) {
+            try (Response response = execute(next)) {
                 ResponseBody body = response.body();
                 if (!response.isSuccessful() || body == null) {
                     throw new IOException("HTTP " + response.code());
@@ -297,6 +315,11 @@ public final class LiveBuffer {
                 Thread.sleep(RECONNECT_MILLIS);
             }
         }
+    }
+
+    private Response execute(Call next) throws IOException {
+        checkAllowed();
+        return next.execute();
     }
 
     private void runHls() throws UnsupportedStream, InterruptedException {
@@ -363,6 +386,7 @@ public final class LiveBuffer {
     }
 
     private String text(String address) throws IOException {
+        checkAllowed();
         Call next = client.newCall(new Request.Builder().url(address).build());
         call = next;
         try (Response response = next.execute()) {
@@ -374,6 +398,7 @@ public final class LiveBuffer {
     }
 
     private void copy(String address) throws IOException, UnsupportedStream {
+        checkAllowed();
         Call next = client.newCall(new Request.Builder().url(address).build());
         call = next;
         try (Response response = next.execute()) {

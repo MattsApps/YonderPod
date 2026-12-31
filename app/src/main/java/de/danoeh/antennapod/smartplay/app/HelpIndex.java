@@ -369,6 +369,8 @@ public final class HelpIndex {
                 return R.string.help_words_fade_in;
             case "prefKeepScreenOn":
                 return R.string.help_words_screen_on;
+            case "prefStopWhenSwipedAway":
+                return R.string.help_words_swiped_away;
             case "prefOtherSoundsLauncher":
                 return R.string.help_words_notification_sounds;
             case "prefInterruptionBackLauncher":
@@ -514,6 +516,10 @@ public final class HelpIndex {
         topic(playback, R.string.help_topic_widget, R.string.help_about_widget, OPEN_TOPIC, 0);
         wordedTopic(playback, R.string.help_topic_shortcuts, R.string.help_about_shortcuts,
                 R.string.help_words_shortcuts, OPEN_TOPIC, 0);
+
+        topic(playback, R.string.help_topic_swiped_away, R.string.help_about_swiped_away,
+                context.getString(R.string.help_words_swiped_away), OPEN_ADVANCED, "prefStopWhenSwipedAway",
+                R.xml.preferences_playback);
 
         Group look = group(R.string.help_group_look);
         topic(look, R.string.help_topic_colours, R.string.help_about_colours, OPEN_TUNE, R.string.look_everywhere);

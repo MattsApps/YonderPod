@@ -17,6 +17,7 @@ import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.Spinner;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
@@ -119,6 +120,7 @@ public final class RecordShowDialog {
         Button start = view.findViewById(R.id.record_start);
         Button end = view.findViewById(R.id.record_end);
         MaterialSwitch mobile = view.findViewById(R.id.record_mobile);
+        TextView mobileSize = view.findViewById(R.id.record_mobile_size);
         LinearLayout playsIn = view.findViewById(R.id.record_plays_in);
 
         name.setText(show.name);
@@ -169,6 +171,9 @@ public final class RecordShowDialog {
                     ScheduleText.time(context, show.startMinute / 60, show.startMinute % 60)));
             end.setText(context.getString(R.string.record_ends,
                     ScheduleText.time(context, show.endMinute / 60, show.endMinute % 60)));
+            mobileSize.setText(context.getString(R.string.record_mobile_size, dataSize(context,
+                    RadioPreferences.get(station.getId()).bitrate,
+                    lengthMinutes(show.startMinute, show.endMinute))));
             updateName.run();
         };
         updateTimes.run();
@@ -185,6 +190,7 @@ public final class RecordShowDialog {
         boolean mobileForAll = UserPreferences.isAllowMobileRecording();
         mobile.setChecked(show.mayUseMobile());
         mobile.setEnabled(!mobileForAll);
+        view.findViewById(R.id.record_mobile_in_tune).setVisibility(mobileForAll ? View.VISIBLE : View.GONE);
         List<SmartPlayStore.StoredSmartPlay> others = new ArrayList<>();
         List<CheckBox> otherBoxes = new ArrayList<>();
         boolean[] loaded = {false};
@@ -321,9 +327,27 @@ public final class RecordShowDialog {
     /** Shows longer than this ask before saving. There's no hard limit. */
     static final int LONG_MINUTES = 6 * 60;
 
+    /** A station list's quality outside these isn't believed. */
+    private static final int LOWEST_BITRATE = 16;
+    private static final int HIGHEST_BITRATE = 2000;
+
     /** Length of a show in minutes, allowing for overnight (an end before the start runs into the next day). */
     static int lengthMinutes(int startMinute, int endMinute) {
         return ((endMinute - startMinute) % (24 * 60) + 24 * 60) % (24 * 60);
+    }
+
+    /**
+     * 1.0.33: roughly what a show of this length uses, from the station's quality (kilobits a second) or, if that's
+     * not known, about 60 MB an hour.
+     */
+    private static String dataSize(Context context, int bitrate, int minutes) {
+        boolean known = bitrate >= LOWEST_BITRATE && bitrate <= HIGHEST_BITRATE;
+        double megabytes = known ? bitrate * 60.0 * minutes / 8000 : minutes;
+        if (megabytes >= 995) {
+            return context.getString(R.string.record_mobile_gigabytes, megabytes / 1000);
+        }
+        long rounded = megabytes >= 20 ? Math.round(megabytes / 5) * 5 : Math.max(1, Math.round(megabytes));
+        return context.getString(R.string.record_mobile_megabytes, rounded);
     }
 
     /**
@@ -406,6 +430,11 @@ public final class RecordShowDialog {
     }
 
     private static void afterSave(Context context, RecordingStore.Show show) {
+        // 1.0.33: the first show saved may bring the question about radio and mobile data; the rest come after it.
+        RadioDataQuestion.showAfterSaving(context, () -> explainRecording(context, show));
+    }
+
+    private static void explainRecording(Context context, RecordingStore.Show show) {
         // 1.0.16: the first live recording explains the battery once (only if it's restricted); the alarm
         // question, if needed, comes after it closes.
         if (!BatteryHelp.maybeExplainFirstLive(context, show, () -> askExactAlarm(context, show))) {

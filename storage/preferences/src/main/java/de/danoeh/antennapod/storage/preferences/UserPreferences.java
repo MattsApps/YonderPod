@@ -106,6 +106,7 @@ public abstract class UserPreferences {
     public static final String PREF_ENQUEUE_LOCATION = "prefEnqueueLocation";
     public static final String PREF_UPDATE_INTERVAL_MINUTES = "prefAutoUpdateIntervall";
     public static final String PREF_MOBILE_UPDATE = "prefMobileUpdateTypes";
+    private static final String PREF_MOBILE_RADIO_SPLIT = "prefMobileRadioSplit";
     public static final String PREF_EPISODE_CLEANUP = "prefEpisodeCleanup";
     public static final String PREF_EPISODE_CACHE_SIZE = "prefEpisodeCacheSize";
     public static final String PREF_AUTODL_GLOBAL = "prefEnableAutoDl";
@@ -601,6 +602,11 @@ public abstract class UserPreferences {
         return isAllowMobileFor("recording");
     }
 
+    /** 1.0.33: live radio may play over mobile data. Until then "Streaming" covered it. */
+    public static boolean isAllowMobileRadio() {
+        return isAllowMobileFor("radio_listening");
+    }
+
     public static boolean isAllowMobileImages() {
         return isAllowMobileFor("images");
     }
@@ -632,6 +638,28 @@ public abstract class UserPreferences {
 
     public static void setAllowMobileStreaming(boolean allow) {
         setAllowMobileFor("streaming", allow);
+    }
+
+    public static void setAllowMobileRecording(boolean allow) {
+        setAllowMobileFor("recording", allow);
+    }
+
+    public static void setAllowMobileRadio(boolean allow) {
+        setAllowMobileFor("radio_listening", allow);
+    }
+
+    /**
+     * 1.0.33: live radio has a tick of its own. Whoever had "Streaming" ticked, which covered it, keeps it. Once, and
+     * again after restoring a backup made before 1.0.33.
+     */
+    public static void splitRadioFromStreaming() {
+        if (prefs.getBoolean(PREF_MOBILE_RADIO_SPLIT, false)) {
+            return;
+        }
+        if (isAllowMobileStreaming()) {
+            setAllowMobileRadio(true);
+        }
+        prefs.edit().putBoolean(PREF_MOBILE_RADIO_SPLIT, true).apply();
     }
 
     public static void setAllowMobileImages(boolean allow) {

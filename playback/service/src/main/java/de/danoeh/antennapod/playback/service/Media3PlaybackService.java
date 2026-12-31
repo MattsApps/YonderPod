@@ -63,6 +63,8 @@ import de.danoeh.antennapod.event.playback.BufferUpdateEvent;
 import de.danoeh.antennapod.event.playback.PlaybackPositionEvent;
 import de.danoeh.antennapod.event.playback.PlaybackServiceEvent;
 import de.danoeh.antennapod.event.playback.PlaybackStartedEvent;
+import de.danoeh.antennapod.event.playback.RadioDataQuestionEvent;
+import de.danoeh.antennapod.event.settings.MobileDataChangedEvent;
 import de.danoeh.antennapod.event.playback.RebuildSmartPlayEvent;
 import de.danoeh.antennapod.event.playback.SleepTimerUpdatedEvent;
 import de.danoeh.antennapod.event.playback.SoundStateEvent;
@@ -105,6 +107,7 @@ import de.danoeh.antennapod.storage.preferences.SleepTimerPreferences;
 import de.danoeh.antennapod.storage.preferences.SleepTimerType;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.ui.appstartintent.MainActivityStarter;
+import de.danoeh.antennapod.ui.appstartintent.PlaybackSpeedActivityStarter;
 import de.danoeh.antennapod.ui.chapters.ChapterUtils;
 import de.danoeh.antennapod.ui.episodes.PlaybackSpeedUtils;
 import de.danoeh.antennapod.ui.notifications.NotificationUtils;
@@ -191,6 +194,8 @@ public class Media3PlaybackService extends MediaLibraryService {
     private long leftAloneId = -1;
     private long askedAboutId = -1;
     private long askedAt = 0;
+    /** 1.0.33: the station the question about radio and mobile data came up for, so it comes once each listen. */
+    private long radioDataAskedId = -1;
     private Disposable mediaLoaderDisposable;
     private Disposable positionObserverDisposable;
     private Disposable queueLoaderDisposable;
@@ -336,6 +341,7 @@ public class Media3PlaybackService extends MediaLibraryService {
                 allowStreamingThisTime = false;
                 if (!streamNow && !SoundState.isSounding() && SoundState.get() != SoundState.DROPPED_OUT) {
                     StreamPermission.newListen();
+                    radioDataAskedId = -1;
                 }
                 if (isCurrentLoaded() && cantStream(currentPlayable)) {
                     askedAsLoaded = false;
@@ -956,7 +962,7 @@ public class Media3PlaybackService extends MediaLibraryService {
                     giveUp();
                     return;
                 }
-                setCantPlay(CantPlay.TAP_FOR_NEXT, currentPlayable.getId());
+                setCantPlay(CantPlay.TAP_FOR_NEXT, currentPlayable.getId(), currentPlayable.isLiveRadio());
             }
             // 1.0.31: still saved as playing, the next play of the same track changed nothing, so every play
             // button stayed on play while it sounded. The widget stayed on pause after the failure too.
@@ -1096,9 +1102,10 @@ public class Media3PlaybackService extends MediaLibraryService {
         updatePlaybackPreferences();
         updateSound();
         if (media != null && needsStreaming(media)) {
-            setCantPlay(CantPlay.TAP_FOR_NEXT, media.getId());
-            if (!NetworkUtils.isOffline() && !StreamPermission.mayStream(String.valueOf(media.getId()))) {
-                EventBus.getDefault().postSticky(new StreamingConfirmationEvent(media.getSize(), media.getId()));
+            setCantPlay(CantPlay.TAP_FOR_NEXT, media.getId(), media.isLiveRadio());
+            if (!NetworkUtils.isOffline() && !mayStream(media)) {
+                EventBus.getDefault().postSticky(new StreamingConfirmationEvent(media.getSize(), media.getId(),
+                        media.isLiveRadio()));
             } else {
                 sayCantReach(media);
             }
@@ -1147,13 +1154,15 @@ public class Media3PlaybackService extends MediaLibraryService {
 
     // Can't play right now (1.0.32) ----------------------------------------------------------------------
 
-    private void setCantPlay(int kind, long mediaId) {
+    private void setCantPlay(int kind, long mediaId, boolean liveRadio) {
         Log.d(TAG, "Can't play " + mediaId + " right now" + (kind == CantPlay.NOTHING_ON_PHONE
                 ? ", nothing on the phone" : ""));
-        CantPlay.set(this, kind, mediaId, connection());
+        CantPlay.set(this, kind, mediaId, liveRadio, connection(liveRadio));
         NetworkType waitFor = NetworkType.NOT_REQUIRED;
-        if (NetworkUtils.isOffline() || !NetworkUtils.isStreamingAllowed()) {
-            waitFor = !UserPreferences.isAllowMobileStreaming() && NetworkUtils.isNetworkRestricted()
+        if (NetworkUtils.isOffline() || !isAllowedNow(liveRadio)) {
+            boolean onMobile = liveRadio ? UserPreferences.isAllowMobileRadio()
+                    : UserPreferences.isAllowMobileStreaming();
+            waitFor = !onMobile && NetworkUtils.isNetworkRestricted()
                     ? NetworkType.UNMETERED : NetworkType.CONNECTED;
         }
         CantPlayWorker.enqueue(this, waitFor);
@@ -1166,8 +1175,17 @@ public class Media3PlaybackService extends MediaLibraryService {
         }
     }
 
-    private static String connection() {
-        return NetworkUtils.describeNetwork() + ", streaming " + NetworkUtils.isStreamingAllowed();
+    private static String connection(boolean liveRadio) {
+        return NetworkUtils.describeNetwork() + ", streaming " + isAllowedNow(liveRadio);
+    }
+
+    /** Whether the connection there is now may be used without asking: live radio has its own tick (1.0.33). */
+    private static boolean isAllowedNow(boolean liveRadio) {
+        return liveRadio ? NetworkUtils.isRadioAllowed() : NetworkUtils.isStreamingAllowed();
+    }
+
+    private static boolean mayStream(FeedMedia media) {
+        return StreamPermission.mayStream(String.valueOf(media.getId()), media.isLiveRadio());
     }
 
     private void onCantPlayChanged() {
@@ -1199,8 +1217,9 @@ public class Media3PlaybackService extends MediaLibraryService {
         if (CantPlay.kind(this) == CantPlay.NO || SoundState.isStarting()) {
             return false;
         }
-        if (NetworkUtils.isStreamingAllowed() && !NetworkUtils.isOffline()
-                && !connection().equals(CantPlay.network(this))) {
+        boolean liveRadio = CantPlay.isLiveRadio(this);
+        if (isAllowedNow(liveRadio) && !NetworkUtils.isOffline()
+                && !connection(liveRadio).equals(CantPlay.network(this))) {
             Log.d(TAG, "Can play again: the connection has changed");
             clearCantPlay();
             return false;
@@ -1235,7 +1254,7 @@ public class Media3PlaybackService extends MediaLibraryService {
 
     private void nothingOnPhone(long left) {
         pressed = false;
-        setCantPlay(CantPlay.NOTHING_ON_PHONE, left);
+        setCantPlay(CantPlay.NOTHING_ON_PHONE, left, CantPlay.isLiveRadio(this));
         updateSound();
         EventBus.getDefault().post(new SoundStateEvent(true));
         EventBus.getDefault().post(new MessageEvent(getString(R.string.nothing_downloaded_to_play)));
@@ -1250,6 +1269,37 @@ public class Media3PlaybackService extends MediaLibraryService {
         boolean known = currentPlayable != null && item != null
                 && String.valueOf(currentPlayable.getId()).equals(item.mediaId);
         EventBus.getDefault().post(new PlaybackStartedEvent(known ? currentPlayable : null));
+        if (known && noteRadioDataQuestion(currentPlayable)) {
+            EventBus.getDefault().post(new RadioDataQuestionEvent());
+        }
+    }
+
+    /**
+     * 1.0.33: live radio is being played and Zennor hasn't had an answer yet about radio and mobile data. The question
+     * is noted here and shown in Zennor, now if it's on screen or when it's next opened, so nothing pressed outside
+     * Zennor can answer it. True if it's newly noted.
+     */
+    private boolean noteRadioDataQuestion(FeedMedia media) {
+        if (!media.isLiveRadio() || media.getId() == radioDataAskedId || RadioPreferences.isDataAnswered()) {
+            return false;
+        }
+        radioDataAskedId = media.getId();
+        RadioPreferences.setDataWaiting(true);
+        return true;
+    }
+
+    /**
+     * 1.0.33: a tick taken off in Tune works straight away. A station playing over mobile data stops, and Zennor asks
+     * when it's back on screen; one paused with live pause stops saving until there's Wi-Fi.
+     */
+    @Subscribe(threadMode = ThreadMode.MAIN)
+    @SuppressWarnings("unused")
+    public void mobileDataChanged(MobileDataChangedEvent event) {
+        if (liveBuffer != null) {
+            liveBuffer.checkPermission();
+        } else if (isRunning && isLiveStationLoaded() && !mayStream(currentPlayable)) {
+            giveUp();
+        }
     }
 
     /**
@@ -1622,7 +1672,7 @@ public class Media3PlaybackService extends MediaLibraryService {
         keepForegroundUntil = 0;
         long station = live.requestMetadata.extras != null
                 ? live.requestMetadata.extras.getLong(MediaItemAdapter.KEY_STATION, -1) : -1;
-        liveBuffer = LiveBuffer.start(this, live.localConfiguration.uri.toString(), mimeType,
+        liveBuffer = LiveBuffer.start(this, live.mediaId, live.localConfiguration.uri.toString(), mimeType,
                 station > 0 ? RadioPreferences.listenerTag(station) : null, this::onLiveBufferUnsupported);
         Log.d(TAG, "Live pause: paused, buffering behind the listener");
         // The live connection closes; the player waits, paused, at the start of the buffer.
@@ -1799,6 +1849,37 @@ public class Media3PlaybackService extends MediaLibraryService {
             listener.onMediaMetadataChanged(metadata);
             listener.onEvents(player, events);
         }
+    }
+
+    /**
+     * Zennor was swiped away from recent apps, or "Close all". It plays on, unless the switch in Tune is on (1.0.33):
+     * then it pauses as if the listener had, so nothing starts it again by itself, and live radio stops. The screen
+     * going off, the home screen and other apps never come here. Recordings run in RecordingService and
+     * RecordingBurstWorker, which this never touches.
+     */
+    @UnstableApi
+    @Override
+    public void onTaskRemoved(@Nullable Intent rootIntent) {
+        boolean speedDialog = rootIntent != null
+                && PlaybackSpeedActivityStarter.INTENT.equals(rootIntent.getAction());
+        if (player != null && !speedDialog && ControlsPreferences.stopWhenSwipedAway()) {
+            pauseForSwipe();
+        }
+        super.onTaskRemoved(rootIntent);
+    }
+
+    private void pauseForSwipe() {
+        Log.d(TAG, "Swiped away: pausing");
+        pausedByDisconnect = false;
+        pressed = false;
+        Integer type = player.getMediaMetadata().mediaType;
+        if (liveBuffer != null || (type != null && type == MediaMetadata.MEDIA_TYPE_RADIO_STATION)) {
+            player.stop();
+        } else {
+            player.pause();
+        }
+        duckingFocus.abandon();
+        updateSound();
     }
 
     @UnstableApi
@@ -2201,8 +2282,7 @@ public class Media3PlaybackService extends MediaLibraryService {
 
     /** It would have to stream, and there's no connection, or only mobile data without a yes. */
     private boolean cantStream(FeedMedia media) {
-        return needsStreaming(media) && !isCasting() && (NetworkUtils.isDisconnected()
-                || !StreamPermission.mayStream(String.valueOf(media.getId())));
+        return needsStreaming(media) && !isCasting() && (NetworkUtils.isDisconnected() || !mayStream(media));
     }
 
     /** "Stream now" in Zennor's question: the only yes to mobile data there is. */
@@ -2212,7 +2292,12 @@ public class Media3PlaybackService extends MediaLibraryService {
             return;
         }
         Log.d(TAG, "Stream now: " + mediaId);
-        StreamPermission.approve(String.valueOf(mediaId));
+        // 1.0.33: after "Yes" the tick allows it, so taking the tick off again stops it.
+        boolean ticked = isCurrentLoaded() && currentPlayable.getId() == mediaId && currentPlayable.isLiveRadio()
+                && NetworkUtils.isRadioAllowed();
+        if (!ticked) {
+            StreamPermission.approve(String.valueOf(mediaId));
+        }
         allowStreamingThisTime = true;
         if (loadedMediaId() == mediaId) {
             Util.handlePlayButtonAction(player);
@@ -2242,11 +2327,13 @@ public class Media3PlaybackService extends MediaLibraryService {
         isRunning = false;
         updatePlaybackPreferences();
         updateSound();
-        setCantPlay(CantPlay.TAP_FOR_NEXT, media.getId());
+        setCantPlay(CantPlay.TAP_FOR_NEXT, media.getId(), media.isLiveRadio());
         if (!again && NetworkUtils.isDisconnected()) {
             sayCantReach(media);
         } else if (!again) {
-            EventBus.getDefault().post(new StreamingConfirmationEvent(media.getSize(), media.getId()));
+            noteRadioDataQuestion(media);
+            EventBus.getDefault().post(new StreamingConfirmationEvent(media.getSize(), media.getId(),
+                    media.isLiveRadio()));
         }
         EventBus.getDefault().post(new SoundStateEvent(true));
         EventBus.getDefault().post(new PlayerStatusEvent());

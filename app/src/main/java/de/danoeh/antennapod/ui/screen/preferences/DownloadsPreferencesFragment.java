@@ -7,7 +7,7 @@ import androidx.preference.PreferenceManager;
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.net.download.serviceinterface.FeedUpdateManager;
 import de.danoeh.antennapod.smartplay.app.DownloadSettingsDialog;
-import de.danoeh.antennapod.smartplay.app.Recordings;
+import de.danoeh.antennapod.smartplay.app.RadioDataQuestion;
 import de.danoeh.antennapod.smartplay.app.ScheduleText;
 import de.danoeh.antennapod.smartplay.app.UpdateScheduleFragment;
 import de.danoeh.antennapod.smartplay.app.UpdateScheduler;
@@ -120,7 +120,7 @@ public class DownloadsPreferencesFragment extends AnimatedPreferenceFragment
         }
         if (UserPreferences.PREF_MOBILE_UPDATE.equals(key)) {
             Context app = requireContext().getApplicationContext();
-            Schedulers.io().scheduleDirect(() -> Recordings.mobileDataChanged(app));
+            RadioDataQuestion.settingsChanged(app);
         }
     }
 }

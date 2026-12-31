@@ -40,6 +40,7 @@ public final class ControlsPreferences {
     private static final String KEY_KNOWN_DEVICES = "knownDevices";
     private static final String KEY_FADE_IN = "fadeIn";
     private static final String KEY_KEEP_SCREEN_ON = "keepScreenOn";
+    private static final String KEY_STOP_ON_SWIPE = "stopWhenSwipedAway";
     private static final String KEY_SHOW_SPEED = "showSpeedButton";
     private static final String KEY_CAR_MODE_AUTO = "carModeAuto";
     private static final String KEY_CAR_MODE_DEVICES = "carModeDevices";
@@ -175,6 +176,15 @@ public final class ControlsPreferences {
 
     public static void setFadeIn(boolean fadeIn) {
         prefs.edit().putBoolean(KEY_FADE_IN, fadeIn).apply();
+    }
+
+    /** 1.0.33: swiping Zennor away from recent apps pauses it. */
+    public static boolean stopWhenSwipedAway() {
+        return prefs != null && prefs.getBoolean(KEY_STOP_ON_SWIPE, false);
+    }
+
+    public static void setStopWhenSwipedAway(boolean stop) {
+        prefs.edit().putBoolean(KEY_STOP_ON_SWIPE, stop).apply();
     }
 
     public static boolean keepScreenOn() {

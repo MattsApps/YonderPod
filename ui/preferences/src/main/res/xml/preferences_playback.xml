@@ -27,6 +27,14 @@
         android:title="@string/controls_keep_screen_on"
         app:singleLineTitle="false" />
 
+    <!-- 1.0.33: off by default. Kept in ControlsPreferences, as above. -->
+    <SwitchPreferenceCompat
+        android:key="prefStopWhenSwipedAway"
+        android:persistent="false"
+        android:summary="@string/controls_stop_on_swipe_sum"
+        android:title="@string/controls_stop_on_swipe"
+        app:singleLineTitle="false" />
+
     <!-- The usual volume boost (coding thread 18). Its summary is set in PlaybackPreferencesFragment. The usual
          speed moved to Tune › controls › Speed and silences. -->
     <Preference

@@ -70,8 +70,22 @@
             android:id="@+id/record_mobile"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp"
             android:text="@string/record_mobile" />
+
+        <TextView
+            android:id="@+id/record_mobile_in_tune"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/record_mobile_in_tune"
+            android:textAppearance="@style/TextAppearance.WildInk.Detail"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/record_mobile_size"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp"
+            android:textAppearance="@style/TextAppearance.WildInk.Detail" />
 
         <TextView
             android:layout_width="match_parent"
