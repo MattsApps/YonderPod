@@ -166,9 +166,11 @@
         android:id="@+id/worldNext"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="28dp"
         android:ellipsize="end"
+        android:gravity="bottom|start"
         android:maxLines="1"
+        android:minHeight="48dp"
+        android:paddingTop="28dp"
         android:textAppearance="@style/TextAppearance.WildInk.Detail" />
 
     <include layout="@layout/world_handle" />

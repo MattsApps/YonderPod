@@ -26,9 +26,12 @@ import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import de.danoeh.antennapod.R;
+import de.danoeh.antennapod.event.FeedItemEvent;
 import de.danoeh.antennapod.event.PlayerStatusEvent;
 import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.playback.service.PlaybackServiceStarter;
@@ -46,6 +49,9 @@ public class RadioFragment extends Fragment {
     public static final String TAG = "RadioFragment";
 
     private final List<FeedItem> stations = new ArrayList<>();
+    private volatile Map<Long, List<Integer>> counts = new HashMap<>();
+    @Nullable
+    private Disposable counting;
     /** 1.0.20: exact alarms are off and a show records live. */
     private volatile boolean alarmsOff = false;
     private final CompositeDisposable disposables = new CompositeDisposable();
@@ -60,6 +66,7 @@ public class RadioFragment extends Fragment {
         TendRows.setUp(this, root, R.string.world_radio, R.string.tend_find_station,
                 () -> TendRows.open(this, new RadioSearchFragment()));
         ((TextView) root.findViewById(R.id.tendListLabel)).setText(R.string.tend_stations);
+        TendRows.explainNumbers(root.findViewById(R.id.tendListNote), R.string.tend_shows_ready);
         LinearLayout extra = root.findViewById(R.id.tendExtra);
         TextView paste = new TextView(root.getContext());
         TextViewCompat.setTextAppearance(paste, R.style.Widget_WildInk_Link);
@@ -119,6 +126,30 @@ public class RadioFragment extends Fragment {
         showStations();
     }
 
+    @Subscribe(threadMode = ThreadMode.MAIN)
+    public void onRecordingItemsChanged(FeedItemEvent event) {
+        if (Recordings.anyIn(event.items)) {
+            count();
+        }
+    }
+
+    private void count() {
+        Context app = requireContext().getApplicationContext();
+        if (counting != null) {
+            disposables.remove(counting);
+        }
+        counting = Single.fromCallable(() -> WorldOf.stationCounts(app))
+                .subscribeOn(Schedulers.io())
+                .observeOn(AndroidSchedulers.mainThread())
+                .subscribe(counted -> {
+                    if (!counted.equals(counts)) {
+                        counts = counted;
+                        showStations();
+                    }
+                }, error -> Log.e(TAG, Log.getStackTraceString(error)));
+        disposables.add(counting);
+    }
+
     private void showStations() {
         if (root == null) {
             return;
@@ -141,7 +172,10 @@ public class RadioFragment extends Fragment {
                 meta = meta.isEmpty() ? getString(R.string.radio_playing)
                         : getString(R.string.detail_joined, getString(R.string.radio_playing), meta);
             }
-            View row = TendRows.row(this, list, station.getTitle(), meta, station.getImageUrl(), "", "",
+            List<Integer> numbers = counts.get(station.getId());
+            View row = TendRows.row(this, list, station.getTitle(), meta, station.getImageUrl(),
+                    TendRows.count(numbers != null ? numbers.get(0) : 0),
+                    TendRows.count(numbers != null ? numbers.get(1) : 0),
                     v -> TendRows.open(this, RadioStationFragment.newInstance(station.getId())));
             row.setOnLongClickListener(v -> {
                 showStationMenu(v, station);
@@ -170,6 +204,7 @@ public class RadioFragment extends Fragment {
         Context app = requireContext().getApplicationContext();
         disposables.add(Single.fromCallable(() -> {
             alarmsOff = Recordings.anyAlarmsOff(app);
+            counts = WorldOf.stationCounts(app);
             return Radio.stations(app);
         })
                 .subscribeOn(Schedulers.io())

@@ -5,9 +5,12 @@ import android.content.Context;
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import de.danoeh.antennapod.model.feed.Feed;
@@ -133,9 +136,18 @@ final class WorldOf {
     /** 1.0.5: what carries on in Radio (the next ready recording, then the station live) or among added files. */
     @Nullable
     static FeedItem next(Context context, FeedItem finished, int world) {
+        FeedItem next = following(context, finished, world);
+        if (next != null && next.getMedia() != null && next.getMedia().isLiveRadio()) {
+            Radio.setLastStation(context, next.getId());
+        }
+        return next;
+    }
+
+    @Nullable
+    static FeedItem following(Context context, FeedItem finished, int world) {
         List<FeedItem> candidates = new ArrayList<>();
         if (world == NextUpPreferences.WORLD_RADIO) {
-            candidates = readyRecordings(context);
+            candidates = readyRecordings(context, finished);
         } else if (world == NextUpPreferences.WORLD_ADDED_FILES) {
             for (Feed feed : DBReader.getFeedList()) {
                 if (feed.getState() == Feed.STATE_SUBSCRIBED && LocalFolders.isAddedFiles(feed)) {
@@ -153,7 +165,6 @@ final class WorldOf {
             RecordingStore.Show show = RecordingStore.getInstance(context).showForFeed(finished.getFeedId());
             FeedItem station = show != null ? DBReader.getFeedItem(show.stationItemId) : null;
             if (station != null && station.getMedia() != null) {
-                Radio.setLastStation(context, station.getId());
                 return station;
             }
         }
@@ -163,24 +174,47 @@ final class WorldOf {
     /** 1.0.32: the next ready recording only, never the station live. */
     @Nullable
     static FeedItem nextRecording(Context context, long finishedItemId) {
-        return following(readyRecordings(context), finishedItemId);
+        return following(readyRecordings(context, null), finishedItemId);
     }
 
-    private static List<FeedItem> readyRecordings(Context context) {
+    static Map<Long, List<Integer>> stationCounts(Context context) {
+        Map<Long, List<Integer>> counts = new HashMap<>();
+        for (RecordingStore.Show show : RecordingStore.getInstance(context).getShows()) {
+            List<Integer> before = counts.get(show.stationItemId);
+            int shows = (before != null ? before.get(0) : 0) + (show.stopped ? 0 : 1);
+            int ready = (before != null ? before.get(1) : 0) + readyFrom(show).size();
+            counts.put(show.stationItemId, Arrays.asList(shows, ready));
+        }
+        return counts;
+    }
+
+    private static List<FeedItem> readyRecordings(Context context, @Nullable FeedItem finished) {
         List<FeedItem> recordings = new ArrayList<>();
         for (RecordingStore.Show show : RecordingStore.getInstance(context).getShows()) {
-            Feed feed = DBReader.getFeed(show.feedId, false, 0, 0);
-            if (feed == null) {
-                continue;
-            }
-            for (FeedItem item : DBReader.getFeedItemList(feed, new FeedItemFilter(FeedItemFilter.UNPLAYED),
-                    SortOrder.DATE_NEW_OLD, 0, Integer.MAX_VALUE)) {
-                if (item.getItemIdentifier() == null || !Recordings.isTailGuid(item.getItemIdentifier())) {
-                    recordings.add(item);
-                }
+            recordings.addAll(readyFrom(show));
+        }
+        if (finished != null) {
+            recordings.removeIf(item -> item.getId() == finished.getId());
+            recordings.add(finished);
+        }
+        Collections.sort(recordings, (a, b) -> time(a) != time(b) ? Long.compare(time(b), time(a))
+                : Long.compare(b.getId(), a.getId()));
+        return recordings;
+    }
+
+    private static List<FeedItem> readyFrom(RecordingStore.Show show) {
+        List<FeedItem> recordings = new ArrayList<>();
+        Feed feed = DBReader.getFeed(show.feedId, false, 0, 0);
+        if (feed == null) {
+            return recordings;
+        }
+        for (FeedItem item : DBReader.getFeedItemList(feed, new FeedItemFilter(FeedItemFilter.UNPLAYED),
+                SortOrder.DATE_NEW_OLD, 0, Integer.MAX_VALUE)) {
+            if (item.getMedia() != null && (item.getItemIdentifier() == null
+                    || !Recordings.isTailGuid(item.getItemIdentifier()))) {
+                recordings.add(item);
             }
         }
-        Collections.sort(recordings, (a, b) -> Long.compare(time(b), time(a)));
         return recordings;
     }
 

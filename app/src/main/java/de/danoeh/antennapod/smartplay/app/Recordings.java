@@ -1639,6 +1639,15 @@ public final class Recordings {
         dropDeadEntries();
     }
 
+    static boolean anyIn(List<FeedItem> items) {
+        for (FeedItem item : items) {
+            if (item != null && isRecordingGuid(item.getItemIdentifier())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static boolean isRecordingGuid(String guid) {
         return guid != null && guid.startsWith(GUID_PREFIX);
     }

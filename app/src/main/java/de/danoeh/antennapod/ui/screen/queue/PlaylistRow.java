@@ -17,7 +17,7 @@ import de.danoeh.antennapod.ui.common.DateFormatter;
 import de.danoeh.antennapod.ui.episodeslist.EpisodeItemViewHolder;
 import de.danoeh.antennapod.ui.episodeslist.OfflineRows;
 
-final class PlaylistRow {
+public final class PlaylistRow {
     private PlaylistRow() {
     }
 
@@ -65,7 +65,7 @@ final class PlaylistRow {
     }
 
     /** Not downloaded, so playing it needs the internet (folders, books on the phone and recordings don't). */
-    static boolean willStream(FeedItem item) {
+    public static boolean willStream(FeedItem item) {
         return OfflineRows.needsInternet(item);
     }
 

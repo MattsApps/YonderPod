@@ -1441,7 +1441,10 @@
     <string name="world_left">%1$s left</string>
     <string name="world_then_chapter">Then chapter %1$d · %2$s</string>
     <string name="world_then_track">Then track %1$d · %2$s</string>
-    <string name="world_ready_to_play">Ready to play</string>
+    <string name="world_ready">Ready: %1$s</string>
+    <string name="world_play_next">Play next: %1$s</string>
+    <string name="world_play_next_chapter">Play next: chapter %1$d</string>
+    <string name="world_play_next_track">Play next: track %1$d</string>
     <string name="world_hours_minutes">%1$d h %2$d min</string>
     <plurals name="world_minutes">
         <item quantity="one">%1$d min</item>
@@ -1514,6 +1517,7 @@
     <string name="tend_remove_folder_question">Remove %1$s from Zennor?</string>
     <string name="tend_remove_folder_message">Zennor stops showing it. The files stay on your phone, untouched.</string>
     <string name="tend_stations">Your stations</string>
+    <string name="tend_shows_ready">Shows · ready</string>
     <string name="tend_nothing_yet">Nothing here yet.</string>
     <string name="playlist_title">Playlist</string>
     <string name="playlist_summary">%1$s · %2$s</string>
@@ -2106,7 +2110,7 @@
     <string name="help_topic_smart_play_priority">Priority shows and exclusions</string>
     <string name="help_about_smart_play_priority">Shows that always go first, shows that never play, and the most episodes from one show. Never in this Smart Play blocks a show completely. Leave out of this rule only affects that rule, so another rule can still pick it.</string>
     <string name="help_topic_playlist">The playlist</string>
-    <string name="help_about_playlist">Tap “From” or “Then” on the surface. The list shows episodes in the order they’ll play. Press play on any of them to play it now; the one it interrupted keeps its usual place. Tap an episode for its notes, long-press it for its menu (play next, remove, mark played and more), and drag the handle to reorder. At the end of the playlist, the Smart Play fills it again and keeps going.</string>
+    <string name="help_about_playlist">Tap “From” on the surface to open it. Tap “Then” to play what it names straight away. The list shows episodes in the order they’ll play. Press play on any of them to play it now; the one it interrupted keeps its usual place. Tap an episode for its notes, long-press it for its menu (play next, remove, mark played and more), and drag the handle to reorder. At the end of the playlist, the Smart Play fills it again and keeps going.</string>
     <string name="help_topic_coverage">Coverage warnings</string>
     <string name="help_about_coverage">Shows that no rule covers, and “Included in” on a show\'s page.</string>
     <string name="help_topic_smart_play_hours">Switching Smart Plays by time of day</string>
@@ -2125,6 +2129,8 @@
     <string name="help_about_radio_saving">Quick burst or recorded live, the alarms permission, Wi-Fi or mobile data, and what “Missed” means.</string>
     <string name="help_topic_radio_rights">Rights messages instead of a show</string>
     <string name="help_about_radio_rights">Some stations replace certain shows with a rights message for listeners overseas. Zennor records what the station sends.</string>
+    <string name="help_topic_radio_ready">Recordings ready to play</string>
+    <string name="help_about_radio_ready">The line at the bottom of Radio names one recording that\'s ready. Tap it to play it. While a recording is in the big circle, the line says “Then” and names what plays after it: the next recording, or the station live after the last one.\n\nIn Radio Tend, each station has two numbers. The first, in colour, is how many shows are set to record there. The second is how many are ready to play. A show that was cut short isn\'t counted while it waits for the rest; you\'ll find it on its station\'s page and its own page.</string>
     <string name="help_topic_radio_waiting">Recordings waiting for the show to end</string>
     <string name="help_about_radio_waiting">A recording plays as soon as the whole show is saved. If it was cut short while the show was still on, the part already saved waits until the show has ended, so you hear it all at once. “Listen now anyway” plays it straight away.</string>
     <string name="help_topic_radio_keeping">Recordings are for listening later</string>

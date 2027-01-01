@@ -9,6 +9,8 @@ import android.view.View;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import org.greenrobot.eventbus.EventBus;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -17,15 +19,18 @@ import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.playback.service.NextUpRule;
 import de.danoeh.antennapod.storage.preferences.NextUpPreferences;
 import de.danoeh.antennapod.activity.MainActivity;
+import de.danoeh.antennapod.event.MessageEvent;
 import de.danoeh.antennapod.event.playback.PlaybackPositionEvent;
 import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.model.playback.MediaType;
 import de.danoeh.antennapod.model.playback.Playable;
+import de.danoeh.antennapod.net.common.NetworkUtils;
 import de.danoeh.antennapod.playback.service.PlaybackServiceStarter;
 import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.storage.preferences.PlaybackPreferences;
 import de.danoeh.antennapod.ui.appstartintent.VideoPlayerActivityStarter;
+import de.danoeh.antennapod.ui.screen.queue.PlaylistRow;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.core.Observable;
 import io.reactivex.rxjava3.disposables.Disposable;
@@ -50,8 +55,6 @@ public class PodcastsSurface extends WorldSurface {
         String nothingNew;
         /** Play starts the podcast smart play rather than the episode shown (it's finished). */
         boolean playPlaylist;
-        /** 1.0.21 fix: found off the main thread, for the "then" link (it read the database on tap). */
-        long podcastsId = -1;
     }
 
     @Override
@@ -77,8 +80,7 @@ public class PodcastsSurface extends WorldSurface {
             FeedMedia current = DBReader.getFeedMedia(PlaybackPreferences.getCurrentlyPlayingFeedMediaId());
             SmartPlayQueueManager manager = SmartPlayQueueManager.getInstance();
             // 1.0.5: while another world's Smart Play is highlighted, the playlist isn't Podcasts'.
-            state.podcastsId = manager != null ? manager.podcastsId() : -1;
-            boolean podcastsActive = manager == null || manager.getActiveId() == state.podcastsId;
+            boolean podcastsActive = manager == null || manager.getActiveId() == manager.podcastsId();
             List<FeedItem> queue = podcastsActive ? null : new ArrayList<>();
             FeedMedia last = isPodcast(current, books) ? current : WorldOf.lastPodcast(books);
             FeedMedia latest;
@@ -113,6 +115,9 @@ public class PodcastsSurface extends WorldSurface {
             RecordingGaps.warm(app);
             if (queue == null) {
                 queue = DBReader.getQueue();
+            }
+            if (!podcastsActive) {
+                queue = manager.podcastsListAsLeft();
             }
             long shownItem = state.media != null ? state.media.getItemId() : -1;
             boolean passed = shownItem < 0;
@@ -181,33 +186,16 @@ public class PodcastsSurface extends WorldSurface {
             progressRow.setVisibility(View.VISIBLE);
             onPosition(new PlaybackPositionEvent(shown.getPosition(), shown.getDuration()));
         }
-        next.setOnClickListener(v -> {
-            if (!(getActivity() instanceof MainActivity)) {
-                return;
-            }
-            // 1.0.10: as on Podcasts Tend, the playlist opened from Podcasts is the podcast smart play's, even
-            // while another world's (hidden) smart play is still highlighted.
-            SmartPlayQueueManager manager = SmartPlayQueueManager.getInstance();
-            if (manager != null && manager.getActiveId() != state.podcastsId) {
-                manager.returnToPodcasts();
-                v.postDelayed(() -> {
-                    if (getActivity() instanceof MainActivity) {
-                        ((MainActivity) getActivity()).openPlaylist();
-                    }
-                }, 300);
-                return;
-            }
-            ((MainActivity) getActivity()).openPlaylist();
-        });
         if (!complete) {
-            next.setVisibility(View.INVISIBLE);
+            hideNext();
         } else if (state.next != null && state.next.getFeed() != null) {
-            next.setText(getString(R.string.world_then, RecordingGaps.withStatus(requireContext(),
-                    state.next.getFeed().getDisplayTitle(),
-                    state.next.getMedia() != null ? state.next.getMedia().getLocalFileUrl() : null)));
-            next.setVisibility(View.VISIBLE);
+            String name = RecordingGaps.withStatus(requireContext(), state.next.getFeed().getDisplayTitle(),
+                    state.next.getMedia().getLocalFileUrl());
+            showNext(getString(R.string.world_then, name), getString(R.string.world_play_next, name),
+                    () -> playNext(state.next));
         } else if (shown == null) {
             next.setText(R.string.moving_link);
+            next.setContentDescription(null);
             next.setVisibility(View.VISIBLE);
             next.setOnClickListener(v -> {
                 if (getActivity() instanceof MainActivity) {
@@ -216,7 +204,7 @@ public class PodcastsSurface extends WorldSurface {
                 }
             });
         } else {
-            next.setVisibility(View.INVISIBLE);
+            hideNext();
         }
         offer(shown);
         showPlaying(isPlaying(shown));
@@ -246,6 +234,20 @@ public class PodcastsSurface extends WorldSurface {
         if (complete) {
             loaded();
         }
+    }
+
+    private void playNext(FeedItem item) {
+        SmartPlayQueueManager manager = SmartPlayQueueManager.getInstance();
+        if (manager == null) {
+            return;
+        }
+        if (PlaylistRow.willStream(item) && NetworkUtils.isOffline()) {
+            EventBus.getDefault().post(new MessageEvent(getString(R.string.playlist_offline_not_downloaded)));
+            return;
+        }
+        showStarting();
+        manager.returnToPodcasts();
+        manager.playFromList(item);
     }
 
     /**

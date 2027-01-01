@@ -110,6 +110,37 @@ public final class FilesOrder {
         return value != null ? value : 0;
     }
 
+    @Nullable
+    static FeedItem nextIn(List<FeedItem> tracks, long afterId, boolean book) {
+        int at = -1;
+        for (int i = 0; i < tracks.size(); i++) {
+            if (tracks.get(i).getId() == afterId) {
+                at = i;
+            }
+        }
+        for (int i = at + 1; i < tracks.size(); i++) {
+            FeedItem item = tracks.get(i);
+            if (item.getMedia() != null && !(book && item.isPlayed())) {
+                return item;
+            }
+        }
+        return null;
+    }
+
+    static void playNext(Context context, FeedItem item) {
+        Context app = context.getApplicationContext();
+        boolean listedBook = Books.isBook(app, item.getFeedId());
+        if (listedBook) {
+            BookTopUpWorker.request(app, item.getFeedId());
+        } else if (!playsAsBook(app, item.getFeedId())) {
+            fromTheStart(item);
+        }
+        NextUpPreferences.startWorld(item.getMedia().getId(), NextUpPreferences.WORLD_FILES);
+        new Handler(Looper.getMainLooper()).post(() -> new PlaybackServiceStarter(app, item.getMedia())
+                .callEvenIfRunning(true)
+                .start());
+    }
+
     /** What plays after a folder track or book chapter; null if finished is neither. */
     @Nullable
     static NextUpRule.FilesPick after(Context context, FeedItem finished, boolean moveOn) {
@@ -124,17 +155,8 @@ public final class FilesOrder {
             return null;
         }
         List<FeedItem> tracks = Books.chaptersInOrder(context, feed);
-        int at = -1;
-        for (int i = 0; i < tracks.size(); i++) {
-            if (tracks.get(i).getId() == finished.getId()) {
-                at = i;
-            }
-        }
-        for (int i = at + 1; i < tracks.size(); i++) {
-            FeedItem item = tracks.get(i);
-            if (item.getMedia() == null || (book && item.isPlayed())) {
-                continue;
-            }
+        FeedItem item = nextIn(tracks, finished.getId(), book);
+        if (item != null) {
             if (!book) {
                 fromTheStart(item);
             }
@@ -157,10 +179,10 @@ public final class FilesOrder {
                 continue; // 1.0.31: it can't play until it's reconnected, and its places stay as they are
             }
             if (!book && !otherBook) {
-                for (FeedItem item : Books.chaptersInOrder(context, other)) {
-                    if (item.getMedia() != null) {
-                        fromTheStart(item);
-                        return new NextUpRule.FilesPick(item, false, "the next folder, " + other.getTitle());
+                for (FeedItem track : Books.chaptersInOrder(context, other)) {
+                    if (track.getMedia() != null) {
+                        fromTheStart(track);
+                        return new NextUpRule.FilesPick(track, false, "the next folder, " + other.getTitle());
                     }
                 }
             } else if (book && otherBook && other.getId() != feed.getId()

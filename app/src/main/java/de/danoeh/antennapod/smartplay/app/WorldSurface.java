@@ -114,15 +114,13 @@ public abstract class WorldSurface extends Fragment {
         root.findViewById(R.id.worldPlay).setOnClickListener(v -> circleTapped());
         root.findViewById(R.id.worldOtherStop).setOnClickListener(v -> stopOther());
         root.findViewById(R.id.worldHandle).setOnClickListener(v -> openTend());
-        for (int id : new int[] {R.id.worldFrom, R.id.worldNext}) {
-            View link = root.findViewById(id);
-            if (link != null) {
-                link.setOnClickListener(v -> {
-                    if (getActivity() instanceof MainActivity) {
-                        ((MainActivity) getActivity()).openPlaylist();
-                    }
-                });
-            }
+        View from = root.findViewById(R.id.worldFrom);
+        if (from != null) {
+            from.setOnClickListener(v -> {
+                if (getActivity() instanceof MainActivity) {
+                    ((MainActivity) getActivity()).openPlaylist();
+                }
+            });
         }
         return root;
     }
@@ -198,7 +196,7 @@ public abstract class WorldSurface extends Fragment {
     }
 
     /** 1.0.30: loads this world, or waits if the world on screen hasn't loaded yet. */
-    private void refresh() {
+    protected void refresh() {
         if (worlds() != null && !worlds().mayLoad(world())) {
             loadHeld = true;
             return;
@@ -497,6 +495,25 @@ public abstract class WorldSurface extends Fragment {
     /** What the circle offers (called just before showPlaying). */
     protected void offer(@Nullable FeedMedia media) {
         offered = media;
+    }
+
+    protected void showNext(String text, String description, Runnable play) {
+        TextView next = root.findViewById(R.id.worldNext);
+        next.setText(text);
+        next.setContentDescription(description);
+        next.setVisibility(View.VISIBLE);
+        next.setOnClickListener(v -> {
+            if (!starting && !SoundState.isStarting()) {
+                ColdStart.play("next line tapped (" + NAMES[world()] + ")");
+                play.run();
+            }
+        });
+    }
+
+    protected void hideNext() {
+        View next = root.findViewById(R.id.worldNext);
+        next.setVisibility(View.INVISIBLE);
+        next.setOnClickListener(null);
     }
 
     protected void showPlaying(boolean playing) {

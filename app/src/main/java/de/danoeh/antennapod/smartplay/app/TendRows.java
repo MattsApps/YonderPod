@@ -2,6 +2,9 @@ package de.danoeh.antennapod.smartplay.app;
 
 import android.app.Activity;
 import android.content.Context;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
 import android.view.ContextThemeWrapper;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -15,6 +18,7 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.fragment.app.Fragment;
 
 import com.bumptech.glide.Glide;
+import com.google.android.material.color.MaterialColors;
 
 import java.util.Locale;
 
@@ -97,6 +101,17 @@ public final class TendRows {
         }
         row.setOnClickListener(onClick);
         return row;
+    }
+
+    static void explainNumbers(TextView note, int text) {
+        String words = note.getContext().getString(text);
+        SpannableString coloured = new SpannableString(words);
+        int end = words.indexOf(note.getContext().getString(R.string.detail_separator));
+        if (end > 0) {
+            coloured.setSpan(new ForegroundColorSpan(MaterialColors.getColor(note, R.attr.colorPrimary)), 0, end,
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        note.setText(coloured);
     }
 
     public static TextView heading(ViewGroup parent, String text) {

@@ -3,23 +3,18 @@ package de.danoeh.antennapod.smartplay.app;
 import android.content.Context;
 import android.util.Log;
 import android.util.TypedValue;
-import android.view.LayoutInflater;
 import android.view.View;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.Nullable;
 
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
+import org.greenrobot.eventbus.Subscribe;
+import org.greenrobot.eventbus.ThreadMode;
 
 import de.danoeh.antennapod.R;
-import de.danoeh.antennapod.model.feed.Feed;
+import de.danoeh.antennapod.event.FeedItemEvent;
 import de.danoeh.antennapod.model.feed.FeedItem;
-import de.danoeh.antennapod.model.feed.FeedItemFilter;
 import de.danoeh.antennapod.model.feed.FeedMedia;
-import de.danoeh.antennapod.model.feed.SortOrder;
 import de.danoeh.antennapod.playback.base.LiveBehind;
 import de.danoeh.antennapod.playback.service.PlaybackController;
 import de.danoeh.antennapod.playback.service.PlaybackServiceStarter;
@@ -34,21 +29,17 @@ import io.reactivex.rxjava3.schedulers.Schedulers;
 
 public class RadioSurface extends WorldSurface {
     private static final String TAG = "RadioSurface";
-    private static final int READY = 3;
+
+    @Nullable
+    private Disposable loading;
 
     private static final class State {
         FeedItem station;
         String country = "";
         String shortName = "";
         FeedItem recording;
-        final List<FeedItem> ready = new ArrayList<>();
-        final List<Waiting> waiting = new ArrayList<>();
-    }
-
-    private static final class Waiting {
-        long pendingId;
-        String name;
-        String note;
+        FeedItem next;
+        String nextName;
     }
 
     @Override
@@ -65,7 +56,10 @@ public class RadioSurface extends WorldSurface {
     protected void load() {
         Context app = requireContext().getApplicationContext();
         boolean first = isFirstLoad();
-        disposables.add(Observable.<Runnable>create(emitter -> {
+        if (loading != null) {
+            disposables.remove(loading);
+        }
+        loading = Observable.<Runnable>create(emitter -> {
             State state = new State();
             state.station = Radio.lastStation(app);
             if (state.station != null) {
@@ -83,27 +77,19 @@ public class RadioSurface extends WorldSurface {
                 }
             }
             if (first) {
-                // 1.0.30: the circle first; recording statuses and the ready list follow.
+                // 1.0.30: the circle first; recording statuses and the next line follow.
                 emitter.onNext(() -> show(state, false));
             }
             RecordingGaps.warm(app);
-            for (RecordingStore.Show show : RecordingStore.getInstance(app).getShows()) {
-                for (RecordingStore.Pending pending : Recordings.waitingFor(app, show.id)) {
-                    Waiting waiting = new Waiting();
-                    waiting.pendingId = pending.id;
-                    waiting.name = show.name;
-                    waiting.note = Recordings.heldLine(app, show, pending);
-                    state.waiting.add(waiting);
-                }
-                Feed feed = DBReader.getFeed(show.feedId, false, 0, 0);
-                if (feed != null) {
-                    state.ready.addAll(DBReader.getFeedItemList(feed, new FeedItemFilter(FeedItemFilter.UNPLAYED),
-                            SortOrder.DATE_NEW_OLD, 0, READY));
-                }
+            state.next = state.recording != null
+                    ? WorldOf.following(app, state.recording, NextUpPreferences.WORLD_RADIO)
+                    : state.station != null ? WorldOf.nextRecording(app, -1) : null;
+            if (state.next != null && isPartOf(state.recording, state.next)) {
+                state.next = null;
             }
-            Collections.sort(state.ready, (a, b) -> Long.compare(time(b), time(a)));
-            while (state.ready.size() > READY) {
-                state.ready.remove(state.ready.size() - 1);
+            if (state.next != null) {
+                state.nextName = state.next.getMedia().isLiveRadio() ? Radio.shortName(app, state.next)
+                        : RecordingGaps.withStatus(app, state.next.getFeed().getTitle(), localFile(state.next));
             }
             emitter.onNext(() -> show(state, true));
             emitter.onComplete();
@@ -113,7 +99,8 @@ public class RadioSurface extends WorldSurface {
                 .subscribe(Runnable::run, error -> {
                     Log.e(TAG, Log.getStackTraceString(error));
                     loadFailed();
-                }));
+                });
+        disposables.add(loading);
     }
 
     @Nullable
@@ -121,8 +108,22 @@ public class RadioSurface extends WorldSurface {
         return item.getMedia() != null ? item.getMedia().getLocalFileUrl() : null;
     }
 
-    private static long time(FeedItem item) {
-        return item.getPubDate() != null ? item.getPubDate().getTime() : 0;
+    private static boolean isPartOf(@Nullable FeedItem recording, FeedItem main) {
+        String guid = recording != null ? recording.getItemIdentifier() : null;
+        return guid != null && Recordings.isTailGuid(guid)
+                && Recordings.mainGuidOf(guid).equals(main.getItemIdentifier());
+    }
+
+    @Subscribe(threadMode = ThreadMode.MAIN)
+    public void onRecordingsChanged(Radio.ChangedEvent event) {
+        refresh();
+    }
+
+    @Subscribe(threadMode = ThreadMode.MAIN)
+    public void onRecordingItemsChanged(FeedItemEvent event) {
+        if (Recordings.anyIn(event.items)) {
+            refresh();
+        }
     }
 
     private void show(State state, boolean complete) {
@@ -187,45 +188,26 @@ public class RadioSurface extends WorldSurface {
             title.setOnClickListener(open);
             subtitle.setOnClickListener(open);
         }
+        if (!complete || state.next == null) {
+            hideNext();
+        } else {
+            showNext(getString(state.recording != null ? R.string.world_then : R.string.world_ready, state.nextName),
+                    getString(R.string.world_play_next, state.nextName), () -> playNext(state.next));
+        }
         if (!complete) {
             return;
         }
-        LinearLayout list = root.findViewById(R.id.worldReadyList);
-        list.removeAllViews();
-        root.findViewById(R.id.worldReady).setVisibility(state.ready.isEmpty() && state.waiting.isEmpty()
-                ? View.GONE : View.VISIBLE);
-        LayoutInflater inflater = LayoutInflater.from(root.getContext());
-        Context app = requireContext().getApplicationContext();
-        for (Waiting waiting : state.waiting) {
-            View row = inflater.inflate(R.layout.world_ready_row, list, false);
-            ((TextView) row.findViewById(R.id.readyTitle)).setText(waiting.name);
-            TextView note = row.findViewById(R.id.readyNote);
-            note.setText(waiting.note);
-            note.setVisibility(View.VISIBLE);
-            TextView when = row.findViewById(R.id.readyWhen);
-            when.setText(R.string.recording_listen_now);
-            row.setOnClickListener(v -> listenNow(app, waiting.pendingId));
-            list.addView(row);
-        }
-        for (FeedItem item : state.ready) {
-            View row = inflater.inflate(R.layout.world_ready_row, list, false);
-            ((TextView) row.findViewById(R.id.readyTitle))
-                    .setText(item.getFeed() != null ? item.getFeed().getTitle() : item.getTitle());
-            // 1.0.16: each ready recording's status beside it ("complete"), in place of the day it was recorded;
-            // nothing for one made before 1.0.15.
-            String status = RecordingGaps.status(app, localFile(item));
-            TextView when = row.findViewById(R.id.readyWhen);
-            when.setText(status);
-            when.setVisibility(status != null ? View.VISIBLE : View.GONE);
-            row.setOnClickListener(v -> {
-                if (item.getMedia() != null) {
-                    NextUpPreferences.startWorld(item.getMedia().getId(), NextUpPreferences.WORLD_RADIO);
-                    new PlaybackServiceStarter(requireContext(), item.getMedia()).callEvenIfRunning(true).start();
-                }
-            });
-            list.addView(row);
-        }
         loaded();
+    }
+
+    private void playNext(FeedItem item) {
+        showStarting();
+        if (item.getMedia().isLiveRadio()) {
+            RadioFragment.play(requireContext(), item);
+            return;
+        }
+        NextUpPreferences.startWorld(item.getMedia().getId(), NextUpPreferences.WORLD_RADIO);
+        new PlaybackServiceStarter(requireContext(), item.getMedia()).callEvenIfRunning(true).start();
     }
 
     private void showRecording(FeedItem item, TextView subtitle, TextView title, TextView hint, View live,

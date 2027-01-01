@@ -83,7 +83,7 @@ public class PodcastsTendFragment extends Fragment {
         TendRows.setUp(this, root, R.string.world_podcasts, R.string.tend_find_podcast,
                 () -> TendRows.open(this, new FindPodcastsFragment()));
         ((TextView) root.findViewById(R.id.tendListLabel)).setText(R.string.tend_subscriptions);
-        ((TextView) root.findViewById(R.id.tendListNote)).setText(R.string.tend_new_saved);
+        TendRows.explainNumbers(root.findViewById(R.id.tendListNote), R.string.tend_new_saved);
         TextView updated = root.findViewById(R.id.tendUpdated);
         updated.setVisibility(View.VISIBLE);
         updated.setOnClickListener(v -> {

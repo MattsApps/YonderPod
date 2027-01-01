@@ -27,16 +27,21 @@ import de.danoeh.antennapod.storage.preferences.PlaybackPreferences;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.core.Completable;
 import io.reactivex.rxjava3.core.Observable;
+import io.reactivex.rxjava3.disposables.Disposable;
 import io.reactivex.rxjava3.schedulers.Schedulers;
 
 public class BooksSurface extends WorldSurface {
     private static final String TAG = "BooksSurface";
+
+    @Nullable
+    private Disposable loading;
 
     private static final class State {
         Feed book;
         Books.Progress progress;
         long totalMillis;
         FeedItem after;
+        int afterNumber;
         boolean hasOwnAudio;
         boolean folder;
         FeedItem single;
@@ -61,7 +66,10 @@ public class BooksSurface extends WorldSurface {
     protected void load() {
         Context app = requireContext().getApplicationContext();
         boolean first = isFirstLoad();
-        disposables.add(Observable.<Runnable>create(emitter -> {
+        if (loading != null) {
+            disposables.remove(loading);
+        }
+        loading = Observable.<Runnable>create(emitter -> {
             State state = new State();
             // 1.0.33: what's loaded is the last thing played, whatever the times saved so far say. They're written a
             // moment after it starts, so the circle used to stay on the folder before.
@@ -116,6 +124,8 @@ public class BooksSurface extends WorldSurface {
                     }
                 }
             }
+            Log.d(TAG, "Shows " + (state.single != null ? state.single.getTitle()
+                    : state.book != null ? state.book.getTitle() : "nothing") + " (loaded " + loadedId + ")");
             if (state.single != null) {
                 state.book = null;
                 emitter.onNext(() -> show(state, true));
@@ -138,10 +148,11 @@ public class BooksSurface extends WorldSurface {
                     if (media != null) {
                         state.totalMillis += media.getDuration();
                     }
-                    if (state.progress.next != null && chapters.get(i).getId() == state.progress.next.getId()
-                            && i + 1 < chapters.size()) {
-                        state.after = chapters.get(i + 1);
-                    }
+                }
+                if (state.progress.next != null) {
+                    state.after = FilesOrder.nextIn(chapters, state.progress.next.getId(),
+                            !state.folder || FilesOrder.playsAsBook(app, state.book.getId()));
+                    state.afterNumber = chapters.indexOf(state.after) + 1;
                 }
             }
             emitter.onNext(() -> show(state, true));
@@ -152,7 +163,8 @@ public class BooksSurface extends WorldSurface {
                 .subscribe(Runnable::run, error -> {
                     Log.e(TAG, Log.getStackTraceString(error));
                     loadFailed();
-                }));
+                });
+        disposables.add(loading);
     }
 
     private void show(State state, boolean complete) {
@@ -176,11 +188,10 @@ public class BooksSurface extends WorldSurface {
         TextView author = root.findViewById(R.id.worldShow);
         TextView title = root.findViewById(R.id.worldTitle);
         TextView hint = root.findViewById(R.id.worldHint);
-        TextView next = root.findViewById(R.id.worldNext);
         View chapterBox = root.findViewById(R.id.worldChapterBox);
         View progressRow = root.findViewById(R.id.worldProgressRow);
         if (state.single != null) {
-            showSingle(state.single, author, title, hint, next, chapterBox, progressRow);
+            showSingle(state.single, author, title, hint, chapterBox, progressRow);
             return;
         }
         if (state.book == null) {
@@ -190,7 +201,7 @@ public class BooksSurface extends WorldSurface {
             hint.setVisibility(View.VISIBLE);
             chapterBox.setVisibility(View.INVISIBLE);
             progressRow.setVisibility(View.INVISIBLE);
-            next.setVisibility(View.INVISIBLE);
+            hideNext();
             offer(null);
             showPlaying(false);
             View.OnClickListener main = state.hasOwnAudio ? v -> openTend() : v -> addFolder.launch(null);
@@ -226,12 +237,14 @@ public class BooksSurface extends WorldSurface {
         ((TextView) root.findViewById(R.id.worldTime))
                 .setText(getString(R.string.world_left, duration(progress.millisLeft)));
         if (after != null && after.getMedia() != null) {
-            next.setText(getString(state.folder ? R.string.world_then_track : R.string.world_then_chapter,
-                    progress.chapter + 1,
-                    duration(after.getMedia().getDuration())));
-            next.setVisibility(View.VISIBLE);
+            showNext(getString(state.folder ? R.string.world_then_track : R.string.world_then_chapter,
+                    state.afterNumber,
+                    duration(after.getMedia().getDuration())),
+                    getString(state.folder ? R.string.world_play_next_track : R.string.world_play_next_chapter,
+                            state.afterNumber),
+                    () -> playNext(after));
         } else {
-            next.setVisibility(View.INVISIBLE);
+            hideNext();
         }
         FeedMedia media = progress.next != null ? progress.next.getMedia() : null;
         offer(media);
@@ -267,7 +280,19 @@ public class BooksSurface extends WorldSurface {
         author.setOnClickListener(open);
     }
 
-    private void showSingle(FeedItem item, TextView author, TextView title, TextView hint, TextView next,
+    private void playNext(FeedItem item) {
+        Context app = requireContext().getApplicationContext();
+        showStarting();
+        disposables.add(Completable.fromAction(() -> FilesOrder.playNext(app, item))
+                .subscribeOn(Schedulers.io())
+                .observeOn(AndroidSchedulers.mainThread())
+                .subscribe(() -> { }, error -> {
+                    Log.e(TAG, Log.getStackTraceString(error));
+                    clearStarting();
+                }));
+    }
+
+    private void showSingle(FeedItem item, TextView author, TextView title, TextView hint,
                             View chapterBox, View progressRow) {
         FeedMedia media = item.getMedia();
         author.setVisibility(View.GONE);
@@ -275,7 +300,7 @@ public class BooksSurface extends WorldSurface {
         hint.setVisibility(View.GONE);
         chapterBox.setVisibility(View.INVISIBLE);
         progressRow.setVisibility(View.VISIBLE);
-        next.setVisibility(View.INVISIBLE);
+        hideNext();
         int duration = media.getDuration();
         int position = Math.min(media.getPosition(), duration);
         float done = duration > 0 ? (float) position / duration : 0;

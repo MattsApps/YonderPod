@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.TextUtils;
 import android.util.Log;
 
 import androidx.annotation.Nullable;
@@ -69,6 +70,7 @@ public class SmartPlayQueueManager {
     private static final String KEY_PREVIOUS_ID = "previousId";
     /** 1.0.5: the Smart Play the Podcasts world plays from (the last visible one highlighted). */
     private static final String KEY_PODCASTS_ID = "podcastsId";
+    private static final String KEY_LEFT_LIST = "leftList";
     private static final String KEY_PAUSED = "paused";
     private static final String KEY_FEED_QUEUE_ACTION_CLEARED = "feedQueueActionCleared";
     private static final String KEY_COUNTER_SET = "subscriptionCounterSet";
@@ -492,6 +494,21 @@ public class SmartPlayQueueManager {
         return visible.isEmpty() ? -1 : visible.get(0).getId();
     }
 
+    List<FeedItem> podcastsListAsLeft() {
+        List<FeedItem> items = new ArrayList<>();
+        String[] saved = state.getString(KEY_LEFT_LIST, "").split(":");
+        if (saved.length < 2 || !saved[0].equals(String.valueOf(podcastsId()))) {
+            return items;
+        }
+        for (String id : saved[1].split(",")) {
+            FeedItem item = DBReader.getFeedItem(Long.parseLong(id));
+            if (item != null && item.getMedia() != null && !item.isPlayed()) {
+                items.add(item);
+            }
+        }
+        return items;
+    }
+
     public String podcastsName() {
         SmartPlayStore.StoredSmartPlay stored = store.get(podcastsId());
         return stored != null ? stored.getDefinition().getName() : "";
@@ -514,6 +531,9 @@ public class SmartPlayQueueManager {
         if (old >= 0 && old != smartPlayId && state.getLong(KEY_QUEUE_OWNER, -1) == old) {
             List<Long> queueIds = queueIds();
             editMemory(m -> m.snapshot(old, queueIds));
+            if (old == podcastsId()) {
+                state.edit().putString(KEY_LEFT_LIST, old + ":" + TextUtils.join(",", queueIds)).apply();
+            }
         }
         setActive(smartPlayId);
         if (old != smartPlayId) {
@@ -558,6 +578,9 @@ public class SmartPlayQueueManager {
         if (old >= 0 && old != smartPlayId && state.getLong(KEY_QUEUE_OWNER, -1) == old) {
             List<Long> queueIds = queueIds();
             editMemory(m -> m.snapshot(old, queueIds));
+            if (old == podcastsId()) {
+                state.edit().putString(KEY_LEFT_LIST, old + ":" + TextUtils.join(",", queueIds)).apply();
+            }
         }
         setActive(smartPlayId);
         editMemory(PlaylistMemory::dropCarry);
