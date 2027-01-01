@@ -370,8 +370,6 @@
     <string name="project_pref">Project</string>
     <string name="automation">Automation</string>
     <string name="download_pref_details">Details</string>
-    <string name="import_export_pref">Back up and restore</string>
-    <string name="import_export_search_keywords">import, export</string>
     <string name="theming">Theming</string>
     <string name="external_elements">External elements</string>
     <string name="interruptions">Interruptions</string>
@@ -409,9 +407,7 @@
     <string name="pref_favorite_keeps_episodes_sum">Keep episodes when they are marked favorite</string>
     <string name="pref_favorite_keeps_episodes_title">Keep favorite episodes</string>
     <string name="playback_pref">Playback</string>
-    <string name="playback_pref_sum">Rewind, interruptions, skip intervals, playlist</string>
     <string name="downloads_pref">Downloads</string>
-    <string name="downloads_pref_sum">Refresh interval, mobile data, automatic download, automatic deletion</string>
     <string name="feed_refresh_title">Refresh podcasts</string>
     <string name="feed_refresh_sum">Specify an interval at which Zennor looks for new episodes automatically</string>
     <string name="feed_refresh_never">Never</string>
@@ -432,7 +428,7 @@
     <string name="pref_mobileUpdate_refresh">Podcast refresh</string>
     <string name="pref_mobileUpdate_images">Cover images</string>
     <string name="pref_mobileUpdate_episode_download">Episode download</string>
-    <string name="pref_mobileUpdate_streaming">Streaming</string>
+    <string name="pref_mobileUpdate_streaming">Stream episodes</string>
     <string name="pref_mobileUpdate_radio">Listen to live radio</string>
     <string name="pref_mobileUpdate_recording">Record live radio</string>
     <string name="user_interface_label">User interface</string>
@@ -884,38 +880,15 @@
     <string name="search_online">Search online</string>
 
     <!-- import and export -->
-    <string name="import_export_summary">Move followed shows and playlist to another device</string>
-    <string name="database">Database</string>
     <string name="opml">OPML</string>
     <string name="html">HTML</string>
-    <string name="html_export_summary">Show a friend the shows you follow</string>
-    <string name="opml_export_summary">Transfer the shows you follow to another podcast app</string>
-    <string name="opml_import_summary">Import the shows you follow from another podcast app</string>
-    <string name="database_export_summary">Transfer followed shows, listened episodes and playlist to Zennor on another device</string>
-    <string name="database_import_summary">Import Zennor database from another device</string>
     <string name="opml_import_label">OPML import</string>
     <string name="opml_reader_error">An error has occurred while reading the file. Make sure that you have actually selected an OPML file and that the file is valid.</string>
     <string name="opml_import_error_no_file">No file selected!</string>
     <string name="select_all_label">Select all</string>
     <string name="deselect_all_label">Deselect all</string>
-    <string name="opml_export_label">OPML export</string>
-    <string name="html_export_label">HTML export</string>
-    <string name="database_export_label">Database export</string>
-    <string name="automatic_database_export_label">Automatic database export</string>
-    <string name="automatic_database_export_summary">Create a backup of the Zennor database every 3 days. Only keep the 5 most recent backups.</string>
-    <string name="automatic_database_export_error">Error during automatic database backup</string>
-    <string name="database_import_label">Database import</string>
-    <string name="database_import_warning">Importing a database will replace all the shows you follow and playing history. You should export your current database as a backup. Do you want to replace?</string>
-    <string name="please_wait">Please wait&#8230;</string>
-    <string name="export_error_label">Export error</string>
     <string name="export_success_title">Export successful</string>
     <string name="opml_import_ask_read_permission">Access to external storage is required to read the OPML file</string>
-    <string name="successful_import_label">Import successful</string>
-    <string name="import_ok">Please press OK to restart Zennor</string>
-    <string name="import_no_downgrade">This database was exported with a newer version of Zennor. Your current installation does not yet know how to handle this file.</string>
-    <string name="import_error_label">Import error</string>
-    <string name="favorites_export_label">Favorites export</string>
-    <string name="favorites_export_summary">Export saved favorites to file</string>
 
     <!-- Sleep timer -->
     <string name="set_sleeptimer_label">Set sleep timer</string>
@@ -1746,12 +1719,24 @@
     <string name="backup_password_remove">Remove password</string>
     <string name="backup_password_mismatch">The two passwords don\'t match.</string>
     <string name="backup_moving_heading">Other apps</string>
-    <string name="backup_opml">OPML and other exports</string>
+    <!-- 1.0.36: moved here from AntennaPod's Import/export page -->
+    <string name="backup_exports_heading">Exports</string>
+    <string name="export_shows_opml">Shows for another podcast app</string>
+    <string name="export_shows_html">Shows as a web page</string>
+    <string name="export_favourites_html">Favourites as a web page</string>
+    <!-- 1.0.36: told once, to anyone who had AntennaPod's automatic database export on -->
+    <string name="old_export_title">Your automatic export has stopped</string>
+    <string name="old_export_message">Zennor used to save a copy of its database to your folder every 3 days. That was part of an old page that has now gone. The copies it made are still in your folder, and Restore can open them.\n\nAutomatic backups do the same job and save more, including your Smart Plays and settings. They\'re off until you turn them on.</string>
+    <string name="old_export_message_on">Zennor used to save a copy of its database to your folder every 3 days. That was part of an old page that has now gone. The copies it made are still in your folder, and Restore can open them.\n\nYour automatic backups are already on. They do the same job and save more, so there\'s nothing you need to do.</string>
+    <string name="old_export_show">Show me</string>
+    <string name="old_export_later">Not now</string>
+    <string name="old_export_test">Say the old automatic export has stopped</string>
     <string name="import_failed">That didn\'t work: %1$s</string>
     <string name="import_unknown_file">Zennor can\'t read this file. Pick a Zennor or AntennaPod backup, a BeyondPod .bpbak or an OPML file.</string>
     <string name="restore_title">Restore this backup?</string>
     <string name="restore_message">Zennor backup from %1$s (Zennor %2$s)\n\n%3$s\n\nThis replaces everything in Zennor on this phone, then Zennor restarts. Downloaded episodes aren\'t in backups; they download again as usual.</string>
     <string name="restore_button">Restore</string>
+    <string name="restore_zennor_database_title">Restore this Zennor database?</string>
     <string name="restore_antennapod_title">Import this AntennaPod backup?</string>
     <string name="restore_antennapod_message">%1$s, with played episodes, positions and favourites.\n\nThis replaces the shows in Zennor on this phone, then Zennor restarts. Your Smart Plays and settings stay.</string>
     <string name="restore_antennapod_button">Import</string>
@@ -2024,6 +2009,7 @@
     <string name="help_words_night">dark mode, night, dark, colour, color, palette</string>
     <string name="help_words_wallpaper">wallpaper, colour, color, palette, match</string>
     <string name="help_words_language">language, english, translate</string>
+    <string name="help_words_exports">opml, html, export, share, list, file, another app</string>
     <string name="help_words_backup">backup, back up, restore, save, new phone, export, import, file</string>
     <string name="help_words_welcome">tour, welcome, intro, start, how to, beginner</string>
     <string name="help_words_moving">beyondpod, pocket casts, podcast addict, import, opml, switch, move</string>

@@ -255,6 +255,11 @@ public final class HelpIndex {
                 R.string.tune_title, R.string.tune_look);
         setting(R.string.tune_import_export, R.string.help_words_backup, OPEN_TUNE,
                 R.string.tune_title, R.string.tune_backup);
+        for (int export : new int[] {R.string.export_shows_opml, R.string.export_shows_html,
+            R.string.export_favourites_html}) {
+            setting(export, R.string.help_words_exports, OPEN_BACKUP,
+                    R.string.tune_title, R.string.tune_backup, R.string.tune_import_export);
+        }
         setting(R.string.tune_welcome, R.string.help_words_welcome, OPEN_WELCOME,
                 R.string.tune_title, R.string.tune_help);
         setting(R.string.moving_title, R.string.help_words_moving, OPEN_TUNE,
@@ -265,16 +270,16 @@ public final class HelpIndex {
 
     private void addAdvancedSettings() {
         String advanced = path(R.string.tune_title, R.string.tune_advanced);
-        String downloads = advanced + separator + page(R.xml.preferences_downloads);
+        String downloads = path(R.string.tune_title, R.string.tune_downloads, R.string.tune_storage);
         String userInterface = advanced + separator + page(R.xml.preferences_user_interface);
         parse(R.xml.preferences, advanced);
         parse(R.xml.preferences_user_interface, userInterface);
         parse(R.xml.preferences_swipe, userInterface + separator + page(R.xml.preferences_swipe));
         parse(R.xml.preferences_playback, path(R.string.tune_title, R.string.tune_controls, R.string.tune_playback));
         parse(R.xml.preferences_downloads, downloads);
-        parse(R.xml.preferences_autodownload, downloads + separator + page(R.xml.preferences_autodownload));
+        parse(R.xml.preferences_autodownload,
+                path(R.string.tune_title, R.string.tune_downloads, R.string.tune_auto_download));
         parse(R.xml.preferences_auto_deletion, downloads + separator + page(R.xml.preferences_auto_deletion));
-        parse(R.xml.preferences_import_export, advanced + separator + page(R.xml.preferences_import_export));
     }
 
     private String page(int screen) {

@@ -58,7 +58,6 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import de.danoeh.antennapod.playback.service.PlaybackController;
 import de.danoeh.antennapod.storage.databasemaintenanceservice.DatabaseMaintenanceWorker;
-import de.danoeh.antennapod.storage.importexport.AutomaticDatabaseExportWorker;
 import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.storage.database.DBReader;
@@ -82,6 +81,7 @@ import de.danoeh.antennapod.smartplay.app.WelcomeActivity;
 import de.danoeh.antennapod.smartplay.worlds.WorldPages;
 import de.danoeh.antennapod.smartplay.app.YonderBackupWorker;
 import de.danoeh.antennapod.smartplay.app.CarModeAutoOpener;
+import de.danoeh.antennapod.smartplay.app.OldExport;
 import de.danoeh.antennapod.storage.preferences.ControlsPreferences;
 import de.danoeh.antennapod.ui.appstartintent.MainActivityStarter;
 import de.danoeh.antennapod.ui.appstartintent.MediaButtonStarter;
@@ -251,7 +251,6 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
         bottomSheetBackPressedCallback = new BottomSheetBackPressedCallback(false, sheetBehavior, bottomSheet);
 
         FeedUpdateManager.getInstance().restartUpdateAlarm(this, false);
-        AutomaticDatabaseExportWorker.enqueueIfNeeded(this, false);
         YonderBackupWorker.schedule(this, false);
         if (savedInstanceState == null) {
             WelcomeActivity.maybeShow(this);
@@ -760,6 +759,7 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
         }
         RadioDataQuestion.showWaiting(this);
         FolderAccess.showAfterRestore(this);
+        OldExport.showOnce(this, shownWorld());
     }
 
     /** 1.0.31: opens the picker at a folder Zennor needs permission to read again. */
@@ -796,6 +796,7 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
             streamQuestion.dismiss();
         }
         RadioDataQuestion.close(this);
+        OldExport.close(this);
         super.onDestroy();
     }
 
@@ -906,6 +907,15 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
         jumpToWorld(world);
         openWorld(world);
         loadChildFragment(FeedItemlistFragment.newInstance(feedId));
+    }
+
+    /** 1.0.36: opens a page of Tune's, in the colours of the world that's showing. */
+    public void openPage(Fragment page) {
+        sheetBehavior.setState(BottomSheetBehavior.STATE_COLLAPSED);
+        if (!worldsHidden()) {
+            openWorld(shownWorld());
+        }
+        loadChildFragment(page);
     }
 
     /** 1.0.23: opening the player from the worlds leaves the playing world's page under it. */

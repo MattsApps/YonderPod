@@ -29,7 +29,7 @@ public class FavoritesWriter {
 
         InputStream templateStream = context.getAssets().open("html-export-template.html");
         String template = IOUtils.toString(templateStream, UTF_8);
-        template = template.replaceAll("\\{TITLE\\}", "Favorites");
+        template = template.replaceAll("\\{TITLE\\}", "favourites");
         String[] templateParts = template.split("\\{FEEDS\\}");
 
         InputStream favTemplateStream = context.getAssets().open(FAVORITE_TEMPLATE);
@@ -84,12 +84,16 @@ public class FavoritesWriter {
 
     private static void writeFeed(Writer writer, Feed feed, String feedTemplate) throws IOException {
         String feedInfo = feedTemplate
-                .replace("{FEED_IMG}", feed.getImageUrl())
-                .replace("{FEED_TITLE}", feed.getTitle())
-                .replace("{FEED_LINK}", feed.getLink())
-                .replace("{FEED_WEBSITE}", feed.getDownloadUrl());
+                .replace("{FEED_IMG}", orEmpty(feed.getImageUrl()))
+                .replace("{FEED_TITLE}", orEmpty(feed.getTitle()))
+                .replace("{FEED_LINK}", orEmpty(feed.getLink()))
+                .replace("{FEED_WEBSITE}", orEmpty(feed.getDownloadUrl()));
 
         writer.append(feedInfo);
+    }
+
+    private static String orEmpty(String text) {
+        return text != null ? text : "";
     }
 
     private static void writeFavoriteItem(Writer writer, FeedItem item, String favoriteTemplate) throws IOException {

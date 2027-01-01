@@ -92,17 +92,17 @@ final class TipMark {
         mark.setText(R.string.yonder_wordmark);
         if (BuildConfig.OWN_PHONE) {
             mark.setOnLongClickListener(v -> {
-                testMenu(mark.getContext());
+                testMenu(fragment, mark.getContext());
                 return true;
             });
         }
     }
 
     /** 1.0.27: Matt's own phone only (-PownPhone): "tip me" as testers see it, or back to always "Zennor". */
-    private static void testMenu(Context context) {
+    private static void testMenu(Fragment fragment, Context context) {
         CharSequence[] choices = {context.getString(R.string.tip_test_jump),
             context.getString(R.string.tip_test_year_out), context.getString(R.string.tip_test_normal),
-            context.getString(R.string.radio_data_test)};
+            context.getString(R.string.radio_data_test), context.getString(R.string.old_export_test)};
         new MaterialAlertDialogBuilder(context)
                 .setTitle(R.string.tip_test_title)
                 .setItems(choices, (dialog, which) -> {
@@ -110,6 +110,11 @@ final class TipMark {
                         Tip.testJumpMonth(context);
                     } else if (which == 1) {
                         Tip.testYearRanOut(context);
+                    } else if (which == 4) {
+                        if (fragment.getActivity() instanceof MainActivity) {
+                            OldExport.test((MainActivity) fragment.getActivity(), fragment instanceof WorldSurface
+                                    ? ((WorldSurface) fragment).world() : WorldSurface.PODCASTS);
+                        }
                     } else if (which == 3) {
                         UserPreferences.setAllowMobileRadio(false);
                         UserPreferences.setAllowMobileRecording(false);

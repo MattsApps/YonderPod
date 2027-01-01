@@ -19,21 +19,16 @@ import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.ui.common.IntentUtils;
 import de.danoeh.antennapod.ui.preferences.screen.AnimatedPreferenceFragment;
 import de.danoeh.antennapod.ui.preferences.screen.ParentalControlDialog;
-import de.danoeh.antennapod.ui.preferences.screen.about.AboutFragment;
 import de.danoeh.antennapod.ui.preferences.screen.bugreport.BugReportFragment;
 
 
 public class MainPreferencesFragment extends AnimatedPreferenceFragment {
 
     private static final String PREF_SCREEN_USER_INTERFACE = "prefScreenInterface";
-    private static final String PREF_SCREEN_PLAYBACK = "prefScreenPlayback";
-    private static final String PREF_SCREEN_DOWNLOADS = "prefScreenDownloads";
-    private static final String PREF_SCREEN_IMPORT_EXPORT = "prefScreenImportExport";
     private static final String PREF_DOCUMENTATION = "prefDocumentation";
     private static final String PREF_VIEW_FORUM = "prefViewForum";
     private static final String PREF_SEND_BUG_REPORT = "prefSendBugReport";
     private static final String PREF_CATEGORY_PROJECT = "project";
-    private static final String PREF_ABOUT = "prefAbout";
     private static final String PREF_NOTIFICATION = "notifications";
     private static final String PREF_CONTRIBUTE = "prefContribute";
     private static final String PREF_SCREEN_PARENTAL_CONTROL = "prefScreenParentalControl";
@@ -55,6 +50,7 @@ public class MainPreferencesFragment extends AnimatedPreferenceFragment {
             findPreference(PREF_VIEW_FORUM).setVisible(false);
             findPreference(PREF_CONTRIBUTE).setVisible(false);
             findPreference(PREF_SEND_BUG_REPORT).setVisible(false);
+            findPreference(PREF_CATEGORY_PROJECT).setVisible(false);
         } else if (packageHash == -1190467065) {
             Preference debugNotice = new Preference(getContext());
             debugNotice.setIcon(R.drawable.ic_info_white);
@@ -86,30 +82,10 @@ public class MainPreferencesFragment extends AnimatedPreferenceFragment {
             ((PreferenceActivity) getActivity()).openScreen(R.xml.preferences_user_interface);
             return true;
         });
-        findPreference(PREF_SCREEN_PLAYBACK).setOnPreferenceClickListener(preference -> {
-            ((PreferenceActivity) getActivity()).openScreen(R.xml.preferences_playback);
-            return true;
-        });
-        findPreference(PREF_SCREEN_DOWNLOADS).setOnPreferenceClickListener(preference -> {
-            ((PreferenceActivity) getActivity()).openScreen(R.xml.preferences_downloads);
-            return true;
-        });
-        findPreference(PREF_SCREEN_IMPORT_EXPORT).setOnPreferenceClickListener(preference -> {
-            ((PreferenceActivity) getActivity()).openScreen(R.xml.preferences_import_export);
-            return true;
-        });
         findPreference(PREF_NOTIFICATION).setOnPreferenceClickListener(preference -> {
             ((PreferenceActivity) getActivity()).openScreen(R.xml.preferences_notifications);
             return true;
         });
-        findPreference(PREF_ABOUT).setOnPreferenceClickListener(
-                preference -> {
-                    getParentFragmentManager().beginTransaction()
-                            .replace(R.id.settingsContainer, new AboutFragment())
-                            .addToBackStack(getString(R.string.about_pref)).commit();
-                    return true;
-                }
-        );
         findPreference(PREF_DOCUMENTATION).setOnPreferenceClickListener(preference -> {
             IntentUtils.openInBrowser(getContext(), getString(R.string.yonder_source_url));
             return true;
@@ -155,16 +131,16 @@ public class MainPreferencesFragment extends AnimatedPreferenceFragment {
 
         config.index(R.xml.preferences_user_interface)
                 .addBreadcrumb(PreferenceActivity.getTitleOfPage(R.xml.preferences_user_interface));
+        // 1.0.36: these pages are Tune's, and a result opens them as Tune does.
         config.index(R.xml.preferences_playback)
-                .addBreadcrumb(PreferenceActivity.getTitleOfPage(R.xml.preferences_playback));
+                .addBreadcrumb(R.string.tune_title)
+                .addBreadcrumb(R.string.tune_playback);
         config.index(R.xml.preferences_downloads)
-                .addBreadcrumb(PreferenceActivity.getTitleOfPage(R.xml.preferences_downloads));
-        config.index(R.xml.preferences_import_export)
-                .addBreadcrumb(PreferenceActivity.getTitleOfPage(R.xml.preferences_import_export));
+                .addBreadcrumb(R.string.tune_title)
+                .addBreadcrumb(R.string.tune_storage);
         config.index(R.xml.preferences_autodownload)
-                .addBreadcrumb(PreferenceActivity.getTitleOfPage(R.xml.preferences_downloads))
-                .addBreadcrumb(R.string.automation)
-                .addBreadcrumb(PreferenceActivity.getTitleOfPage(R.xml.preferences_autodownload));
+                .addBreadcrumb(R.string.tune_title)
+                .addBreadcrumb(R.string.tune_auto_download);
         config.index(R.xml.preferences_notifications)
                 .addBreadcrumb(PreferenceActivity.getTitleOfPage(R.xml.preferences_notifications));
         config.index(R.xml.feed_settings)

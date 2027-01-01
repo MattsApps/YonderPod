@@ -132,9 +132,11 @@ public final class ImportFlow {
                 ? context.getString(R.string.restore_antennapod_message, countLine)
                 : context.getString(R.string.restore_message, date, summary.appVersion, countLine);
         new MaterialAlertDialogBuilder(context)
-                .setTitle(antennaPod ? R.string.restore_antennapod_title : R.string.restore_title)
+                .setTitle(summary.zennorDatabase ? R.string.restore_zennor_database_title
+                        : antennaPod ? R.string.restore_antennapod_title : R.string.restore_title)
                 .setMessage(message)
-                .setPositiveButton(antennaPod ? R.string.restore_antennapod_button : R.string.restore_button,
+                .setPositiveButton(antennaPod && !summary.zennorDatabase
+                                ? R.string.restore_antennapod_button : R.string.restore_button,
                         (dialog, which) -> restore(fragment, summary))
                 .setNegativeButton(R.string.yonder_button_cancel, (dialog, which) -> YonderBackup.discard(summary))
                 .setOnCancelListener(dialog -> YonderBackup.discard(summary))

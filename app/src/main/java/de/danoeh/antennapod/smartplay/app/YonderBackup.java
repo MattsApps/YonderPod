@@ -7,6 +7,7 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteException;
 import android.net.Uri;
+import android.provider.OpenableColumns;
 import android.util.Log;
 
 import androidx.annotation.Nullable;
@@ -33,6 +34,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.zip.ZipEntry;
@@ -45,6 +47,7 @@ import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.playback.base.CantPlay;
 import de.danoeh.antennapod.smartplay.backup.BackupCrypto;
 import de.danoeh.antennapod.smartplay.download.DownloadMode;
+import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.storage.database.PodDBAdapter;
 import de.danoeh.antennapod.storage.importexport.DatabaseExporter;
 
@@ -62,6 +65,7 @@ public final class YonderBackup {
             RECORDINGS_DB);
     private static final Set<String> SKIPPED_PREF_KEYS = new HashSet<>(Arrays.asList(
             "prefDataFolder", "prefAutomaticExportFolder"));
+    private static final String BYTE_ORDER_MARK = "\uFEFF";
     private static final byte[] ZIP_HEADER = {0x50, 0x4b, 0x03, 0x04};
     private static final byte[] SQLITE_HEADER = "SQLite format 3".getBytes(StandardCharsets.US_ASCII);
 
@@ -89,6 +93,9 @@ public final class YonderBackup {
         public int stations;
         public int recordings;
         public boolean encrypted;
+        /** 1.0.36: an AntennaPod-style database that Zennor itself saved (the old Import/export page). */
+        public boolean zennorDatabase;
+        boolean recordedShows;
         File folder;
         File original;
     }
@@ -280,11 +287,17 @@ public final class YonderBackup {
             }
             return Kind.UNKNOWN;
         }
-        String text = new String(header, StandardCharsets.UTF_8).trim().toLowerCase();
-        if (text.startsWith("<?xml") || text.startsWith("<opml")) {
-            return Kind.OPML;
+        return looksLikeXml(header) ? Kind.OPML : Kind.UNKNOWN;
+    }
+
+    /** 1.0.36: also after a byte order mark or a comment, which the old Import/export page took. */
+    static boolean looksLikeXml(byte[] header) {
+        String text = new String(header, StandardCharsets.UTF_8);
+        if (text.startsWith(BYTE_ORDER_MARK)) {
+            text = text.substring(BYTE_ORDER_MARK.length());
         }
-        return Kind.UNKNOWN;
+        text = text.trim().toLowerCase(Locale.ROOT);
+        return text.startsWith("<?xml") || text.startsWith("<opml") || text.startsWith("<!--");
     }
 
     private static boolean startsWith(byte[] data, byte[] prefix) {
@@ -313,6 +326,7 @@ public final class YonderBackup {
             FileUtils.copyFile(original, new File(databases, PodDBAdapter.DATABASE_NAME));
             summary.created = original.lastModified();
             count(databases, summary);
+            summary.zennorDatabase = summary.stations > 0 || summary.recordedShows || isZennorName(context, uri);
             return summary;
         }
         File zip = original;
@@ -378,6 +392,8 @@ public final class YonderBackup {
                         + " WHERE " + PodDBAdapter.KEY_FEED + " IN (SELECT " + PodDBAdapter.KEY_ID + " FROM "
                         + PodDBAdapter.TABLE_NAME_FEEDS + " WHERE " + PodDBAdapter.KEY_DOWNLOAD_URL + " = ?)",
                         Feed.RADIO_DOWNLOAD_URL);
+                summary.recordedShows = number(db, "SELECT COUNT(*) FROM " + PodDBAdapter.TABLE_NAME_FEEDS
+                        + " WHERE " + PodDBAdapter.KEY_DOWNLOAD_URL + " LIKE ?", Feed.RECORDINGS_URL_PREFIX + "%") > 0;
             } catch (SQLiteException e) {
                 summary.shows = 0;
             }
@@ -423,8 +439,10 @@ public final class YonderBackup {
             throw new TooNewException();
         }
         if (summary.kind == Kind.ANTENNAPOD) {
-            // 1.0.25: shows are worked out again from their own AntennaPod settings at the next start.
-            DownloadSettingsRepository.forgetForAntennaPodRestore(context);
+            if (!summary.zennorDatabase || !sameShows(main)) {
+                // 1.0.25: shows are worked out again from their own AntennaPod settings at the next start.
+                DownloadSettingsRepository.forgetForAntennaPodRestore(context);
+            }
         }
         Set<Long> downloadAgain = forgetMissingDownloads(main);
         if (smartPlays.exists()) {
@@ -456,6 +474,48 @@ public final class YonderBackup {
         FolderAccess.noteRestored(context);
         FileUtils.deleteQuietly(summary.folder);
         FileUtils.touch(new File(context.getFilesDir(), UPDATE_AFTER_RESTORE));
+    }
+
+    private static boolean isZennorName(Context context, Uri uri) {
+        try (Cursor cursor = context.getContentResolver().query(uri, new String[] {OpenableColumns.DISPLAY_NAME},
+                null, null, null)) {
+            String name = cursor != null && cursor.moveToFirst() ? cursor.getString(0) : null;
+            return name != null && (name.startsWith("Zennor-database") || name.startsWith("Yonder-database"));
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    /**
+     * 1.0.36: whether the shows in a database Zennor saved are the ones here, under the same numbers, so the download
+     * settings here still belong to them. A show's address can change, so its title counts too.
+     */
+    private static boolean sameShows(File main) throws IOException {
+        Map<Long, Feed> here = new HashMap<>();
+        for (Feed feed : DBReader.getFeedList()) {
+            here.put(feed.getId(), feed);
+        }
+        int same = 0;
+        try (SQLiteDatabase db = SQLiteDatabase.openDatabase(main.getPath(), null, SQLiteDatabase.OPEN_READONLY);
+                Cursor cursor = db.rawQuery("SELECT " + PodDBAdapter.KEY_ID + ", " + PodDBAdapter.KEY_DOWNLOAD_URL
+                        + ", " + PodDBAdapter.KEY_TITLE + " FROM " + PodDBAdapter.TABLE_NAME_FEEDS, null)) {
+            while (cursor.moveToNext()) {
+                Feed feed = here.get(cursor.getLong(0));
+                if (feed == null) {
+                    continue;
+                }
+                String url = cursor.getString(1);
+                String title = cursor.getString(2);
+                if (!(url != null && url.equals(feed.getDownloadUrl()))
+                        && !(title != null && title.equals(feed.getFeedTitle()))) {
+                    return false;
+                }
+                same++;
+            }
+        } catch (SQLiteException e) {
+            throw new IOException(e);
+        }
+        return same > 0;
     }
 
     static boolean takeUpdateAfterRestore(Context context) {

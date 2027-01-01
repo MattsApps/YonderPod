@@ -10,6 +10,7 @@ import androidx.work.WorkManager;
 
 import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.smartplay.app.DeletedShows;
+import de.danoeh.antennapod.smartplay.app.OldExport;
 import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.storage.database.DBWriter;
 import de.danoeh.antennapod.system.CrashReportWriter;
@@ -205,6 +206,9 @@ public class PreferenceUpgrader {
         }
         if (oldVersion < 4010029) {
             KeptPalettes.keep(context);
+        }
+        if (oldVersion < 4010037) {
+            OldExport.stop(context);
         }
     }
 

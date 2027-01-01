@@ -59,7 +59,6 @@ public class PreferenceActivity extends ToolbarActivity implements SearchPrefere
     public static final String OPEN_AUTO_DOWNLOAD_SCREEN = "OpenAutoDownloadScreen";
     public static final String OPEN_DOWNLOADS_SCREEN = "OpenDownloadsScreen";
     public static final String OPEN_PLAYBACK_SCREEN = "OpenPlaybackScreen";
-    public static final String OPEN_IMPORT_EXPORT = "OpenImportExport";
     public static final String OPEN_ABOUT = "OpenAbout";
     public static final String OPEN_SCREEN = "OpenScreen";
     public static final String HIGHLIGHT_KEY = "HighlightKey";
@@ -209,8 +208,6 @@ public class PreferenceActivity extends ToolbarActivity implements SearchPrefere
             return getPreferenceScreen(R.xml.preferences_downloads);
         } else if (intent.getBooleanExtra(OPEN_PLAYBACK_SCREEN, false)) {
             return getPreferenceScreen(R.xml.preferences_playback);
-        } else if (intent.getBooleanExtra(OPEN_IMPORT_EXPORT, false)) {
-            return getPreferenceScreen(R.xml.preferences_import_export);
         } else if (intent.getBooleanExtra(OPEN_ABOUT, false)) {
             return new AboutFragment();
         }
@@ -224,8 +221,6 @@ public class PreferenceActivity extends ToolbarActivity implements SearchPrefere
             prefFragment = new UserInterfacePreferencesFragment();
         } else if (screen == R.xml.preferences_downloads) {
             prefFragment = new DownloadsPreferencesFragment();
-        } else if (screen == R.xml.preferences_import_export) {
-            prefFragment = new ImportExportPreferencesFragment();
         } else if (screen == R.xml.preferences_autodownload) {
             prefFragment = new AutoDownloadPreferencesFragment();
         } else if (screen == R.xml.preferences_playback) {
@@ -249,8 +244,6 @@ public class PreferenceActivity extends ToolbarActivity implements SearchPrefere
             return R.string.pref_automatic_download_title;
         } else if (preferences == R.xml.preferences_playback) {
             return R.string.playback_pref;
-        } else if (preferences == R.xml.preferences_import_export) {
-            return R.string.import_export_pref;
         } else if (preferences == R.xml.preferences_user_interface) {
             return R.string.user_interface_label;
         } else if (preferences == R.xml.preferences_notifications) {

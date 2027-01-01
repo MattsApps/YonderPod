@@ -435,6 +435,8 @@ public class Media3PlaybackService extends MediaLibraryService {
                     endLivePause(false);
                 }
                 super.stop();
+                // 1.0.36: a stopped player still marked as "play" took the next play/pause press as a pause.
+                super.setPlayWhenReady(false);
             }
 
             @Override
@@ -974,6 +976,7 @@ public class Media3PlaybackService extends MediaLibraryService {
             if (currentPlayable != null && !currentPlayable.isLiveRadio()) {
                 noteEnd("Playback error " + error.getErrorCodeName() + ", " + error.getCause());
             }
+            exoPlayer.setPlayWhenReady(false); // 1.0.36: as stop does, so the next press plays
             if (liveBuffer != null) {
                 Log.e(TAG, "Live pause: the buffer couldn't be played", error);
                 endLivePause(false);
@@ -1753,6 +1756,9 @@ public class Media3PlaybackService extends MediaLibraryService {
         }
         if (live != null && player != null) {
             switchItem(live);
+        }
+        if (!resume && exoPlayer != null) {
+            exoPlayer.setPlayWhenReady(false); // 1.0.36: as stop does, so the next press plays
         }
         updateLiveBehind(true);
     }

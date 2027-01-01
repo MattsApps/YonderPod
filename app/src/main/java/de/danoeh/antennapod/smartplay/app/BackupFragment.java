@@ -34,7 +34,6 @@ import java.util.List;
 
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.smartplay.backup.BackupFiles;
-import de.danoeh.antennapod.ui.screen.preferences.PreferenceActivity;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.core.Completable;
 import io.reactivex.rxjava3.core.Single;
@@ -80,6 +79,15 @@ public class BackupFragment extends Fragment {
                     ImportFlow.open(this, uri);
                 }
             });
+    private final ActivityResultLauncher<String> exportOpml = registerForActivityResult(
+            new ActivityResultContracts.CreateDocument(ShowExports.MIME_OPML),
+            uri -> ShowExports.save(this, uri, ShowExports.Kind.OPML));
+    private final ActivityResultLauncher<String> exportHtml = registerForActivityResult(
+            new ActivityResultContracts.CreateDocument(ShowExports.MIME_HTML),
+            uri -> ShowExports.save(this, uri, ShowExports.Kind.HTML));
+    private final ActivityResultLauncher<String> exportFavourites = registerForActivityResult(
+            new ActivityResultContracts.CreateDocument(ShowExports.MIME_HTML),
+            uri -> ShowExports.save(this, uri, ShowExports.Kind.FAVOURITES));
     private final ActivityResultLauncher<Uri> pickFolder = registerForActivityResult(
             new ActivityResultContracts.OpenDocumentTree(), this::folderChosen);
 
@@ -174,12 +182,14 @@ public class BackupFragment extends Fragment {
         row(sections, R.string.backup_beyondpod, getString(R.string.backup_beyondpod_value),
                 () -> pickRestore.launch(new String[] {"*/*"}));
         row(sections, R.string.moving_title, "", () -> TendRows.open(this, new MovingFragment()));
-        row(sections, R.string.backup_opml, "", () -> {
-            Intent intent = new Intent(requireContext(), PreferenceActivity.class);
-            intent.putExtra(ThemeSwitcher.KEY_SHEET_WORLD, ThemeSwitcher.sheetWorld(this));
-            intent.putExtra(PreferenceActivity.OPEN_IMPORT_EXPORT, true);
-            startActivity(intent);
-        });
+
+        heading(sections, R.string.backup_exports_heading);
+        row(sections, R.string.export_shows_opml, getString(R.string.opml),
+                () -> ShowExports.choose(this, exportOpml, ShowExports.Kind.OPML));
+        row(sections, R.string.export_shows_html, getString(R.string.html),
+                () -> ShowExports.choose(this, exportHtml, ShowExports.Kind.HTML));
+        row(sections, R.string.export_favourites_html, getString(R.string.html),
+                () -> ShowExports.choose(this, exportFavourites, ShowExports.Kind.FAVOURITES));
     }
 
     private void listRecent(LinearLayout recent) {
