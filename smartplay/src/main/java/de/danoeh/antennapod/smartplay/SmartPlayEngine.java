@@ -203,8 +203,13 @@ public class SmartPlayEngine {
         int target = definition.getTargetLength();
         List<SmartPlayRule> rules = definition.getRules();
         List<Map<Long, Integer>> perShowCounts = new ArrayList<>();
+        // 1.0.37: an Oldest rule's order is worked out once, over everything it could pick, so that 20 rules of 1
+        // pick in the same order as one rule of 20.
+        List<List<SmartPlayEpisode>> candidatesPerRule = new ArrayList<>();
         for (int i = 0; i < rules.size(); i++) {
             perShowCounts.add(new HashMap<>());
+            candidatesPerRule.add(rules.get(i).getOrder() == SmartPlayRule.Order.OLDEST
+                    ? LongestOnPhone.sort(eligible(rules.get(i), candidates, used)) : candidates);
         }
         boolean progress = true;
         while (picked.size() < target && progress) {
@@ -215,7 +220,8 @@ public class SmartPlayEngine {
                 if (wanted <= 0) {
                     break;
                 }
-                List<SmartPlayEpisode> chosen = pick(rule, candidates, used, wanted, perShowCounts.get(i));
+                List<SmartPlayEpisode> chosen = pick(rule, candidatesPerRule.get(i), used, wanted,
+                        perShowCounts.get(i));
                 for (SmartPlayEpisode episode : chosen) {
                     used.add(episode.getId());
                     picked.add(episode);
@@ -228,17 +234,22 @@ public class SmartPlayEngine {
         return picked;
     }
 
-    private List<SmartPlayEpisode> pick(SmartPlayRule rule, List<SmartPlayEpisode> candidates,
-                                        Set<Long> used, int wanted, Map<Long, Integer> perShowCount) {
+    private static List<SmartPlayEpisode> eligible(SmartPlayRule rule, List<SmartPlayEpisode> candidates,
+                                                   Set<Long> used) {
         List<SmartPlayEpisode> eligible = new ArrayList<>();
         for (SmartPlayEpisode episode : candidates) {
             if (episode.isAvailable() && !used.contains(episode.getId()) && rule.covers(episode)) {
                 eligible.add(episode);
             }
         }
+        return eligible;
+    }
+
+    private List<SmartPlayEpisode> pick(SmartPlayRule rule, List<SmartPlayEpisode> candidates,
+                                        Set<Long> used, int wanted, Map<Long, Integer> perShowCount) {
+        List<SmartPlayEpisode> eligible = eligible(rule, candidates, used);
         switch (rule.getOrder()) {
-            case OLDEST:
-                eligible.sort(OLDEST_FIRST);
+            case OLDEST: // already in order, from LongestOnPhone
                 break;
             case RANDOM:
                 eligible.sort(Comparator.comparingLong(SmartPlayEpisode::getId));

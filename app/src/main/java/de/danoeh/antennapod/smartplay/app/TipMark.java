@@ -18,6 +18,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import de.danoeh.antennapod.BuildConfig;
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.activity.MainActivity;
+import de.danoeh.antennapod.smartplay.SmartPlayLists;
 import de.danoeh.antennapod.storage.preferences.RadioPreferences;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
 
@@ -102,7 +103,8 @@ final class TipMark {
     private static void testMenu(Fragment fragment, Context context) {
         CharSequence[] choices = {context.getString(R.string.tip_test_jump),
             context.getString(R.string.tip_test_year_out), context.getString(R.string.tip_test_normal),
-            context.getString(R.string.radio_data_test), context.getString(R.string.old_export_test)};
+            context.getString(R.string.radio_data_test), context.getString(R.string.old_export_test),
+            context.getString(R.string.starter_smart_play_test)};
         new MaterialAlertDialogBuilder(context)
                 .setTitle(R.string.tip_test_title)
                 .setItems(choices, (dialog, which) -> {
@@ -110,6 +112,9 @@ final class TipMark {
                         Tip.testJumpMonth(context);
                     } else if (which == 1) {
                         Tip.testYearRanOut(context);
+                    } else if (which == 5) {
+                        SmartPlayStore.getInstance(context).insert(SmartPlayLists.stuff());
+                        SmartPlayQueueManager.getInstance().onSmartPlaysChanged();
                     } else if (which == 4) {
                         if (fragment.getActivity() instanceof MainActivity) {
                             OldExport.test((MainActivity) fragment.getActivity(), fragment instanceof WorldSurface

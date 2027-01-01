@@ -84,6 +84,15 @@
         </com.google.android.material.chip.ChipGroup>
 
         <TextView
+            android:id="@+id/rule_order_note"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="4dp"
+            android:textAppearance="@style/TextAppearance.WildInk.Detail"
+            android:textSize="14sp"
+            android:visibility="gone" />
+
+        <TextView
             android:id="@+id/rule_books_note"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

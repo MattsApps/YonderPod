@@ -552,6 +552,10 @@
     <string name="smartplay_order_latest">Latest</string>
     <string name="smartplay_order_oldest">Oldest</string>
     <string name="smartplay_order_random">Random</string>
+    <string name="smartplay_order_latest_note">The newest release</string>
+    <string name="smartplay_order_oldest_note">The one that\'s been on your phone longest</string>
+    <string name="smartplay_order_oldest_files_note">The next one in order</string>
+    <string name="smartplay_order_random_note">Any episode, picked by chance</string>
     <plurals name="smartplay_episode_count">
         <item quantity="one">%d episode</item>
         <item quantity="other">%d episodes</item>
@@ -1466,7 +1470,7 @@
         <item quantity="other">%1$s is used in %2$s. Deleting it removes those rules too.</item>
     </plurals>
     <string name="category_delete_smart_play">%2$s only plays %1$s, so deleting %1$s deletes %2$s too.</string>
-    <string name="category_delete_last_smart_play">It\'s your only Smart Play, so Zennor will start a new one that plays the latest from every show.</string>
+    <string name="category_delete_last_smart_play">It\'s your only Smart Play, so Zennor will start a new one that plays every show, starting with what\'s been on your phone longest.</string>
     <string name="category_delete_never">%2$s never includes %1$s. Delete it and those shows could start playing there.</string>
     <string name="category_change_failed">That didn\'t work. Please try again.</string>
     <string name="tend_count_many">99+</string>
@@ -1731,6 +1735,7 @@
     <string name="old_export_show">Show me</string>
     <string name="old_export_later">Not now</string>
     <string name="old_export_test">Say the old automatic export has stopped</string>
+    <string name="starter_smart_play_test">Add the starter Smart Play</string>
     <string name="import_failed">That didn\'t work: %1$s</string>
     <string name="import_unknown_file">Zennor can\'t read this file. Pick a Zennor or AntennaPod backup, a BeyondPod .bpbak or an OPML file.</string>
     <string name="restore_title">Restore this backup?</string>
@@ -2092,7 +2097,7 @@
     <string name="help_topic_detours">Playing something else for a while</string>
     <string name="help_about_detours">Play an episode from a show page, search or elsewhere and it plays straight away without joining any playlist. When it ends, Zennor goes back to the episode it interrupted, then the Smart Play carries on. It waits for you if you pause it, until you start something else.</string>
     <string name="help_topic_smart_play_build">Building a Smart Play</string>
-    <string name="help_about_smart_play_build">Rules made of an order, a count and a source; adding, reordering and saving them.</string>
+    <string name="help_about_smart_play_build">Each rule has an order, a number of episodes, and where to take them from. Add as many as you like and drag them into order. Latest plays the newest release first, so it suits news and anything that goes out of date. Oldest plays what\'s been on your phone longest, so nothing gets left behind, and a show you download in order plays in order. If a rule covers several shows, the same one won\'t play twice in a row while another is waiting. If you pick one show, its episodes stay together. Episodes you stream aren\'t on your phone, so under Oldest those shows take turns, spread among your downloads. Random picks any episode by chance.</string>
     <string name="help_topic_smart_play_priority">Priority shows and exclusions</string>
     <string name="help_about_smart_play_priority">Shows that always go first, shows that never play, and the most episodes from one show. Never in this Smart Play blocks a show completely. Leave out of this rule only affects that rule, so another rule can still pick it.</string>
     <string name="help_topic_playlist">The playlist</string>

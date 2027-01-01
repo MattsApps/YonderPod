@@ -28,6 +28,15 @@ done
   echo "==== Playlist (in order) ===="
   sqlite3 -header -column "$T/Antennapod.db" "select q.id as slot, i.id as item, m.id as media, f.id as feed, substr(f.title,1,30) as show, substr(i.title,1,40) as episode, m.position/60000 as pos_min, i.read as played from Queue q join FeedItems i on i.id = q.feeditem left join FeedMedia m on m.feeditem = i.id left join Feeds f on f.id = i.feed order by q.id;"
   echo
+  echo "==== Smart play rules ===="
+  sqlite3 "$T/smartplay.db" "select id || ' ' || name || ': ' || definition from smart_plays order by position;"
+  echo
+  echo "==== Unplayed downloads, longest on the phone first (1.0.37) ===="
+  sqlite3 -header -column "$T/Antennapod.db" "select i.id as item, f.id as feed, substr(f.title,1,30) as show, substr(i.title,1,40) as episode, datetime(m.downloaded/1000,'unixepoch','localtime') as on_phone_since, date(i.pubDate/1000,'unixepoch','localtime') as released, m.position/60000 as pos_min, f.tags as categories from FeedItems i join FeedMedia m on m.feeditem = i.id join Feeds f on f.id = i.feed where m.downloaded > 0 and i.read != 1 order by m.downloaded;"
+  echo
+  echo "==== Shows set to stream (1.0.37) ===="
+  sqlite3 -header -column "$T/smartplay.db" "select feed_id, mode, episode_count from feed_download_settings where mode like 'STREAM%';"
+  echo
   echo "==== Recorded and Files episodes that are half-played or recently played ===="
   sqlite3 -header -column "$T/Antennapod.db" "select i.id as item, m.id as media, f.id as feed, substr(f.title,1,30) as show, substr(f.download_url,1,30) as url, substr(i.title,1,40) as episode, m.position/60000 as pos_min, i.read as played, datetime(m.last_played_time/1000,'unixepoch','localtime') as last_played from FeedItems i join FeedMedia m on m.feeditem = i.id join Feeds f on f.id = i.feed where (f.download_url like 'antennapod_local:%' or f.title like '%NTS%') and (m.position > 0 or m.last_played_time > 0) order by m.last_played_time desc limit 30;"
   echo

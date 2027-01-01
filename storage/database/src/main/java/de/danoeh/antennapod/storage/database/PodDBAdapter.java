@@ -1360,6 +1360,23 @@ public class PodDBAdapter {
         return conditionalFeedCounterRead(whereRead, feedIds);
     }
 
+    public final Map<Long, Long> getLastPlayedPerFeed() {
+        final String query = "SELECT " + KEY_FEED + ","
+                + " MAX(" + TABLE_NAME_FEED_MEDIA + "." + KEY_LAST_PLAYED_TIME_STATISTICS + ")"
+                + " FROM " + TABLE_NAME_FEED_MEDIA
+                + " INNER JOIN " + TABLE_NAME_FEED_ITEMS + " ON "
+                + TABLE_NAME_FEED_ITEMS + "." + KEY_ID + "=" + TABLE_NAME_FEED_MEDIA + "." + KEY_FEEDITEM
+                + " WHERE " + TABLE_NAME_FEED_MEDIA + "." + KEY_LAST_PLAYED_TIME_STATISTICS + ">0"
+                + " GROUP BY " + KEY_FEED;
+        Map<Long, Long> result = new HashMap<>();
+        try (Cursor c = db.rawQuery(query, null)) {
+            while (c.moveToNext()) {
+                result.put(c.getLong(0), c.getLong(1));
+            }
+        }
+        return result;
+    }
+
     public final Map<Long, Long> getMostRecentItemDates() {
         final String query = "SELECT " + KEY_FEED + ","
                 + " MAX(" + TABLE_NAME_FEED_ITEMS + "." + KEY_PUBDATE + ") AS most_recent_pubdate"

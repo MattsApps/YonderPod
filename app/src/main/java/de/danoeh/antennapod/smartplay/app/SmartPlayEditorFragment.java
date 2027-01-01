@@ -85,6 +85,7 @@ public class SmartPlayEditorFragment extends Fragment {
     private final List<String> allCategories = new ArrayList<>();
     private final Set<Long> bookIds = new HashSet<>();
     private final Set<Long> notInAllIds = new HashSet<>();
+    private final Set<Long> fileIds = new HashSet<>();
     private final List<String> mixedInNames = new ArrayList<>();
     private final List<String> otherNames = new ArrayList<>();
     private final List<ActiveHours.Window> otherWindows = new ArrayList<>();
@@ -533,6 +534,12 @@ public class SmartPlayEditorFragment extends Fragment {
         notInAllIds.clear();
         notInAllIds.addAll(result.books);
         notInAllIds.addAll(result.recordings);
+        fileIds.clear();
+        for (Feed feed : feeds) {
+            if (feed.isLocalFeed() && !Recordings.isRecordingsFeed(feed)) {
+                fileIds.add(feed.getId());
+            }
+        }
         mixedInNames.clear();
         mixedInNames.addAll(result.mixedIn);
         otherNames.clear();
@@ -1049,8 +1056,11 @@ public class SmartPlayEditorFragment extends Fragment {
         holder.order.setOnItemSelectedListener(null);
         holder.order.setAdapter(spinnerAdapter(orderLabels(book)));
         holder.order.setSelection(book ? 0 : draft.order.ordinal(), false);
-        holder.order.setOnItemSelectedListener(new SimpleSelectionListener(selected ->
-                draft.order = isBookSource(draft.source) ? SmartPlayRule.Order.NEXT_CHAPTER : ORDERS[selected]));
+        holder.order.setOnItemSelectedListener(new SimpleSelectionListener(selected -> {
+            draft.order = isBookSource(draft.source) ? SmartPlayRule.Order.NEXT_CHAPTER : ORDERS[selected];
+            bindOrderNote(holder, draft);
+        }));
+        bindOrderNote(holder, draft);
 
         holder.count.setOnItemSelectedListener(null);
         holder.count.setAdapter(spinnerAdapter(countLabels(book)));
@@ -1067,6 +1077,21 @@ public class SmartPlayEditorFragment extends Fragment {
         holder.note.setText(note);
         holder.note.setVisibility(allFeeds && (!notInAllIds.isEmpty() || !mixedInNames.isEmpty())
                 ? View.VISIBLE : View.GONE);
+    }
+
+    private void bindOrderNote(RuleHolder holder, RuleDraft draft) {
+        boolean files = draft.source.getType() == EpisodeSource.Type.FEED
+                && fileIds.contains(draft.source.getFeedId());
+        int note = 0;
+        if (draft.order == SmartPlayRule.Order.LATEST && !files) {
+            note = R.string.smartplay_order_latest_note;
+        } else if (draft.order == SmartPlayRule.Order.OLDEST) {
+            note = files ? R.string.smartplay_order_oldest_files_note : R.string.smartplay_order_oldest_note;
+        } else if (draft.order == SmartPlayRule.Order.RANDOM) {
+            note = R.string.smartplay_order_random_note;
+        }
+        holder.orderNote.setText(note != 0 ? getString(note) : "");
+        holder.orderNote.setVisibility(note != 0 ? View.VISIBLE : View.GONE);
     }
 
     private List<String> countLabels(boolean book) {
@@ -1244,6 +1269,7 @@ public class SmartPlayEditorFragment extends Fragment {
         final TextView except;
         final TextView maxPerShow;
         final TextView note;
+        final TextView orderNote;
 
         @SuppressLint("ClickableViewAccessibility")
         RuleHolder(View itemView) {
@@ -1256,6 +1282,7 @@ public class SmartPlayEditorFragment extends Fragment {
             except = itemView.findViewById(R.id.rule_except);
             maxPerShow = itemView.findViewById(R.id.rule_max_per_show);
             note = itemView.findViewById(R.id.rule_books_note);
+            orderNote = itemView.findViewById(R.id.rule_order_note);
             itemView.findViewById(R.id.rule_drag).setOnTouchListener((v, event) -> {
                 if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
                     touchHelper.startDrag(this);

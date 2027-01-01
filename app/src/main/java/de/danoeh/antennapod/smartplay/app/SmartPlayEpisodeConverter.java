@@ -23,18 +23,19 @@ public final class SmartPlayEpisodeConverter {
     @Nullable
     public static SmartPlayEpisode convert(FeedItem item, boolean feedMayStream, boolean mobileStreamingAllowed,
                                            @Nullable Long playOrderDate) {
-        return convert(item, feedMayStream, mobileStreamingAllowed, playOrderDate, false, true, 0);
+        return convert(item, feedMayStream, mobileStreamingAllowed, playOrderDate, false, true, 0, 0);
     }
 
     @Nullable
     public static SmartPlayEpisode convert(FeedItem item, boolean feedMayStream, boolean mobileStreamingAllowed,
                                            @Nullable Long playOrderDate, boolean book, boolean podcast,
-                                           long showLastPlayed) {
+                                           long showLastPlayed, long showLastHeard) {
         FeedMedia media = item.getMedia();
         if (media == null) {
             return null;
         }
         Date pubDate = playOrderDate != null ? new Date(playOrderDate) : item.getPubDate();
+        Feed feed = item.getFeed();
         Date lastPlayed = media.getLastPlayedTimeHistory();
         SmartPlayEpisode.Builder builder = SmartPlayEpisode.builder(item.getId(), item.getFeedId())
                 .pubDate(pubDate != null ? pubDate.getTime() : 0)
@@ -45,8 +46,9 @@ public final class SmartPlayEpisodeConverter {
                 .lastPlayedTime(lastPlayed != null ? lastPlayed.getTime() : media.getLastPlayedTimeStatistics())
                 .book(book)
                 .podcast(podcast)
-                .showLastPlayed(showLastPlayed);
-        Feed feed = item.getFeed();
+                .showLastPlayed(showLastPlayed)
+                .onPhoneSince(onPhoneSince(media, feed, pubDate))
+                .showLastHeard(showLastHeard);
         FeedPreferences preferences = feed != null ? feed.getPreferences() : null;
         if (preferences != null) {
             for (String tag : preferences.getTags()) {
@@ -56,5 +58,16 @@ public final class SmartPlayEpisodeConverter {
             }
         }
         return builder.build();
+    }
+
+    /**
+     * 1.0.37: folder tracks and added files have no download date and keep their own play order. A date in the
+     * future (the phone's clock was wrong) counts as not known, so the episode can't get stuck at the bottom.
+     */
+    private static long onPhoneSince(FeedMedia media, @Nullable Feed feed, @Nullable Date pubDate) {
+        if (feed != null && feed.isLocalFeed() && media.getDownloadDate() <= 0) {
+            return pubDate != null ? pubDate.getTime() : 0;
+        }
+        return media.getDownloadDate() > System.currentTimeMillis() ? 0 : media.getDownloadDate();
     }
 }

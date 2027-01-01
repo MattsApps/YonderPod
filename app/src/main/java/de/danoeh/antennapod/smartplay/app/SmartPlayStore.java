@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Set;
 
 import de.danoeh.antennapod.smartplay.SmartPlayDefinition;
+import de.danoeh.antennapod.smartplay.SmartPlayLists;
 import de.danoeh.antennapod.smartplay.download.BookTopUp;
 import de.danoeh.antennapod.smartplay.download.DownloadMode;
 import de.danoeh.antennapod.smartplay.download.ShowDownloadSettings;

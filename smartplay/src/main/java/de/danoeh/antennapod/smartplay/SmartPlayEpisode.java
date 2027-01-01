@@ -17,6 +17,8 @@ public final class SmartPlayEpisode {
     private final boolean book;
     private final boolean podcast;
     private final long showLastPlayed;
+    private final long onPhoneSince;
+    private final long showLastHeard;
 
     private SmartPlayEpisode(Builder builder) {
         this.id = builder.id;
@@ -31,6 +33,8 @@ public final class SmartPlayEpisode {
         this.book = builder.book;
         this.podcast = builder.podcast;
         this.showLastPlayed = builder.showLastPlayed;
+        this.onPhoneSince = builder.onPhoneSince;
+        this.showLastHeard = builder.showLastHeard;
     }
 
     public long getId() {
@@ -82,6 +86,16 @@ public final class SmartPlayEpisode {
         return showLastPlayed;
     }
 
+    /** 1.0.37: when it was downloaded; 0 if that isn't known, which counts as on the phone longest. */
+    public long getOnPhoneSince() {
+        return onPhoneSince;
+    }
+
+    /** 1.0.37: when anything from its show was last played, for streamed shows taking turns; 0 for never. */
+    public long getShowLastHeard() {
+        return showLastHeard;
+    }
+
     public boolean isHalfPlayed() {
         return !played && position > 0;
     }
@@ -112,6 +126,8 @@ public final class SmartPlayEpisode {
         private boolean book;
         private boolean podcast = true;
         private long showLastPlayed;
+        private long onPhoneSince;
+        private long showLastHeard;
 
         private Builder(long id, long feedId) {
             this.id = id;
@@ -165,6 +181,16 @@ public final class SmartPlayEpisode {
 
         public Builder showLastPlayed(long showLastPlayed) {
             this.showLastPlayed = showLastPlayed;
+            return this;
+        }
+
+        public Builder onPhoneSince(long onPhoneSince) {
+            this.onPhoneSince = onPhoneSince;
+            return this;
+        }
+
+        public Builder showLastHeard(long showLastHeard) {
+            this.showLastHeard = showLastHeard;
             return this;
         }
 

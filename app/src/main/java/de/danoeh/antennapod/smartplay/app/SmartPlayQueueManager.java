@@ -47,6 +47,7 @@ import de.danoeh.antennapod.smartplay.PlaylistMemory;
 import de.danoeh.antennapod.smartplay.SmartPlayDefinition;
 import de.danoeh.antennapod.smartplay.SmartPlayEngine;
 import de.danoeh.antennapod.smartplay.SmartPlayEpisode;
+import de.danoeh.antennapod.smartplay.SmartPlayLists;
 import de.danoeh.antennapod.smartplay.download.DownloadEpisode;
 import de.danoeh.antennapod.smartplay.download.DownloadPlanner;
 import de.danoeh.antennapod.smartplay.download.ShowDownloadSettings;
@@ -1164,12 +1165,13 @@ public class SmartPlayQueueManager {
                 otherWorlds.add(feed.getId());
             }
         }
+        Map<Long, Long> lastHeard = streamFeeds.isEmpty() ? new HashMap<>() : DBReader.getLastPlayedPerFeed();
         List<SmartPlayEpisode> candidates = new ArrayList<>();
         for (FeedItem item : itemsById.values()) {
             SmartPlayEpisode episode = SmartPlayEpisodeConverter.convert(item,
                     streamFeeds.contains(item.getFeedId()), streamingAllowed, playOrderDates.get(item.getId()),
                     books.contains(item.getFeedId()), !otherWorlds.contains(item.getFeedId()),
-                    lastPlayed(bookLastPlayed, item.getFeedId()));
+                    lastPlayed(bookLastPlayed, item.getFeedId()), lastPlayed(lastHeard, item.getFeedId()));
             if (episode != null) {
                 candidates.add(episode);
             }
@@ -1321,8 +1323,8 @@ public class SmartPlayQueueManager {
         return -1;
     }
 
-    private static long lastPlayed(Map<Long, Long> bookLastPlayed, long feedId) {
-        Long value = bookLastPlayed.get(feedId);
+    private static long lastPlayed(Map<Long, Long> lastPlayedPerFeed, long feedId) {
+        Long value = lastPlayedPerFeed.get(feedId);
         return value != null ? value : 0;
     }
 

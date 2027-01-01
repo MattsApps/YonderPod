@@ -650,6 +650,16 @@ public final class DBReader {
         return result;
     }
 
+    public static synchronized Map<Long, Long> getLastPlayedPerFeed() {
+        PodDBAdapter adapter = PodDBAdapter.getInstance();
+        adapter.open();
+        try {
+            return adapter.getLastPlayedPerFeed();
+        } finally {
+            adapter.close();
+        }
+    }
+
     public static synchronized Map<Long, Integer> getRecentUnplayedCounts(long since) {
         PodDBAdapter adapter = PodDBAdapter.getInstance();
         adapter.open();
