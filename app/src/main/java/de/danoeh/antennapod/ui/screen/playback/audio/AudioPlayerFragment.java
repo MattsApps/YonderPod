@@ -27,6 +27,7 @@ import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 
 import de.danoeh.antennapod.model.feed.Feed;
+import de.danoeh.antennapod.playback.base.RadioStarts;
 import de.danoeh.antennapod.playback.base.SoundState;
 import de.danoeh.antennapod.playback.service.PlaybackController;
 import de.danoeh.antennapod.playback.service.Media3PlaybackService;
@@ -237,6 +238,7 @@ public class AudioPlayerFragment extends Fragment implements
                 PlaybackController.bindToMedia3Service(getContext(), MediaController::pause);
             } else if (!butPlay.isWaiting()) {
                 butPlay.showPressed();
+                RadioStarts.tap("player screen");
                 if (Media3PlaybackService.tapMovesOn(getContext(), currentMedia)) {
                     PlaybackController.playInstead(getContext());
                     return;

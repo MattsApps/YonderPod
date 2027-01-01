@@ -23,6 +23,7 @@ import de.danoeh.antennapod.event.PlayerStatusEvent;
 import de.danoeh.antennapod.event.playback.PlaybackPositionEvent;
 import de.danoeh.antennapod.event.playback.SoundStateEvent;
 import de.danoeh.antennapod.model.feed.FeedMedia;
+import de.danoeh.antennapod.playback.base.RadioStarts;
 import de.danoeh.antennapod.playback.base.SoundState;
 import de.danoeh.antennapod.playback.service.PlaybackController;
 import de.danoeh.antennapod.playback.service.Media3PlaybackService;
@@ -96,6 +97,7 @@ public class CarModeActivity extends AppCompatActivity {
             PlaybackController.bindToMedia3Service(this, controller -> controller.pause());
             return;
         }
+        RadioStarts.tap("car mode");
         PlaybackController.bindToMedia3Service(this, controller -> {
             if (controller.getMediaItemCount() > 0) {
                 controller.play();

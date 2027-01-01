@@ -19,6 +19,7 @@ import java.util.concurrent.TimeUnit;
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.playback.base.MediaItemAdapter;
+import de.danoeh.antennapod.playback.base.RadioStarts;
 import de.danoeh.antennapod.storage.preferences.RadioPreferences;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.core.Single;
@@ -283,6 +284,7 @@ public class RadioSearchFragment extends FindFragment {
                         return;
                     }
                     if (play) {
+                        RadioStarts.tap("station search");
                         RadioFragment.play(app, station);
                     }
                 }, error -> {

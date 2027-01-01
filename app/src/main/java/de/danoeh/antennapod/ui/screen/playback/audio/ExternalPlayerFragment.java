@@ -22,6 +22,7 @@ import de.danoeh.antennapod.event.playback.PlaybackServiceEvent;
 import de.danoeh.antennapod.event.playback.SoundStateEvent;
 import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.model.playback.Playable;
+import de.danoeh.antennapod.playback.base.RadioStarts;
 import de.danoeh.antennapod.playback.base.SoundState;
 import de.danoeh.antennapod.playback.service.PlaybackController;
 import de.danoeh.antennapod.playback.service.Media3PlaybackService;
@@ -84,6 +85,7 @@ public class ExternalPlayerFragment extends Fragment {
                 PlaybackController.bindToMedia3Service(getContext(), controller -> controller.pause());
             } else if (!butPlay.isWaiting()) {
                 butPlay.showPressed();
+                RadioStarts.tap("mini player");
                 if (currentMedia instanceof FeedMedia
                         && Media3PlaybackService.tapMovesOn(getContext(), (FeedMedia) currentMedia)) {
                     PlaybackController.playInstead(getContext());

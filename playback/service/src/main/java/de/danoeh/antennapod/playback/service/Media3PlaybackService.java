@@ -82,9 +82,11 @@ import de.danoeh.antennapod.playback.base.ColdStart;
 import de.danoeh.antennapod.playback.base.LiveBehind;
 import de.danoeh.antennapod.playback.base.MediaItemAdapter;
 import de.danoeh.antennapod.playback.base.PlayerStatus;
+import de.danoeh.antennapod.playback.base.RadioStarts;
 import de.danoeh.antennapod.playback.base.SoundState;
 import de.danoeh.antennapod.playback.cast.CastPlayerWrapper;
 import de.danoeh.antennapod.playback.service.internal.ExoPlayerUtils;
+import de.danoeh.antennapod.playback.service.internal.LiveRadioDataSource;
 import de.danoeh.antennapod.playback.service.internal.MediaLibrarySessionCallback;
 import de.danoeh.antennapod.playback.service.internal.PlayableUtils;
 import de.danoeh.antennapod.playback.service.internal.SkipUtils;
@@ -275,6 +277,7 @@ public class Media3PlaybackService extends MediaLibraryService {
             @Override
             public void onAudioPositionAdvancing(@NonNull EventTime eventTime, long playoutStartSystemTimeMs) {
                 ColdStart.firstAudio();
+                RadioStarts.sound(playoutStartSystemTimeMs);
             }
         });
         duckingFocus = new DuckingFocus(this, duckingListener);
@@ -313,7 +316,18 @@ public class Media3PlaybackService extends MediaLibraryService {
             }
 
             @Override
+            public void prepare() {
+                RadioStarts.prepare();
+                super.prepare();
+            }
+
+            @Override
             public void play() {
+                if (isRequestOfAndroidControls()) {
+                    RadioStarts.tapOutside("notification");
+                } else if (isRequestOfOtherApp()) {
+                    RadioStarts.tapOutside("another app, a car or headphones");
+                }
                 if (startCancelledUntil > SystemClock.elapsedRealtime()) {
                     startCancelledUntil = 0;
                     Log.d(TAG, "Play ignored: the listener moved to another world before the sound started");
@@ -351,6 +365,10 @@ public class Media3PlaybackService extends MediaLibraryService {
                 clearCantPlay();
 
                 if (isLiveStationLoaded()) {
+                    if (!SoundState.isSounding()
+                            && (!getPlayWhenReady() || getPlaybackState() == Player.STATE_IDLE)) {
+                        RadioStarts.again();
+                    }
                     if (getPlaybackState() == Player.STATE_IDLE) {
                         prepare();
                     } else if (!getPlayWhenReady()) {
@@ -797,6 +815,7 @@ public class Media3PlaybackService extends MediaLibraryService {
                 ColdStart.play("player prepare started (buffering)");
             } else if (playbackState == Player.STATE_READY) {
                 ColdStart.play("player ready");
+                RadioStarts.ready();
             }
             if (playbackState == Player.STATE_BUFFERING) {
                 EventBus.getDefault().post(BufferUpdateEvent.started());
@@ -936,6 +955,7 @@ public class Media3PlaybackService extends MediaLibraryService {
 
         @Override
         public void onPlayerError(@NonNull PlaybackException error) {
+            RadioStarts.playerError(error.getErrorCodeName());
             if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW && liveBuffer == null
                     && isLiveStationLoaded() && player.getPlayWhenReady()) {
                 // 1.0.32: the signal was gone for longer than the station keeps: carry on from live.
@@ -988,6 +1008,7 @@ public class Media3PlaybackService extends MediaLibraryService {
         if (startsPlayback(intent)) {
             String source = intent.getStringExtra(MediaButtonStarter.EXTRA_MEDIA_BUTTON_SOURCE);
             ColdStart.play((source != null ? source : "media button") + " tap arrived at the player service");
+            RadioStarts.tapOutside(source != null ? source : "headphones or another button");
             goForeground(source != null ? source : "media button");
         }
         // Media3 sends itself a start request each time it goes (or stays) in the foreground, so while
@@ -1048,6 +1069,7 @@ public class Media3PlaybackService extends MediaLibraryService {
                 stopWaiting();
                 waitingId = id;
                 waitingAfterSound = afterSound;
+                LiveRadioDataSource.newWait();
                 foregroundHandler.postDelayed(giveUpWaiting,
                         afterSound ? GIVE_UP_DROPPED_MS : GIVE_UP_STARTING_MS);
                 if (afterSound) {
@@ -1055,10 +1077,12 @@ public class Media3PlaybackService extends MediaLibraryService {
                 }
             }
             if (!afterSound) {
+                RadioStarts.waiting();
                 setSound(SoundState.STARTING);
             }
         } else {
             heardId = null;
+            RadioStarts.stopped();
             stopWaiting();
             setSound(pressed ? SoundState.STARTING : SoundState.NOT_PLAYING);
         }
@@ -1092,6 +1116,7 @@ public class Media3PlaybackService extends MediaLibraryService {
      * it's next opened, if it isn't on screen).
      */
     private void giveUp() {
+        RadioStarts.gaveUp();
         FeedMedia media = isCurrentLoaded() ? currentPlayable : null;
         Log.d(TAG, "Sound: gave up, " + NetworkUtils.describeNetwork());
         pressed = false;
@@ -1698,6 +1723,7 @@ public class Media3PlaybackService extends MediaLibraryService {
             return;
         }
         Log.d(TAG, "Live pause: back to live");
+        RadioStarts.tap("live button");
         MediaItem live = liveItem;
         endLivePause(true);
         if (live != null) {
@@ -1886,6 +1912,7 @@ public class Media3PlaybackService extends MediaLibraryService {
     @Override
     public void onDestroy() {
         isRunning = false;
+        RadioStarts.somethingElse();
         CantPlay.setListener(null);
         SoundState.set(SoundState.NOT_PLAYING);
         if (liveBuffer != null) {
@@ -2556,6 +2583,9 @@ public class Media3PlaybackService extends MediaLibraryService {
                                     + ", skipped " + wasSkipped + ", " + choice.reason
                                     + (choice.play ? "" : ", waiting for play"));
                             switchToPlayable(nextMedia);
+                            if (nextMedia.isLiveRadio()) {
+                                RadioStarts.tap("came next");
+                            }
                             boolean ask = cantStream(nextMedia);
                             player.setPlayWhenReady(choice.play && !ask);
                             player.setMediaItem(pair.second, resumePosition(nextMedia));

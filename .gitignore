@@ -53,4 +53,5 @@ phone-*.db
 phone-*.txt
 
 radio-check.txt
+radio-starts.txt
 smartplay-state.txt

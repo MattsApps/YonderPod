@@ -32,6 +32,7 @@ import de.danoeh.antennapod.event.MessageEvent;
 import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.playback.base.LiveBehind;
+import de.danoeh.antennapod.playback.base.RadioStarts;
 import de.danoeh.antennapod.playback.service.Media3PlaybackService;
 import de.danoeh.antennapod.playback.service.PlaybackController;
 import de.danoeh.antennapod.storage.database.DBReader;
@@ -265,6 +266,7 @@ public final class HomeShortcuts {
         if (id == null) {
             return;
         }
+        RadioStarts.tapOutside("home screen shortcut");
         Context app = activity.getApplicationContext();
         Disposable ignored = Single.fromCallable(() -> find(app, id))
                 .subscribeOn(Schedulers.io())

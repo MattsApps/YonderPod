@@ -1,6 +1,7 @@
 package de.danoeh.antennapod;
 
 import de.danoeh.antennapod.playback.base.ColdStart;
+import de.danoeh.antennapod.playback.base.RadioStarts;
 import android.app.Application;
 import android.util.Log;
 
@@ -20,6 +21,9 @@ public class PodcastApp extends Application {
         ColdStart.stage("Application setup starts (process start is 0 ms)");
         long setupStart = ColdStart.now();
         super.onCreate();
+        if (BuildConfig.DEBUG) {
+            RadioStarts.enable(this, BuildConfig.VERSION_NAME);
+        }
         Thread.setDefaultUncaughtExceptionHandler(new CrashReportExceptionHandler());
         RxJavaErrorHandlerSetup.setupRxJavaErrorHandler();
 

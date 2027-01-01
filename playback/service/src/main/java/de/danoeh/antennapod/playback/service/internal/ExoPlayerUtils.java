@@ -10,6 +10,7 @@ import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.util.UnstableApi;
+import androidx.media3.common.util.Util;
 import androidx.media3.database.StandaloneDatabaseProvider;
 import androidx.media3.datasource.DataSource;
 import androidx.media3.datasource.DefaultDataSource;
@@ -33,6 +34,7 @@ import androidx.media3.extractor.mp3.Mp3Extractor;
 import de.danoeh.antennapod.net.common.NetworkUtils;
 import de.danoeh.antennapod.net.common.UserAgentInterceptor;
 import de.danoeh.antennapod.playback.base.MediaItemAdapter;
+import de.danoeh.antennapod.playback.base.RadioStarts;
 import de.danoeh.antennapod.playback.service.BuildConfig;
 import de.danoeh.antennapod.playback.service.LiveBufferDataSource;
 import de.danoeh.antennapod.playback.service.R;
@@ -141,6 +143,7 @@ public class ExoPlayerUtils {
         @NonNull
         @Override
         public MediaSource createMediaSource(@NonNull MediaItem mediaItem) {
+            noteStart(mediaItem);
             defaultFactory.setDataSourceFactory(buildDataSourceFactory(mediaItem));
             boolean stream = mediaItem.localConfiguration != null
                     && String.valueOf(mediaItem.localConfiguration.uri).startsWith("http");
@@ -165,6 +168,20 @@ public class ExoPlayerUtils {
                     || RecordingCipher.isEncrypted(mediaItem.localConfiguration.uri.getPath())
                     || (mediaItem.requestMetadata.extras != null
                         && mediaItem.requestMetadata.extras.getBoolean(MediaItemAdapter.KEY_LIVE, false));
+        }
+
+        /** 1.0.35: the diary of live radio starts (debug builds). Live pause's buffer isn't a start. */
+        private static void noteStart(MediaItem mediaItem) {
+            if (mediaItem.localConfiguration == null || !isLive(mediaItem)
+                    || LiveBufferDataSource.isBuffer(mediaItem.localConfiguration.uri)) {
+                RadioStarts.somethingElse();
+                return;
+            }
+            int type = Util.inferContentTypeForUriAndMimeType(mediaItem.localConfiguration.uri,
+                    mediaItem.localConfiguration.mimeType);
+            RadioStarts.loaded(String.valueOf(mediaItem.mediaMetadata.title),
+                    mediaItem.localConfiguration.uri.toString(),
+                    type == C.CONTENT_TYPE_HLS ? "HLS" : type == C.CONTENT_TYPE_DASH ? "DASH" : "continuous stream");
         }
 
         private static boolean isLive(MediaItem mediaItem) {
@@ -216,7 +233,9 @@ public class ExoPlayerUtils {
                         Collections.singletonMap("Authorization", authHeader));
             }
             DataSource.Factory dataSourceFactory = new ResolvingDataSource.Factory(
-                    new DefaultDataSource.Factory(context, httpDataSourceFactory), dataSpec -> {
+                    new DefaultDataSource.Factory(context, live
+                            ? new LiveRadioDataSource.Factory(httpDataSourceFactory) : httpDataSourceFactory),
+                    dataSpec -> {
                 checkAllowed(mediaItem, dataSpec.uri);
                 return dataSpec;
             });

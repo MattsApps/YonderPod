@@ -35,6 +35,7 @@ import de.danoeh.antennapod.event.playback.PlaybackStartedEvent;
 import de.danoeh.antennapod.event.playback.SoundStateEvent;
 import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.playback.base.ColdStart;
+import de.danoeh.antennapod.playback.base.RadioStarts;
 import de.danoeh.antennapod.playback.base.SoundState;
 import de.danoeh.antennapod.playback.service.PlaybackController;
 import de.danoeh.antennapod.playback.service.Media3PlaybackService;
@@ -240,6 +241,7 @@ public abstract class WorldSurface extends Fragment {
             return;
         }
         ColdStart.play("play circle tapped (" + NAMES[world()] + (circleTap != null ? ")" : ", still loading)"));
+        RadioStarts.tap("circle");
         if (circleTap != null && !playingShown
                 && Media3PlaybackService.tapMovesOn(requireContext(), offered)) {
             showStarting();
@@ -505,6 +507,7 @@ public abstract class WorldSurface extends Fragment {
         next.setOnClickListener(v -> {
             if (!starting && !SoundState.isStarting()) {
                 ColdStart.play("next line tapped (" + NAMES[world()] + ")");
+                RadioStarts.tap("line under the circle");
                 play.run();
             }
         });

@@ -35,6 +35,7 @@ import de.danoeh.antennapod.smartplay.app.RecordingGaps;
 import de.danoeh.antennapod.event.MessageEvent;
 import de.danoeh.antennapod.event.PlayerStatusEvent;
 import de.danoeh.antennapod.model.feed.Feed;
+import de.danoeh.antennapod.playback.base.RadioStarts;
 import de.danoeh.antennapod.playback.service.Media3PlaybackService;
 import de.danoeh.antennapod.playback.service.PlaybackServiceStarter;
 import de.danoeh.antennapod.storage.database.DBReader;
@@ -85,6 +86,7 @@ public class CoverFragment extends Fragment {
             if (Media3PlaybackService.isRunning) {
                 PlaybackController.bindToMedia3Service(getActivity(), MediaController::pause);
             } else if (media != null) {
+                RadioStarts.tap("player screen");
                 new PlaybackServiceStarter(getContext(), media)
                         .callEvenIfRunning(true)
                         .start();

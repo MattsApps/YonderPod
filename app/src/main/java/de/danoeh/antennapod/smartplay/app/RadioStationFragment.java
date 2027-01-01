@@ -34,6 +34,7 @@ import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.model.feed.FeedItemFilter;
 import de.danoeh.antennapod.model.feed.SortOrder;
+import de.danoeh.antennapod.playback.base.RadioStarts;
 import de.danoeh.antennapod.playback.service.PlaybackServiceStarter;
 import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.storage.preferences.NextUpPreferences;
@@ -107,6 +108,7 @@ public class RadioStationFragment extends Fragment {
         toolbar.setOnMenuItemClickListener(this::onMenuItem);
         root.findViewById(R.id.station_listen).setOnClickListener(v -> {
             if (station != null) {
+                RadioStarts.tap("station page");
                 RadioFragment.play(requireContext(), station);
             }
         });
