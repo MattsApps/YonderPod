@@ -869,7 +869,6 @@ public class DBWriter {
             if (oldState == Feed.STATE_NOT_SUBSCRIBED && newState == Feed.STATE_SUBSCRIBED) {
                 feed.getPreferences().setKeepUpdated(true);
                 DBWriter.setFeedPreferences(feed.getPreferences());
-                FeedUpdateManager.getInstance().runOnceOrAsk(context, feed);
             }
             adapter.close();
             EventBus.getDefault().post(new FeedListUpdateEvent(feed));

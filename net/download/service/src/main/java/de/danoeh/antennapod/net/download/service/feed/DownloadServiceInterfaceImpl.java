@@ -46,6 +46,17 @@ public class DownloadServiceInterfaceImpl extends DownloadServiceInterface {
                 ExistingWorkPolicy.KEEP, workRequest.build());
     }
 
+    @Override
+    public void downloadOnWifi(Context context, FeedItem item) {
+        if (item.isDownloaded()) {
+            return;
+        }
+        OneTimeWorkRequest.Builder workRequest = getRequest(context, item);
+        workRequest.setConstraints(new Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).build());
+        WorkManager.getInstance(context).enqueueUniqueWork(item.getMedia().getDownloadUrl(),
+                ExistingWorkPolicy.KEEP, workRequest.build());
+    }
+
     private static OneTimeWorkRequest.Builder getRequest(Context context, FeedItem item) {
         OneTimeWorkRequest.Builder workRequest = new OneTimeWorkRequest.Builder(EpisodeDownloadWorker.class)
                 .setInitialDelay(0L, TimeUnit.MILLISECONDS)

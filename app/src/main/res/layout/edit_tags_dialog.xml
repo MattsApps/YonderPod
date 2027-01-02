@@ -4,11 +4,18 @@
      the new-category box is tapped. -->
 <!-- 1.0.11: the whole dialog scrolls when it doesn't fit (with the keyboard up, the download line could end up
      out of reach under the box). The category list still scrolls inside its own share. -->
-<androidx.core.widget.NestedScrollView
+<LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+<androidx.core.widget.NestedScrollView
+    android:id="@+id/boxScroll"
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1"
     android:fillViewport="true">
 
 <LinearLayout
@@ -34,6 +41,17 @@
         android:textSize="@dimen/text_size_micro"
         android:paddingBottom="16dp"
         android:text="@string/multi_feed_common_tags_info" />
+
+    <!-- 1.0.38: shows just followed: what categories are for, and under the box how each show downloads. -->
+    <TextView
+        android:id="@+id/newShowsText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="8dp"
+        android:paddingBottom="12dp"
+        android:text="@string/follow_box_text"
+        android:textAppearance="@style/TextAppearance.WildInk.Detail"
+        android:visibility="gone" />
 
     <androidx.core.widget.NestedScrollView
         android:id="@+id/categoriesScroll"
@@ -75,15 +93,35 @@
     </com.google.android.material.textfield.TextInputLayout>
 
     <TextView
-        android:id="@+id/downloadRulesLine"
+        android:id="@+id/newShowsNote"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingTop="12dp"
-        android:paddingBottom="4dp"
-        android:background="?attr/selectableItemBackground"
+        android:paddingHorizontal="8dp"
+        android:paddingTop="16dp"
+        android:text="@string/follow_box_downloads"
         android:textAppearance="@style/TextAppearance.WildInk.Detail"
         android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/newShowsList"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingTop="4dp"
+        android:orientation="vertical" />
 
 </LinearLayout>
 
 </androidx.core.widget.NestedScrollView>
+
+<!-- 1.0.38: shows just followed: seen only while part of the box is out of sight below. -->
+<TextView
+    android:id="@+id/boxMoreBelow"
+    style="@style/Widget.WildInk.Link"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center"
+    android:text="@string/follow_box_scroll"
+    android:textColor="?attr/colorPrimary"
+    android:visibility="gone" />
+
+</LinearLayout>

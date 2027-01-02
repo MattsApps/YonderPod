@@ -48,6 +48,7 @@ import io.reactivex.rxjava3.schedulers.Schedulers;
 
 public class WelcomeActivity extends AppCompatActivity {
     public static final String EXTRA_OPEN_MOVING = "openMoving";
+    public static final String EXTRA_OPEN_TOPICS = "openTopics";
     private static final String PREFS = "YonderWelcome";
     private static final String KEY_SHOWN = "shown";
     private static final String KEY_CRASH_ANSWERED = "crashAnswered";
@@ -253,13 +254,18 @@ public class WelcomeActivity extends AppCompatActivity {
             default:
                 title.setText(R.string.welcome_ready_title);
                 body.setText(R.string.welcome_ready_body);
-                action(actions, R.string.welcome_moving, R.string.welcome_moving_why, true, () -> {
-                    startActivity(new Intent(this, MainActivity.class).putExtra(EXTRA_OPEN_MOVING, true)
-                            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
-                    finish();
-                });
+                action(actions, R.string.welcome_find, R.string.welcome_find_why, true, () ->
+                        openInZennor(EXTRA_OPEN_TOPICS));
+                action(actions, R.string.welcome_moving, R.string.welcome_moving_why, true, () ->
+                        openInZennor(EXTRA_OPEN_MOVING));
                 break;
         }
+    }
+
+    private void openInZennor(String extra) {
+        startActivity(new Intent(this, MainActivity.class).putExtra(extra, true)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+        finish();
     }
 
     /**

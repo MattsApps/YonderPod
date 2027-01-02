@@ -14,6 +14,7 @@ import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.model.playback.MediaType;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -54,6 +55,14 @@ public class RssParserTest {
             // chapters
             assertNull(item.getChapters());
         }
+    }
+
+    @Test
+    public void testItunesTypeSerial() throws Exception {
+        assertTrue(FeedParserTestHelper.runFeedParser(
+                FeedParserTestHelper.getFeedFile("feed-rss-testItunesTypeSerial.xml")).isSerial());
+        assertFalse(FeedParserTestHelper.runFeedParser(
+                FeedParserTestHelper.getFeedFile("feed-rss-testRss2Basic.xml")).isSerial());
     }
 
     @Test

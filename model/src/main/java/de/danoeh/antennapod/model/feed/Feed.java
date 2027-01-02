@@ -113,6 +113,17 @@ public class Feed implements Serializable {
     private SortOrder sortOrder;
     private int state;
 
+    /** 1.0.38: the feed says it's told in order (itunes:type). Not saved in the database. */
+    private boolean serial;
+
+    public boolean isSerial() {
+        return serial;
+    }
+
+    public void setSerial(boolean serial) {
+        this.serial = serial;
+    }
+
     /**
      * This constructor is used for restoring a feed from the database.
      */

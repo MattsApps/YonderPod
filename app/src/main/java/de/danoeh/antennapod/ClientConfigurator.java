@@ -24,6 +24,7 @@ import de.danoeh.antennapod.smartplay.app.BookTopUpWorker;
 import de.danoeh.antennapod.smartplay.app.RecordingGaps;
 import de.danoeh.antennapod.smartplay.app.SmartPlayQueueManager;
 import de.danoeh.antennapod.smartplay.app.ImportedPlayState;
+import de.danoeh.antennapod.smartplay.app.NewShows;
 import de.danoeh.antennapod.smartplay.app.UpdateScheduler;
 import de.danoeh.antennapod.ui.episodeslist.EpisodeDelete;
 import de.danoeh.antennapod.smartplay.app.YonderAutoDownloadManager;
@@ -68,6 +69,7 @@ public class ClientConfigurator {
         DownloadServiceInterface.setImpl(new DownloadServiceInterfaceImpl());
         FeedUpdateManager.setInstance(new YonderFeedUpdateManager());
         FeedUpdateWorker.setRefreshesWithAll(feed -> UpdateScheduler.refreshesWithAll(context, feed));
+        FeedUpdateWorker.setSerialListener((feedId, serial) -> NewShows.learned(context, feedId, serial));
         AutoDownloadManager.setInstance(new YonderAutoDownloadManager(context));
         AntennapodHttpClient.setCacheDirectory(new File(context.getCacheDir(), "okhttp"));
         AntennapodHttpClient.setProxyConfig(UserPreferences.getProxyConfig());

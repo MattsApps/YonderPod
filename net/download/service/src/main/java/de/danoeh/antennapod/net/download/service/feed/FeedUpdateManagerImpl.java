@@ -35,6 +35,8 @@ public class FeedUpdateManagerImpl extends FeedUpdateManager {
     public static final String EXTRA_MANUAL = "manual";
     public static final String EXTRA_FEED_IDS = "feed_ids";
     public static final String EXTRA_ALLOW_MOBILE = "allow_mobile";
+    /** 1.0.38: shows just followed: checked if they haven't been yet, then their first episodes download. */
+    public static final String EXTRA_FOLLOWED_IDS = "followed_ids";
     public static final String EXTRA_NO_DOWNLOADS = "no_downloads";
     public static final String EXTRA_QUIET = "quiet";
     private static final String WORK_ID_FEED_UPDATE_QUIET = "feedUpdateQuiet";

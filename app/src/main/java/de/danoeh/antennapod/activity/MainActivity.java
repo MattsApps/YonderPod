@@ -64,6 +64,7 @@ import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.storage.preferences.PlaybackPreferences;
 import de.danoeh.antennapod.storage.preferences.RadioPreferences;
 import de.danoeh.antennapod.smartplay.app.BooksTendFragment;
+import de.danoeh.antennapod.smartplay.app.FindPodcastsFragment;
 import de.danoeh.antennapod.smartplay.app.FolderAccess;
 import de.danoeh.antennapod.smartplay.app.FolderReconnect;
 import de.danoeh.antennapod.smartplay.app.HomeShortcuts;
@@ -1232,6 +1233,10 @@ public class MainActivity extends AppCompatActivity implements NavigationToolbar
         if (intent.getBooleanExtra(WelcomeActivity.EXTRA_OPEN_MOVING, false)) {
             hideWorlds();
             loadChildFragment(new MovingFragment());
+        }
+        if (intent.getBooleanExtra(WelcomeActivity.EXTRA_OPEN_TOPICS, false)) {
+            openWorld(WorldSurface.PODCASTS);
+            loadChildFragment(FindPodcastsFragment.openOnTopics());
         }
         // to avoid handling the intent twice when the configuration changes
         setIntent(new Intent(MainActivity.this, MainActivity.class));

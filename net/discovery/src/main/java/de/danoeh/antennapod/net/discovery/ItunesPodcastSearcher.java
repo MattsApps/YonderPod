@@ -16,7 +16,9 @@ import java.io.IOException;
 import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -105,6 +107,31 @@ public class ItunesPodcastSearcher implements PodcastSearcher {
                 emitter.onError(e);
             }
         });
+    }
+
+    /** 1.0.38: several shows by their Apple numbers, in one go. Any Apple doesn't know are left out. */
+    public Map<Long, PodcastSearchResult> lookup(List<Long> appleNumbers) throws IOException, JSONException {
+        StringBuilder numbers = new StringBuilder();
+        for (long number : appleNumbers) {
+            numbers.append(numbers.length() > 0 ? "," : "").append(number);
+        }
+        Request request = new Request.Builder().url("https://itunes.apple.com/lookup?id=" + numbers).build();
+        try (Response response = AntennapodHttpClient.getHttpClient().newCall(request).execute()) {
+            if (!response.isSuccessful()) {
+                throw new IOException(response.toString());
+            }
+            Map<Long, PodcastSearchResult> found = new HashMap<>();
+            JSONArray results = new JSONObject(response.body().string()).getJSONArray("results");
+            for (int i = 0; i < results.length(); i++) {
+                JSONObject show = results.getJSONObject(i);
+                if (show.has("feedUrl")) {
+                    found.put(show.optLong("collectionId"), new PodcastSearchResult(
+                            show.optString("collectionName", "Unknown"), show.optString("artworkUrl100", ""),
+                            show.getString("feedUrl"), show.optString("artistName", "")));
+                }
+            }
+            return found;
+        }
     }
 
     @Override

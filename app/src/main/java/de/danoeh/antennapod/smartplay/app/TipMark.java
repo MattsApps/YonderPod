@@ -104,7 +104,7 @@ final class TipMark {
         CharSequence[] choices = {context.getString(R.string.tip_test_jump),
             context.getString(R.string.tip_test_year_out), context.getString(R.string.tip_test_normal),
             context.getString(R.string.radio_data_test), context.getString(R.string.old_export_test),
-            context.getString(R.string.starter_smart_play_test)};
+            context.getString(R.string.starter_smart_play_test), context.getString(R.string.episode_data_test)};
         new MaterialAlertDialogBuilder(context)
                 .setTitle(R.string.tip_test_title)
                 .setItems(choices, (dialog, which) -> {
@@ -112,6 +112,8 @@ final class TipMark {
                         Tip.testJumpMonth(context);
                     } else if (which == 1) {
                         Tip.testYearRanOut(context);
+                    } else if (which == 6) {
+                        EpisodeDataQuestion.testAskAgain(context);
                     } else if (which == 5) {
                         SmartPlayStore.getInstance(context).insert(SmartPlayLists.stuff());
                         SmartPlayQueueManager.getInstance().onSmartPlaysChanged();

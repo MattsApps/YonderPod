@@ -71,7 +71,7 @@ public class YonderAutoDownloadManager extends AutoDownloadManager {
 
     @Override
     public Future<?> autodownloadUndownloadedItems(Context context) {
-        return executor.submit(() -> run(null, false, false));
+        return executor.submit(() -> run(null, false, false, false));
     }
 
     @Override
@@ -84,7 +84,16 @@ public class YonderAutoDownloadManager extends AutoDownloadManager {
         for (long id : refreshedFeedIds) {
             feeds.add(id);
         }
-        return executor.submit(() -> run(feeds, scheduled, allowMobile));
+        return executor.submit(() -> run(feeds, scheduled, allowMobile, false));
+    }
+
+    @Override
+    public Future<?> autodownloadFollowed(Context context, long[] feedIds, boolean allowMobile) {
+        Set<Long> feeds = new HashSet<>();
+        for (long id : feedIds) {
+            feeds.add(id);
+        }
+        return executor.submit(() -> run(feeds, false, allowMobile, true));
     }
 
     @Override
@@ -132,17 +141,24 @@ public class YonderAutoDownloadManager extends AutoDownloadManager {
         planAll(null);
     }
 
-    private void run(Set<Long> downloadFeeds, boolean scheduled, boolean allowMobile) {
+    private void run(Set<Long> downloadFeeds, boolean scheduled, boolean allowMobile, boolean followed) {
         try {
             List<FeedItem> planned = planAll(downloadFeeds);
-            boolean manual = !scheduled && downloadFeeds != null;
+            boolean manual = !scheduled && !followed && downloadFeeds != null;
             boolean wifi = onWifi();
-            Log.d(TAG, "Run: scheduled " + scheduled + ", manual " + manual + ", shows " + (downloadFeeds != null
+            Log.d(TAG, "Run: scheduled " + scheduled + ", manual " + manual + ", followed " + followed
+                    + ", mobile data " + allowMobile + ", shows " + (downloadFeeds != null
                     ? downloadFeeds.size() : 0) + ", planned " + planned.size() + ", wifi " + wifi
                     + ", charging " + AutomaticDownloadAlgorithm.deviceCharging(context));
             if (scheduled) {
                 if (!NetworkUtils.networkAvailable() || (!allowMobile && NetworkUtils.isNetworkRestricted())) {
                     Log.d(TAG, "Scheduled run: no allowed network, nothing downloaded");
+                    return;
+                }
+            } else if (followed) {
+                // 1.0.38: shows just followed go by the answer to their own question, not by "Automatic download".
+                if (!NetworkUtils.networkAvailable() || (!wifi && !allowMobile)) {
+                    Log.d(TAG, "Just followed: waiting for Wi-Fi, nothing downloaded");
                     return;
                 }
             } else if (manual) {
@@ -177,8 +193,12 @@ public class YonderAutoDownloadManager extends AutoDownloadManager {
                 return;
             }
             for (FeedItem item : toDownload) {
-                if ((scheduled && allowMobile) || (manual && wifi)) {
+                if (((scheduled || followed) && allowMobile) || (manual && wifi)
+                        || (followed && NetworkUtils.isNetworkRestricted())) {
                     DownloadServiceInterface.get().downloadNow(context, item, true);
+                } else if (scheduled || followed) {
+                    // 1.0.38: if Wi-Fi goes part way, they wait for it, whatever is ticked for episodes.
+                    DownloadServiceInterface.get().downloadOnWifi(context, item);
                 } else {
                     DownloadServiceInterface.get().download(context, item);
                 }

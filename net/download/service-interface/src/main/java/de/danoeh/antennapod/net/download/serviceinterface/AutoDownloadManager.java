@@ -45,6 +45,11 @@ public abstract class AutoDownloadManager {
         return autodownloadUndownloadedItems(context);
     }
 
+    /** 1.0.38: the first episodes of shows just followed. Without allowMobile they only use Wi-Fi. */
+    public Future<?> autodownloadFollowed(Context context, long[] feedIds, boolean allowMobile) {
+        return autodownloadAfterRefresh(context, feedIds, false, false, allowMobile);
+    }
+
     public static boolean mayAutoDelete(FeedItem item) {
         return instance != null ? instance.mayDelete(item) : isSafeToDelete(item);
     }

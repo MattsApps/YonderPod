@@ -42,6 +42,7 @@ import de.danoeh.antennapod.smartplay.app.ShowActions;
 import de.danoeh.antennapod.smartplay.app.TendRows;
 import de.danoeh.antennapod.smartplay.app.CategoryChips;
 import de.danoeh.antennapod.smartplay.app.CategoryPrompt;
+import de.danoeh.antennapod.smartplay.app.NewShows;
 import de.danoeh.antennapod.ui.screen.feed.preferences.TagSettingsDialog;
 import de.danoeh.antennapod.smartplay.app.SmartPlayCoverage;
 import de.danoeh.antennapod.activity.MainActivity;
@@ -386,6 +387,9 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
     }
 
     private void updateToolbar() {
+        if (!isAdded()) {
+            return; // 1.0.38: what it was waiting for came back after the page closed (following from a preview)
+        }
         if (feed == null) {
             return;
         }
@@ -890,7 +894,8 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
         // Following turns refreshing on a moment after the show is marked followed. This copy may have been read in
         // between, and the box saves it back.
         feed.getPreferences().setKeepUpdated(true);
-        TagSettingsDialog.newInstanceForNewSubscription(Collections.singletonList(feed.getPreferences()))
+        TagSettingsDialog.newInstanceForNewShows(Collections.singletonList(feed.getPreferences()), null,
+                !CategoryPrompt.wasImported(requireContext()), true)
                 .show(getChildFragmentManager(), TagSettingsDialog.TAG);
     }
 
@@ -987,6 +992,7 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
                 return;
             }
             CategoryPrompt.request(getContext(), feed.getId());
+            NewShows.followed(getContext(), feed.getId());
             DBWriter.setFeedState(getContext(), feed, Feed.STATE_SUBSCRIBED);
             MainActivityStarter mainActivityStarter = new MainActivityStarter(getContext());
             mainActivityStarter.withOpenFeed(feed.getId());

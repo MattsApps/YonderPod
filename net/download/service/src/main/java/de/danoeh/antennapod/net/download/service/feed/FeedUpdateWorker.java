@@ -50,6 +50,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.BiConsumer;
 import java.util.function.Predicate;
 import org.greenrobot.eventbus.EventBus;
 
@@ -59,6 +60,8 @@ public class FeedUpdateWorker extends Worker {
     private static final long SCHEDULED_SKIP_RECENT = TimeUnit.MINUTES.toMillis(10);
 
     private static Predicate<Feed> refreshesWithAll = feed -> true;
+    /** 1.0.38: told each time a feed is read: the show's id, and whether its feed says it's a serial. */
+    private static BiConsumer<Long, Boolean> serialListener = (feedId, serial) -> { };
 
     private boolean quiet;
     private final NewEpisodesNotification newEpisodesNotification;
@@ -74,6 +77,10 @@ public class FeedUpdateWorker extends Worker {
         refreshesWithAll = filter;
     }
 
+    public static void setSerialListener(BiConsumer<Long, Boolean> listener) {
+        serialListener = listener;
+    }
+
     @Override
     @NonNull
     public Result doWork() {
@@ -86,6 +93,7 @@ public class FeedUpdateWorker extends Worker {
         boolean isAutomaticRefresh = !getInputData().getBoolean(FeedUpdateManagerImpl.EXTRA_MANUAL, false);
         boolean isAutomaticRefreshEnabled = !UserPreferences.isAutoUpdateDisabled();
         long[] scheduledFeedIds = getInputData().getLongArray(FeedUpdateManagerImpl.EXTRA_FEED_IDS);
+        long[] followedFeedIds = getInputData().getLongArray(FeedUpdateManagerImpl.EXTRA_FOLLOWED_IDS);
         boolean noDownloads = getInputData().getBoolean(FeedUpdateManagerImpl.EXTRA_NO_DOWNLOADS, false);
         quiet = getInputData().getBoolean(FeedUpdateManagerImpl.EXTRA_QUIET, false);
         // 1.0.17: shows checked just before a scheduled run (opening a show's page checks it, downloading
@@ -112,6 +120,24 @@ public class FeedUpdateWorker extends Worker {
                 }
             }
             Collections.shuffle(toUpdate);
+        } else if (followedFeedIds != null) {
+            toUpdate = new ArrayList<>();
+            for (Feed feed : DBReader.getFeedList()) {
+                boolean followed = false;
+                for (long id : followedFeedIds) {
+                    followed |= id == feed.getId();
+                }
+                if (!followed || feed.getState() != Feed.STATE_SUBSCRIBED) {
+                    continue;
+                }
+                if (!feed.hasLastUpdateFailed()
+                        && feed.getLastRefreshAttempt() > System.currentTimeMillis() - SCHEDULED_SKIP_RECENT) {
+                    checkedRecently.add(feed);
+                    continue;
+                }
+                toUpdate.add(feed);
+                allAreLocal = false;
+            }
         } else if (feedId == -1) { // Update all
             toUpdate = DBReader.getFeedList();
             Iterator<Feed> itr = toUpdate.iterator();
@@ -171,9 +197,14 @@ public class FeedUpdateWorker extends Worker {
         for (int i = 0; i < checkedRecently.size(); i++) {
             refreshedFeedIds[toUpdate.size() + i] = checkedRecently.get(i).getId();
         }
-        AutoDownloadManager.getInstance().autodownloadAfterRefresh(getApplicationContext(), refreshedFeedIds,
-                scheduledFeedIds != null, feedId == -1,
-                getInputData().getBoolean(FeedUpdateManagerImpl.EXTRA_ALLOW_MOBILE, false));
+        boolean allowMobile = getInputData().getBoolean(FeedUpdateManagerImpl.EXTRA_ALLOW_MOBILE, false);
+        if (followedFeedIds != null) {
+            AutoDownloadManager.getInstance().autodownloadFollowed(getApplicationContext(), refreshedFeedIds,
+                    allowMobile);
+        } else {
+            AutoDownloadManager.getInstance().autodownloadAfterRefresh(getApplicationContext(), refreshedFeedIds,
+                    scheduledFeedIds != null, feedId == -1, allowMobile);
+        }
         notificationManager.cancel(R.id.notification_updating_feeds);
         return Result.success();
     }
@@ -296,8 +327,15 @@ public class FeedUpdateWorker extends Worker {
     }
 
     Feed refreshFeed(Feed feed, boolean force) throws Exception {
-        boolean nextPage = getInputData().getBoolean(FeedUpdateManagerImpl.EXTRA_NEXT_PAGE, false)
-                && feed.getNextPageLink() != null;
+        return refreshFeed(getApplicationContext(), feed, force,
+                getInputData().getBoolean(FeedUpdateManagerImpl.EXTRA_NEXT_PAGE, false));
+    }
+
+    /** Reads one show's feed and saves its episodes, downloading none. Call it on a background thread. */
+    @Nullable
+    public static Feed refreshFeed(Context context, Feed feed, boolean force, boolean nextPageWanted)
+            throws Exception {
+        boolean nextPage = nextPageWanted && feed.getNextPageLink() != null;
         if (nextPage) {
             feed.setPageNr(feed.getPageNr() + 1);
         }
@@ -332,7 +370,10 @@ public class FeedUpdateWorker extends Worker {
             return null;
         }
         feedHandlerResult.feed.setLastRefreshAttempt(System.currentTimeMillis());
-        Feed savedFeed = FeedDatabaseWriter.updateFeed(getApplicationContext(), feedHandlerResult.feed, false);
+        if (!nextPage && request.getFeedfileId() != 0) {
+            serialListener.accept(request.getFeedfileId(), feedHandlerResult.feed.isSerial());
+        }
+        Feed savedFeed = FeedDatabaseWriter.updateFeed(context, feedHandlerResult.feed, false);
 
         if (request.getFeedfileId() == 0) {
             return savedFeed; // No download logs for new subscriptions

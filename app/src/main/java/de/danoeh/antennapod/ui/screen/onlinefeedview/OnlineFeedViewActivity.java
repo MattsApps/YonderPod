@@ -43,6 +43,7 @@ import de.danoeh.antennapod.net.download.serviceinterface.DownloadRequestCreator
 import de.danoeh.antennapod.parser.feed.FeedHandler;
 import de.danoeh.antennapod.parser.feed.FeedHandlerResult;
 import de.danoeh.antennapod.parser.feed.UnsupportedFeedtypeException;
+import de.danoeh.antennapod.smartplay.app.NewShows;
 import de.danoeh.antennapod.smartplay.app.ShowResolver;
 import de.danoeh.antennapod.smartplay.moving.ShowLinks;
 import de.danoeh.antennapod.storage.database.DBReader;
@@ -335,6 +336,7 @@ public class OnlineFeedViewActivity extends AppCompatActivity {
             feed.setState(Feed.STATE_NOT_SUBSCRIBED);
             feed.setLastRefreshAttempt(System.currentTimeMillis());
             FeedDatabaseWriter.updateFeed(this, feed, false);
+            NewShows.previewed(this, feed.getId(), feed.isSerial());
             Feed feedFromDb = DBReader.getFeed(feed.getId(), false, 0, Integer.MAX_VALUE);
             feedFromDb.getPreferences().setKeepUpdated(false);
             if (username != null && password != null) {

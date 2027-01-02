@@ -43,15 +43,22 @@ public class ItunesTopListLoader {
             loadCountry = Locale.getDefault().getCountry();
         }
         try {
-            feedString = getTopListFeed(client, loadCountry);
+            feedString = getTopListFeed(client, loadCountry, "");
         } catch (IOException e) {
             if (COUNTRY_CODE_UNSET.equals(country)) {
-                feedString = getTopListFeed(client, "US");
+                feedString = getTopListFeed(client, "US", "");
             } else {
                 throw e;
             }
         }
         return removeSubscribed(parseFeed(feedString), subscribed, limit);
+    }
+
+    /** 1.0.38: Apple's most popular shows for one topic (its genre number), in a country. */
+    public List<PodcastSearchResult> loadTopic(String country, int genre) throws JSONException, IOException {
+        String loadCountry = COUNTRY_CODE_UNSET.equals(country) ? Locale.getDefault().getCountry() : country;
+        return parseFeed(getTopListFeed(AntennapodHttpClient.getHttpClient(),
+                loadCountry.isEmpty() ? "US" : loadCountry, "/genre=" + genre));
     }
 
     private static List<PodcastSearchResult> removeSubscribed(
@@ -75,8 +82,8 @@ public class ItunesTopListLoader {
         return suggestedNotSubscribed;
     }
 
-    private String getTopListFeed(OkHttpClient client, String country) throws IOException {
-        String url = "https://itunes.apple.com/%s/rss/toppodcasts/limit=" + NUM_LOADED + "/explicit=true/json";
+    private String getTopListFeed(OkHttpClient client, String country, String topic) throws IOException {
+        String url = "https://itunes.apple.com/%s/rss/toppodcasts/limit=" + NUM_LOADED + topic + "/explicit=true/json";
         Log.d(TAG, "Feed URL " + String.format(url, country));
         Request.Builder httpReq = new Request.Builder()
                 .cacheControl(new CacheControl.Builder().maxStale(1, TimeUnit.DAYS).build())
@@ -134,6 +141,8 @@ public class ItunesTopListLoader {
         } catch (Exception e) {
             // Some feeds have empty artist
         }
-        return new PodcastSearchResult(title, imageUrl, feedUrl, author);
+        JSONObject summary = json.optJSONObject("summary");
+        return new PodcastSearchResult(title, imageUrl, feedUrl, author,
+                summary != null ? summary.optString("label") : null);
     }
 }

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 1.0.38: one show just followed: how it downloads (a tap offers the other usual choice), and a button for the
+     rest of its download settings. Both change this show alone. -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="8dp"
+    android:paddingTop="12dp">
+
+    <TextView
+        android:id="@+id/newShowTitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="2"
+        android:textAppearance="@style/TextAppearance.WildInk.RowLabel" />
+
+    <TextView
+        android:id="@+id/newShowDownloads"
+        style="@style/Widget.WildInk.Link"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textColor="?attr/colorPrimary" />
+
+    <TextView
+        android:id="@+id/newShowMore"
+        style="@style/Widget.WildInk.Block"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:text="@string/follow_box_more"
+        android:textSize="16sp" />
+
+</LinearLayout>

@@ -54,6 +54,7 @@ import de.danoeh.antennapod.smartplay.download.ShowDownloadSettings;
 import de.danoeh.antennapod.net.common.NetworkUtils;
 import de.danoeh.antennapod.playback.service.NextUpRule;
 import de.danoeh.antennapod.playback.service.PlaybackServiceStarter;
+import de.danoeh.antennapod.playback.service.internal.StreamPermission;
 import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.storage.database.DBWriter;
 import de.danoeh.antennapod.storage.preferences.NextUpPreferences;
@@ -1168,8 +1169,10 @@ public class SmartPlayQueueManager {
         Map<Long, Long> lastHeard = streamFeeds.isEmpty() ? new HashMap<>() : DBReader.getLastPlayedPerFeed();
         List<SmartPlayEpisode> candidates = new ArrayList<>();
         for (FeedItem item : itemsById.values()) {
+            boolean mayStream = streamingAllowed || (item.getMedia() != null
+                    && StreamPermission.isJustFollowed(String.valueOf(item.getMedia().getId())));
             SmartPlayEpisode episode = SmartPlayEpisodeConverter.convert(item,
-                    streamFeeds.contains(item.getFeedId()), streamingAllowed, playOrderDates.get(item.getId()),
+                    streamFeeds.contains(item.getFeedId()), mayStream, playOrderDates.get(item.getId()),
                     books.contains(item.getFeedId()), !otherWorlds.contains(item.getFeedId()),
                     lastPlayed(bookLastPlayed, item.getFeedId()), lastPlayed(lastHeard, item.getFeedId()));
             if (episode != null) {

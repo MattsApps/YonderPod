@@ -26,12 +26,23 @@ public class PodcastSearchResult {
     @Nullable
     public final String author;
 
+    /**
+     * 1.0.38: the show's own description (only Apple's charts give one)
+     */
+    @Nullable
+    public final String description;
 
     public PodcastSearchResult(String title, @Nullable String imageUrl, @Nullable String feedUrl, @Nullable String author) {
+        this(title, imageUrl, feedUrl, author, null);
+    }
+
+    public PodcastSearchResult(String title, @Nullable String imageUrl, @Nullable String feedUrl,
+                               @Nullable String author, @Nullable String description) {
         this.title = title;
         this.imageUrl = imageUrl;
         this.feedUrl = feedUrl;
         this.author = author;
+        this.description = description;
     }
 
     public static PodcastSearchResult dummy() {

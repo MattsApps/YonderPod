@@ -573,7 +573,6 @@
     <string name="smartplay_later">Later</string>
     <string name="smartplay_remove">Remove</string>
     <string name="smartplay_reorder">Drag to reorder</string>
-    <string name="smartplay_choose_categories">Choose categories</string>
     <string name="smartplay_skip">Skip</string>
     <string name="smartplay_included_in">Included in: %1$s</string>
     <string name="smartplay_not_included">Not in any Smart Play</string>
@@ -613,11 +612,11 @@
     <string name="download_list_newest">Newest first</string>
     <string name="download_list_oldest">Oldest first</string>
     <string name="download_mode_manual">Manually download</string>
-    <string name="download_mode_latest">Download latest</string>
-    <string name="download_mode_stream_latest">Stream latest</string>
-    <string name="download_mode_in_order">Download in-order</string>
-    <string name="download_mode_stream_in_order">Stream in-order</string>
-    <string name="download_mode_backwards">Work backwards</string>
+    <string name="download_mode_latest">Just the newest</string>
+    <string name="download_mode_stream_latest">Stream just the newest</string>
+    <string name="download_mode_in_order">From the beginning</string>
+    <string name="download_mode_stream_in_order">Stream from the beginning</string>
+    <string name="download_mode_backwards">Newest, then older</string>
     <string name="download_mode_ignore">Ignore all episodes</string>
     <string name="download_mode_in_order_description">Oldest unheard first, working forward</string>
     <string name="download_mode_backwards_description">Newest first, then older ones in turn</string>
@@ -644,11 +643,11 @@
     <string name="download_clear_history">Clear download history</string>
     <string name="download_clear_history_summary">Start over: episodes downloaded before can be downloaded again</string>
     <string name="download_clear_history_done">Download history cleared</string>
-    <string name="download_summary_latest">Download latest %1$s</string>
-    <string name="download_summary_in_order">Download %1$s at a time in order, oldest unheard first</string>
-    <string name="download_summary_backwards">Download %1$s at a time, newest first then older ones</string>
-    <string name="download_summary_stream_latest">Stream latest %1$s</string>
-    <string name="download_summary_stream_in_order">Stream %1$s in order, oldest unheard first</string>
+    <string name="download_summary_latest">Just the newest, %1$s</string>
+    <string name="download_summary_in_order">From the beginning, %1$s at a time</string>
+    <string name="download_summary_backwards">Newest, then older, %1$s at a time</string>
+    <string name="download_summary_stream_latest">Stream just the newest, %1$s</string>
+    <string name="download_summary_stream_in_order">Stream from the beginning, %1$s at a time</string>
     <string name="download_summary_keep">%1$s and keep at most %2$d</string>
     <string name="download_summary_age">%1$s, delete after %2$s</string>
     <plurals name="download_age_days">
@@ -1678,6 +1677,8 @@
     <string name="welcome_free_body">Zennor is free. All of the functions you have today will be free forever. But if you like the app, consider supporting me. In one month, “Zennor” at the top of the app will turn into a “Tip me” button. If you tip anything, it turns back to “Zennor” for a year. If you don\'t, everything still works. You can change the button back to “Zennor” for the day with a long press.</string>
     <string name="welcome_ready_title">Ready?</string>
     <string name="welcome_ready_body">Bring your shows from another app, or start fresh and find some.</string>
+    <string name="welcome_find">Find some shows</string>
+    <string name="welcome_find_why">Pick a topic you like and see what\'s popular.</string>
     <string name="welcome_moving">Move from another app</string>
     <string name="welcome_moving_why">Pocket Casts, BeyondPod, AntennaPod, Overcast and more.</string>
     <string name="yonder_feedback_email" translatable="false">BetterBuiltApps@gmail.com</string>
@@ -1847,7 +1848,7 @@
     <string name="mobile_stream_question">You\'re on mobile data. Stream now%1$s?</string>
     <string name="mobile_size">\u0020(about %1$s)</string>
     <string name="mobile_download_now">Download now</string>
-    <string name="mobile_wait_for_wifi">Wait for wifi</string>
+    <string name="mobile_wait_for_wifi">Wait for Wi-Fi</string>
     <string name="mobile_stream_now">Stream now</string>
     <string name="mobile_not_now">Not now</string>
     <!-- 1.0.33: asked once, at the first live listen or the first recorded show. Matt's words. -->
@@ -1891,7 +1892,6 @@
     <string name="find_title">Find</string>
     <string name="find_results">Results</string>
     <string name="find_trending">Trending</string>
-    <string name="find_categories">Categories</string>
     <string name="find_genres">Genres</string>
     <string name="find_new">New</string>
     <string name="find_near_me">Near me</string>
@@ -1910,12 +1910,73 @@
     <string name="find_error">Couldn\'t reach the search. Check your connection and try again.</string>
     <string name="find_type_above">Type above and press search, or try another tab.</string>
     <string name="find_feed_link_hint">Feed link</string>
-    <string name="find_following_toast">Following %1$s. Its episodes will appear shortly.</string>
-    <string name="follow_download_line">%1$s. Tap to change it for this show.</string>
-    <string name="follow_download_line_batch">%1$s. Tap to change it for all of them.</string>
-    <string name="follow_batch_info">What you choose here goes to all %1$d shows.</string>
     <string name="find_on_shelf_toast">%1$s is on your shelf. Its chapters will appear shortly.</string>
     <string name="find_open">Open</string>
+    <string name="find_topics">Topics</string>
+    <string name="find_picks">Matt\'s picks</string>
+    <string name="find_pick_tip">Tip: %1$s</string>
+    <string name="find_preview">Preview its episodes</string>
+    <string name="find_pick_start">Pick an episode to start with</string>
+    <plurals name="find_follow_shows">
+        <item quantity="one">Follow %d show</item>
+        <item quantity="other">Follow %d shows</item>
+    </plurals>
+    <plurals name="follow_working">
+        <item quantity="one">Getting your show…</item>
+        <item quantity="other">Getting your %d shows…</item>
+    </plurals>
+    <string name="follow_failed">Couldn\'t follow %1$s. Try again later.</string>
+    <string name="follow_box_title_one">Where does this belong?</string>
+    <string name="follow_box_title_many">Where do these belong?</string>
+    <string name="follow_box_text">Categories keep your shows together in a way that makes sense to you: Comedy, Gym, Bedtime, or just Stuff. You can change them, or add more, whenever you like.</string>
+    <string name="follow_box_choice">%1$s ▾</string>
+    <string name="follow_box_scroll">Scroll down for more options</string>
+    <string name="follow_box_more">More options</string>
+    <string name="follow_box_downloads">This is how new episodes will arrive. Tap More options to stream instead of download, or to choose how many episodes to get and how many to keep.</string>
+    <string name="episode_data_download">You\'re currently using mobile data. Should Zennor use mobile data to download episodes (they can be quite large), or wait for Wi-Fi?</string>
+    <string name="episode_data_download_note">Just this time covers only the first episodes of the shows you\'re following now. Overnight downloads will still wait for Wi-Fi. You can change this in Tune.</string>
+    <plurals name="episode_data_stream">
+        <item quantity="one">This show will stream its episodes. You\'re currently using mobile data. Should Zennor use mobile data to stream them, or wait for Wi-Fi?</item>
+        <item quantity="other">These shows will stream their episodes. You\'re currently using mobile data. Should Zennor use mobile data to stream them, or wait for Wi-Fi?</item>
+    </plurals>
+    <string name="episode_data_stream_note">Just this time covers the shows you\'re following now, until you\'re next on Wi-Fi. Yes covers every podcast episode that streams. You can change this in Tune.</string>
+    <string name="episode_data_yes">Yes</string>
+    <string name="episode_data_this_time">Just this time</string>
+    <string name="episode_data_wait">Wait for Wi-Fi</string>
+    <string name="episode_data_test">Ask about episodes and mobile data again (unticks both)</string>
+    <string-array name="find_picks_names" translatable="false">
+        <item>Answer Me This!</item>
+        <item>Crushed</item>
+        <item>The Bugle</item>
+        <item>Three Bean Salad</item>
+        <item>You’re Dead to Me</item>
+        <item>Freakonomics Radio</item>
+        <item>Bear Hunt</item>
+        <item>The Rest Is Politics</item>
+        <item>Pod Save the World</item>
+    </string-array>
+    <string-array name="find_picks_descriptions" translatable="false">
+        <item>Every episode takes a few questions sent in by the audience as the launching point for a deep dive into a niche topic. With AI we could probably answer these questions ourselves, but Olly and Helen are wonderful and I just want to hear them explain the world to me over and over again.</item>
+        <item>Margaret Cabourn-Smith interviews a range of actors, comedians and celebrities about the shame, embarrassment and unalloyed joy of crushes. I love the humanity of this show, it really brings home the fact that we are all just trying not to embarrass ourselves every day.</item>
+        <item>I get far too much of news and politics from this hilarious podcast. Its politics are unashamedly left wing, as are mine, but the mirror it holds up to pomposity and double standards is what I really love about it.</item>
+        <item>My refuge from the real world. Three unashamedly irreverent and surreal chaps, talking nonsense with dry wit and a deep love of the world.</item>
+        <item>A history podcast that doesn’t take itself too seriously. Every episode has a historian and a comedian talking about the historian’s specialist field of knowledge. They have covered an insane range of topics and have some fascinating stories.</item>
+        <item>Long, exquisitely researched dives into topics that have never even occurred to me. I love learning that something I assumed was simple, is actually incredibly complex.</item>
+        <item>Audio dramas are huge in podcasting, but this is the only one I’ve listened to. It was fantastic, I’ll be listening to more.</item>
+        <item>Alastair Campbell and Rory Stewart are technically on the left and the right of politics respectively, but given today’s polarisation they both seem more like centrists trying to make sense of today’s unfathomable politics.</item>
+        <item>Okay, I am left wing, but sometimes this is too far left for me. But, at others it isn’t. When I’m feeling angry about the state of the world, these guys get me.</item>
+    </string-array>
+    <string-array name="find_picks_tips" translatable="false">
+        <item>You want to listen to them all because Helen and Olly are fantastic hosts, but there are SO many. Maybe try listening to the newest, then see how you go.</item>
+        <item>Download these ‘From the beginning’ and listen to all of them, but don’t download too many or they will overwhelm your feed. Or, search through the back catalogue and listen to the interviews with people you know.</item>
+        <item>Set this to ‘Just the newest’. The old episodes are hilarious, but as they are current events focused, they go out of date.</item>
+        <item>Download ‘From the beginning’. There’s no politics, but lots of in-jokes. You’ll want to hear it all.</item>
+        <item>Manually download this one. They’ve started putting child-friendly episodes in, which are great, but mean you’ll be hearing the same episode twice if you download automatically.</item>
+        <item>Set the downloads to ‘Just the newest’ for a steady supply of new episodes, or look through and find topics that appeal.</item>
+        <item>Set your downloads to ‘From the beginning’. You’ll want this to start at episode 1!</item>
+        <item>Set this to ‘Just the newest’, and don’t download any more than two. The news changes rapidly, so there is no point trying to listen to them all.</item>
+        <item>Manual downloads for me. When something particularly newsworthy happens.</item>
+    </string-array>
     <string-array name="find_podcast_categories">
         <item>Comedy</item>
         <item>News</item>
@@ -1988,7 +2049,7 @@
     <string name="help_words_category_schedules">category, categories, schedule, update, refresh</string>
     <string name="help_words_wifi">wifi, wireless, mobile data, cellular, data, update</string>
     <string name="help_words_charging">charging, charger, battery, power, update</string>
-    <string name="help_words_download_defaults">download, stream, usual, same as usual, how many, keep, delete, order, oldest, newest, in order, new shows, mode, latest</string>
+    <string name="help_words_download_defaults">download, stream, usual, same as usual, how many, keep, delete, order, oldest, newest, just the newest, from the beginning, newest then older, serial, new shows, mode, latest, download latest, stream latest, in order, in-order, download in-order, work backwards</string>
     <string name="help_words_auto_download">download, automatic, auto, new episodes</string>
     <string name="help_words_storage">storage, space, full, sd card, mobile data, wifi, delete, clean</string>
     <string name="help_words_shake">sleep, timer, shake, more time, extend</string>
@@ -2020,7 +2081,7 @@
     <string name="help_words_moving">beyondpod, pocket casts, podcast addict, import, opml, switch, move</string>
     <string name="help_words_about">about, version, credits, open source</string>
     <string name="help_words_sort_order">order, sort, newest, oldest, newest first, oldest first, episode list</string>
-    <string name="help_words_mobile_data">wifi, mobile data, cellular, data, metered</string>
+    <string name="help_words_mobile_data">wifi, wait for wifi, mobile data, cellular, data, metered, new shows</string>
     <string name="help_words_speed">speed, faster, slower, playback speed, usual speed, radio, recording</string>
     <string name="help_words_skip">skip, jump, seconds, forward, back</string>
     <string name="help_words_disconnect">headphones, bluetooth, unplug, disconnect, pause</string>
@@ -2058,7 +2119,7 @@
     <string name="help_topic_inbox">Where\'s the Inbox?</string>
     <string name="help_about_inbox">There isn\'t one. Your shows tell you what\'s new, and Smart Play does the choosing.</string>
     <string name="help_topic_find_podcast">Finding a podcast</string>
-    <string name="help_about_find_podcast">Search, trending and categories in find. Preview a show before you follow it.</string>
+    <string name="help_about_find_podcast">Search by name, or pick a topic to see what\'s popular where you live. Tap a show to read about it or preview its episodes, tick the ones you like, then follow them all at once.</string>
     <string name="help_topic_private_feed">Adding a private feed by link</string>
     <string name="help_about_private_feed">Patreon and other private feeds, with a username and password if they need one. Keep those links private.</string>
     <string name="help_topic_find_book">Finding an audiobook</string>
@@ -2081,13 +2142,13 @@
     <string name="help_topic_category_refresh">Categories and refreshing</string>
     <string name="help_about_category_refresh">Long-press a category on Podcasts Tend to turn “Refresh each night” off or on. A category with it off is skipped by the nightly refresh and by refresh all. A show in several categories refreshes if any of them does, and a show with no category always does. Refreshing one show by hand (its long press, or its page) always works. Download settings belong to each show, not to its categories.</string>
     <string name="help_topic_download_modes">Download modes</string>
-    <string name="help_about_download_modes">Manual, latest, in order, work backwards and the rest, and when to use each.</string>
+    <string name="help_about_download_modes">Just the newest suits news and anything that goes out of date. From the beginning suits a story: it starts with the first episode and never deletes one you haven\'t heard. Newest, then older starts with the latest and works back. Manually download leaves it to you. A show that says it\'s a serial starts on From the beginning by itself.</string>
     <string name="help_topic_show_downloads">Managing a show\'s downloads</string>
     <string name="help_about_show_downloads">How many to download, how many to keep, deleting by age, and the usual download settings that every show follows unless you change it.</string>
     <string name="help_topic_schedules">Refresh schedules</string>
     <string name="help_about_schedules">The daily refresh time, Wi-Fi and charging, and a schedule for each category.</string>
     <string name="help_topic_streaming">Streaming or downloading</string>
-    <string name="help_about_streaming">Stream modes, and whether to stream or download on mobile data.</string>
+    <string name="help_about_streaming">Stream modes, and whether to stream or download on mobile data. When you follow a show without Wi-Fi, Zennor asks once whether its episodes may use mobile data. To change your answer, tick or untick Episode download or Stream episodes in Tune → Storage, mobile data and clean-up → Use mobile data for.</string>
     <string name="help_topic_smart_play">What Smart Play is</string>
     <string name="help_about_smart_play">A playlist that builds itself from your rules. An episode you half-played comes first, but only in the Smart Play you played it from.</string>
     <string name="help_topic_smart_play_switch">Switching Smart Plays</string>
@@ -2097,7 +2158,7 @@
     <string name="help_topic_detours">Playing something else for a while</string>
     <string name="help_about_detours">Play an episode from a show page, search or elsewhere and it plays straight away without joining any playlist. When it ends, Zennor goes back to the episode it interrupted, then the Smart Play carries on. It waits for you if you pause it, until you start something else.</string>
     <string name="help_topic_smart_play_build">Building a Smart Play</string>
-    <string name="help_about_smart_play_build">Each rule has an order, a number of episodes, and where to take them from. Add as many as you like and drag them into order. Latest plays the newest release first, so it suits news and anything that goes out of date. Oldest plays what\'s been on your phone longest, so nothing gets left behind, and a show you download in order plays in order. If a rule covers several shows, the same one won\'t play twice in a row while another is waiting. If you pick one show, its episodes stay together. Episodes you stream aren\'t on your phone, so under Oldest those shows take turns, spread among your downloads. Random picks any episode by chance.</string>
+    <string name="help_about_smart_play_build">Each rule has an order, a number of episodes, and where to take them from. Add as many as you like and drag them into order. Latest plays the newest release first, so it suits news and anything that goes out of date. Oldest plays what\'s been on your phone longest, so nothing gets left behind, and a show set to From the beginning plays in order. If a rule covers several shows, the same one won\'t play twice in a row while another is waiting. If you pick one show, its episodes stay together. Episodes you stream aren\'t on your phone, so under Oldest those shows take turns, spread among your downloads. Random picks any episode by chance.</string>
     <string name="help_topic_smart_play_priority">Priority shows and exclusions</string>
     <string name="help_about_smart_play_priority">Shows that always go first, shows that never play, and the most episodes from one show. Never in this Smart Play blocks a show completely. Leave out of this rule only affects that rule, so another rule can still pick it.</string>
     <string name="help_topic_playlist">The playlist</string>

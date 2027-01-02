@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" version="2.0">
+    <channel>
+        <title>title</title>
+        <itunes:type>serial</itunes:type>
+        <item>
+            <title>item-0</title>
+            <guid>http://example.com/item-0</guid>
+            <itunes:episodeType>full</itunes:episodeType>
+            <enclosure length="1" type="audio/mp3" url="http://example.com/media-0"/>
+        </item>
+    </channel>
+</rss>

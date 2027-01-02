@@ -26,8 +26,13 @@ public final class DownloadPlanner {
         long cutoff = settings.getDeleteOlderThanDays() > 0
                 ? now - settings.getDeleteOlderThanDays() * DAY_MS : Long.MIN_VALUE;
 
+        // 1.0.38: "From the beginning" never deletes an episode that hasn't been heard, whatever the limits say, or
+        // part of the story would be missed (it's in the download history, so it wouldn't come back).
+        boolean inOrder = settings.getMode() == DownloadMode.IN_ORDER;
+
         for (DownloadEpisode episode : episodes) {
-            if (episode.isDownloaded() && episode.getPubDate() < cutoff && mayDelete(settings, episode)) {
+            if (episode.isDownloaded() && episode.getPubDate() < cutoff && mayDelete(settings, episode)
+                    && (!inOrder || episode.isPlayed())) {
                 toDelete.add(episode);
                 deleted.add(episode.getId());
             }
@@ -42,6 +47,10 @@ public final class DownloadPlanner {
                     remaining.add(episode);
                 }
             }
+            if (inOrder) {
+                // 1.0.38: only unheard episodes hold up the next one, so favourites already heard don't stop it.
+                trim(wanted, unheard(remaining) + wanted.size() - settings.getKeepAtMost());
+            }
             int excess = remaining.size() + wanted.size() - settings.getKeepAtMost();
             List<DownloadEpisode> played = new ArrayList<>();
             List<DownloadEpisode> unplayed = new ArrayList<>();
@@ -55,9 +64,12 @@ public final class DownloadPlanner {
                 }
             }
             played.sort(OLDEST_FIRST);
-            unplayed.sort(settings.getMode() == DownloadMode.IN_ORDER ? NEWEST_FIRST : OLDEST_FIRST);
+            unplayed.sort(OLDEST_FIRST);
 
             excess -= take(played, excess, toDelete);
+            if (inOrder) {
+                return new DownloadPlan(wanted, toDelete);
+            }
             if (settings.getMode() == DownloadMode.LATEST) {
                 excess -= take(unplayed, excess, toDelete);
                 excess -= trim(wanted, excess);
@@ -128,6 +140,16 @@ public final class DownloadPlanner {
     private static boolean isWanted(DownloadEpisode episode, long cutoff) {
         return !episode.isDownloaded() && !episode.isPlayed() && !episode.isInHistory()
                 && episode.isDownloadable() && episode.getPubDate() >= cutoff;
+    }
+
+    private static int unheard(List<DownloadEpisode> episodes) {
+        int count = 0;
+        for (DownloadEpisode episode : episodes) {
+            if (!episode.isPlayed()) {
+                count++;
+            }
+        }
+        return count;
     }
 
     private static int take(List<DownloadEpisode> from, int count, List<DownloadEpisode> into) {

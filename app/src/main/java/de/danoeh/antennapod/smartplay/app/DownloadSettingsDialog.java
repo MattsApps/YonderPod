@@ -85,17 +85,6 @@ public final class DownloadSettingsDialog {
                         error -> Log.e(TAG, Log.getStackTraceString(error)));
     }
 
-    /** 1.0.27: shows just followed together: the usual box for one show, saved to all of them. */
-    public static void showForNewShows(Context context, List<Long> feedIds, Runnable onSaved) {
-        long first = feedIds.get(0);
-        DownloadSettingsRepository repository = DownloadSettingsRepository.getInstance(context);
-        Single.fromCallable(() -> load(repository, first))
-                .subscribeOn(Schedulers.io())
-                .observeOn(AndroidSchedulers.mainThread())
-                .subscribe(loaded -> showEditor(context, first, loaded, onSaved, feedIds.size() > 1 ? feedIds : null),
-                        error -> Log.e(TAG, Log.getStackTraceString(error)));
-    }
-
     public static void showBulk(Context context, List<Long> feedIds) {
         DownloadSettingsRepository repository = DownloadSettingsRepository.getInstance(context);
         Single.fromCallable(() -> load(repository, BULK))
@@ -325,7 +314,8 @@ public final class DownloadSettingsDialog {
         List<String> labels = new ArrayList<>();
         int position = 0;
         for (int i = 0; i < modes.length; i++) {
-            labels.add(modeLabel(context, modes[i]));
+            // 1.0.38: Download or Stream is chosen above the list, so the list needn't say it again.
+            labels.add(modeLabel(context, modes[i].toDownload()));
             if (modes[i] == selected) {
                 position = i;
             }
@@ -406,7 +396,7 @@ public final class DownloadSettingsDialog {
         }
     }
 
-    static String modeLabel(Context context, DownloadMode mode) {
+    public static String modeLabel(Context context, DownloadMode mode) {
         switch (mode) {
             case LATEST:
                 return context.getString(R.string.download_mode_latest);

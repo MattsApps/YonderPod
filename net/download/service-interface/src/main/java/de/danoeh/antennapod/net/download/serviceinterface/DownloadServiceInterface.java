@@ -39,6 +39,11 @@ public abstract class DownloadServiceInterface {
      */
     public abstract void download(Context context, FeedItem item);
 
+    /**
+     * 1.0.38: download, but never over mobile data, even if "Episode download" is ticked.
+     */
+    public abstract void downloadOnWifi(Context context, FeedItem item);
+
     public abstract void cancel(Context context, FeedMedia media);
 
     public abstract void cancelAll(Context context);

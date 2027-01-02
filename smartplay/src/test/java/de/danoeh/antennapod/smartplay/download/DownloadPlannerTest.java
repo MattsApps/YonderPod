@@ -147,10 +147,47 @@ public class DownloadPlannerTest {
     }
 
     @Test
-    public void inOrderDeletesNewestUnplayedWhenLimitIsLowered() {
-        List<DownloadEpisode> episodes = Arrays.asList(downloaded(1, 91), downloaded(2, 92), downloaded(3, 93));
+    public void inOrderNeverDeletesUnheardWhenLimitIsLowered() {
+        List<DownloadEpisode> episodes = Arrays.asList(downloaded(1, 91), downloaded(2, 92), downloaded(3, 93),
+                fresh(4, 94));
         DownloadPlan plan = DownloadPlanner.plan(settings(DownloadMode.IN_ORDER, 1, 2), episodes, NOW);
-        assertEquals(Arrays.asList(3L), ids(plan.getToDelete()));
+        assertTrue(plan.getToDelete().isEmpty());
+        assertTrue(plan.getToDownload().isEmpty());
+    }
+
+    @Test
+    public void inOrderNeverDeletesUnheardByAge() {
+        List<DownloadEpisode> episodes = Arrays.asList(downloaded(1, 50),
+                episode(2, 51).downloaded(true).played(true).build());
+        DownloadPlan plan = DownloadPlanner.plan(
+                new ShowDownloadSettings(DownloadMode.IN_ORDER, 1, 0, 10, true), episodes, NOW);
+        assertEquals(Arrays.asList(2L), ids(plan.getToDelete()));
+    }
+
+    @Test
+    public void threeAtATimeFetchesTheNextOneWhenOneIsHeard() {
+        List<DownloadEpisode> episodes = serial();
+        ShowDownloadSettings settings = NewShowDownloads.fromTheBeginning(ShowDownloadSettings.beyondPodDefaults());
+        assertEquals(Arrays.asList(1L, 2L, 3L), ids(DownloadPlanner.plan(settings, episodes, NOW).getToDownload()));
+        for (int i = 0; i < 3; i++) {
+            episodes.set(i, downloaded(i + 1, 91 + i));
+        }
+        assertTrue(DownloadPlanner.plan(settings, episodes, NOW).getToDownload().isEmpty());
+        episodes.set(0, episode(1, 91).downloaded(true).played(true).build());
+        DownloadPlan plan = DownloadPlanner.plan(settings, episodes, NOW);
+        assertEquals(Arrays.asList(4L), ids(plan.getToDownload()));
+        assertEquals(Arrays.asList(1L), ids(plan.getToDelete()));
+    }
+
+    @Test
+    public void heardFavouritesDoNotStopTheNextEpisodes() {
+        List<DownloadEpisode> episodes = serial();
+        for (int i = 0; i < 3; i++) {
+            episodes.set(i, episode(i + 1, 91 + i).downloaded(true).played(true).favourite(true).build());
+        }
+        DownloadPlan plan = DownloadPlanner.plan(settings(DownloadMode.IN_ORDER, 3, 3), episodes, NOW);
+        assertEquals(Arrays.asList(4L, 5L), ids(plan.getToDownload()));
+        assertTrue(plan.getToDelete().isEmpty());
     }
 
     @Test

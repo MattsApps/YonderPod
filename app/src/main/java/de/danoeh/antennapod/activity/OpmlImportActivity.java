@@ -136,7 +136,7 @@ public class OpmlImportActivity extends ToolbarActivity {
                 }
             }
             if (importedCount == 1 && lastImportedFeedId >= 0) {
-                CategoryPrompt.request(this, lastImportedFeedId);
+                CategoryPrompt.requestForImport(this, lastImportedFeedId);
             }
             ImportedPlayState.remember(this, uri);
             FeedUpdateManager.getInstance().runOnce(this);

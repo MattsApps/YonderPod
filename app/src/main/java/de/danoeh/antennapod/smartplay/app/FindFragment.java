@@ -14,6 +14,7 @@ import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
 
+import androidx.annotation.LayoutRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
@@ -36,6 +37,7 @@ import io.reactivex.rxjava3.schedulers.Schedulers;
 public abstract class FindFragment extends Fragment {
     private static final String TAG = "FindFragment";
     protected static final String ARG_QUERY = "query";
+    protected static final String ARG_TAB = "tab";
 
     protected static final class Result {
         public String title = "";
@@ -45,10 +47,16 @@ public abstract class FindFragment extends Fragment {
         public boolean choice;
         public String choiceQuery;
         public Object payload;
+        // 1.0.38, podcasts only: see FindPodcastsFragment.
+        public String description = "";
+        public String tip;
+        public boolean open;
+        public boolean ticked;
+        public int pick = -1;
     }
 
     protected final CompositeDisposable disposables = new CompositeDisposable();
-    private final List<Result> results = new ArrayList<>();
+    protected final List<Result> results = new ArrayList<>();
     private Disposable searching;
     private ResultAdapter adapter;
     private EditText query;
@@ -89,6 +97,25 @@ public abstract class FindFragment extends Fragment {
     protected abstract void open(Result result);
 
     protected void onFooter() {
+    }
+
+    /** The layout of one result. It needs the ids of find_result_row, except that resultAction may be missing. */
+    @LayoutRes
+    protected int rowLayout() {
+        return R.layout.find_result_row;
+    }
+
+    /** Fills in whatever rowLayout has beyond the usual row. */
+    protected void bindMore(View view, Result result) {
+    }
+
+    /** The list was cleared, filled, or one of its results changed. */
+    protected void onResultsChanged() {
+    }
+
+    protected final void redraw() {
+        adapter.notifyDataSetChanged();
+        onResultsChanged();
     }
 
     protected boolean footerIsLink() {
@@ -139,7 +166,8 @@ public abstract class FindFragment extends Fragment {
             query.setText(initial);
             select(0, initial);
         } else {
-            select(labels.length > 1 && openOnSecondTab() ? 1 : 0, "");
+            int first = labels.length > 1 && openOnSecondTab() ? 1 : 0;
+            select(getArguments() != null ? getArguments().getInt(ARG_TAB, first) : first, "");
         }
         return root;
     }
@@ -172,7 +200,7 @@ public abstract class FindFragment extends Fragment {
             searching.dispose();
         }
         results.clear();
-        adapter.notifyDataSetChanged();
+        redraw();
         checking.setVisibility(View.GONE);
         String trimmed = text.trim();
         if (newTab == 0 && trimmed.isEmpty()) {
@@ -188,7 +216,7 @@ public abstract class FindFragment extends Fragment {
                 .subscribe(found -> {
                     checking.setVisibility(View.GONE);
                     results.addAll(found);
-                    adapter.notifyDataSetChanged();
+                    redraw();
                     if (found.isEmpty()) {
                         status.setText(getString(R.string.find_nothing, trimmed));
                     } else {
@@ -217,7 +245,7 @@ public abstract class FindFragment extends Fragment {
 
     private static final android.os.Handler MAIN = new android.os.Handler(android.os.Looper.getMainLooper());
 
-    private void onChoice(Result result) {
+    protected void onChoice(Result result) {
         query.setText(result.title);
         tab = 0;
         showTabs();
@@ -247,7 +275,7 @@ public abstract class FindFragment extends Fragment {
         @Override
         public View getView(int position, View convertView, ViewGroup parent) {
             View view = convertView != null ? convertView
-                    : LayoutInflater.from(parent.getContext()).inflate(R.layout.find_result_row, parent, false);
+                    : LayoutInflater.from(parent.getContext()).inflate(rowLayout(), parent, false);
             Result result = getItem(position);
             ((TextView) view.findViewById(R.id.resultTitle)).setText(result.title);
             TextView meta = view.findViewById(R.id.resultMeta);
@@ -263,14 +291,17 @@ public abstract class FindFragment extends Fragment {
             }
             TextView action = view.findViewById(R.id.resultAction);
             TextView done = view.findViewById(R.id.resultDone);
-            action.setText(actionLabel());
             done.setText(doneLabel());
-            action.setVisibility(!result.choice && !result.done ? View.VISIBLE : View.GONE);
             done.setVisibility(!result.choice && result.done ? View.VISIBLE : View.GONE);
-            action.setOnClickListener(v -> act(result, () -> {
-                result.done = true;
-                notifyDataSetChanged();
-            }));
+            if (action != null) {
+                action.setText(actionLabel());
+                action.setVisibility(!result.choice && !result.done ? View.VISIBLE : View.GONE);
+                action.setOnClickListener(v -> act(result, () -> {
+                    result.done = true;
+                    notifyDataSetChanged();
+                }));
+            }
+            bindMore(view, result);
             view.setOnClickListener(v -> {
                 if (result.choice) {
                     onChoice(result);

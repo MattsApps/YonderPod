@@ -25,6 +25,8 @@ public class Itunes extends Namespace {
     private static final String SUBTITLE = "subtitle";
     private static final String SUMMARY = "summary";
     private static final String NEW_FEED_URL = "new-feed-url";
+    private static final String TYPE = "type";
+    private static final String TYPE_SERIAL = "serial";
 
     @Override
     public SyndElement handleElementStart(String localName, HandlerState state,
@@ -78,6 +80,8 @@ public class Itunes extends Namespace {
             } else if (Rss20.CHANNEL.equals(state.getSecondTag().getName()) && state.getFeed() != null) {
                 state.getFeed().setDescription(content);
             }
+        } else if (TYPE.equals(localName) && state.getFeed() != null && state.getTagstack().size() <= 3) {
+            state.getFeed().setSerial(TYPE_SERIAL.equalsIgnoreCase(content.trim()));
         } else if (NEW_FEED_URL.equals(localName) && content.trim().startsWith("http")) {
             state.redirectUrl = content.trim();
         }

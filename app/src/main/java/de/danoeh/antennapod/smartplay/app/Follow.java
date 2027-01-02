@@ -55,7 +55,7 @@ public final class Follow {
         }
         feed.setItems(new ArrayList<>());
         Feed saved = FeedDatabaseWriter.updateFeed(context, feed, false);
-        CategoryPrompt.request(context, saved.getId());
+        CategoryPrompt.requestForImport(context, saved.getId()); // 1.0.38: a book, which starts downloading now
         FeedUpdateManager.getInstance().runOnce(context, saved);
         return saved;
     }
